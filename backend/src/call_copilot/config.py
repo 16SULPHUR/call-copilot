@@ -1,0 +1,40 @@
+"""Settings for the backend.
+
+Why: the same code must run on your laptop and later on AWS, where addresses and passwords differ.
+So nothing like that is written into the code. It all comes from here.
+
+How: each field below can be replaced by an environment variable named COPILOT_ plus the field name,
+for example COPILOT_DATABASE_URL. A file named `.env` in the backend folder works too. The defaults
+suit your laptop, so you don't need to set anything to try the project.
+"""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="COPILOT_", env_file=BACKEND_DIR / ".env", extra="ignore"
+    )
+
+    # "sandbox" turns on the simulated phone and lets the demo data be rebuilt.
+    environment: Literal["sandbox", "production"] = "sandbox"
+
+    # 127.0.0.1 means "only this computer can connect". There is no login yet, so keep it that way.
+    host: str = "127.0.0.1"
+    port: int = 8000
+
+    database_url: str = "postgresql+asyncpg://call_copilot:call_copilot@127.0.0.1:5433/call_copilot"
+
+    # The websites allowed to use this backend: the address of our own frontend.
+    allowed_origins: list[str] = ["http://localhost:5173"]
+
+    company_name: str = "Sandbox Home Appliances"
+
+    @property
+    def is_sandbox(self) -> bool:
+        return self.environment == "sandbox"

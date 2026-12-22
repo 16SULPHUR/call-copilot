@@ -1,0 +1,225 @@
+# Call Copilot plan
+
+_Version 4, 2026-12-22. Approved. Functionality 1 is being built._
+
+## Goal
+
+Help a human support person during a phone call. The AI never talks to the customer. It finds
+information and fills in forms, and the person approves everything.
+
+This is a learning project, built the way a production system would be. It runs in a sandbox: a made-up
+home appliance company whose customers, orders and policies are the data the backend really works on.
+
+## What we agreed
+
+| Topic | Decision |
+|---|---|
+| Demo company | Sells home appliances through its own website and stores |
+| Code layout | One repository, with a backend and a frontend that can be hosted separately |
+| Backend | Python |
+| Frontend | TypeScript and React |
+| Sample calls | Hinglish |
+| Comments in the code | They explain why and how |
+| Pace | One functionality at a time |
+| Hosting | AWS, later. Not part of the work below |
+| Left out | Telegram, marketplace integrations, "what to say" suggestions |
+
+## Rules
+
+1. **The AI drafts, the person decides.** Nothing is saved without a click.
+2. **Show the evidence.** Every filled field shows the words it came from.
+3. **Empty beats wrong.** If the AI is unsure, the field stays empty.
+4. **The person's edit wins.** Once someone changes a field, the AI leaves it alone.
+5. **No AI where a database lookup works.**
+
+## An example
+
+> **Customer:** Mixer grinder mangwaya tha, das din ho gaye, abhi tak nahi aaya.
+> **Support person:** Sorry ma'am, main check karti hoon. Aapko delivery chahiye ya refund?
+> **Customer:** Refund nahi, bas jaldi bhej dijiye.
+
+| Complaint form | Filled in | Because the customer said |
+|---|---|---|
+| Order | The late mixer grinder order | "Mixer grinder mangwaya tha", and only one order matches |
+| Topic | Late delivery | "abhi tak nahi aaya" |
+| Customer wants | Fast delivery, not a refund | "Refund nahi, bas jaldi bhej dijiye" |
+| Callback date | _Empty_ | Nobody mentioned one |
+
+Forms and notes are written in English so any colleague can read them. The evidence stays in the
+customer's own words.
+
+## Functionalities, in order
+
+| # | Functionality | What the support person sees | What you learn from reading it |
+|---|---|---|---|
+| 1 | Caller lookup | Who is calling, their orders and open requests, while the phone rings | Data design, live updates, privacy |
+| 2 | Live transcript | The conversation as text, played from written Hinglish calls | Streaming, ordering, repeatable tests |
+| 3 | Form filling | The right form opens and fills in as people talk | Structured AI output, evidence, measuring accuracy |
+| 4 | Call wrap-up | Summary, outcome and follow-up, ready to approve | Summarising, approval steps |
+| 5 | Login | A sign-in page | Security: passwords, sessions, who may do what |
+| 6 | Help articles | The right policy appears without searching | Searching documents with AI (RAG) |
+| 7 | Real voices | Two people talk in two browser tabs | Speech to text, separate speakers, reconnecting |
+| 8 | Checklist and feedback | Required steps tick themselves; staff rate the help | Improving quality over time |
+
+A real phone line is possible after that, but it costs money and needs business documents.
+
+**Why login is on the list:** the app must not go online without it. Anyone could otherwise open it, see
+the call screen and use up the AI limit.
+
+## Code layout
+
+```
+call-copilot/
+  backend/                 Python. Hosted on its own.
+    src/call_copilot/
+      calls/               the life of a call
+      directory/           the boundary to the company's data
+      sandbox/             the made-up company and its demo data
+      api/                 the web addresses the frontend uses
+    migrations/            versioned database changes
+    tests/
+  frontend/                TypeScript and React. Hosted on its own.
+    src/
+      api/                 the only place that talks to the backend
+      call/                the call screen
+    tests/
+  contract/                the shape of the data the two sides exchange
+  docs/                    this plan, the research, and reading guides
+```
+
+What makes separate hosting work:
+
+- **Neither side imports the other's code.** They only talk over the web.
+- **Addresses are settings.** The frontend is told where the backend is. The backend is told which
+  website may call it, and refuses the rest.
+- **One source for data shapes.** The backend describes its data, and the frontend's types are generated
+  from that. If the two stop matching, a check fails before anyone sees a broken screen.
+- **Secrets stay in the backend.** The AI key never reaches the browser.
+
+### Hosting on AWS, later
+
+We don't build any of this now. The choices above already fit it:
+
+| Part | Likely home on AWS |
+|---|---|
+| Frontend, which builds to plain files | S3 with CloudFront |
+| Backend, packed as a container | ECS Fargate behind a load balancer, which supports live connections |
+| PostgreSQL | RDS |
+| Keys and passwords | Secrets Manager |
+
+## Tools
+
+| Part | Choice | Why |
+|---|---|---|
+| Backend | Python 3.12, FastAPI | Handles live connections well and describes its own data shapes |
+| Frontend | React and TypeScript, built with Vite | It builds to plain files that can be hosted anywhere |
+| Database | PostgreSQL, using the one already on your laptop | Same database on your laptop and online, so nothing changes when we host |
+| Live updates | WebSocket | Transcript lines and form changes must appear without refreshing |
+| AI, from functionality 3 | Gemini, free tier | Your earlier decision. We pick the model by testing it on our sample calls |
+| Tests | pytest for the backend, Vitest for the frontend | The usual choice for each |
+
+**Why not Next.js:** its main strengths are pages that search engines can read and a server of its own.
+This is a private screen, and Python is already our server. Next.js would add a second server to
+understand and host.
+
+Everything stays on F:, and Docker is not used. The project has its own database user, which can't change
+the other databases on the same PostgreSQL.
+
+You also have Redis. We don't need it yet. It becomes useful if we ever run more than one copy of the
+backend, because live updates would then have to travel between the copies.
+
+
+## How it fits together
+
+```
+ frontend (React)                      backend (Python)
+ ┌────────────────┐   clicks    ┌──────────────┐     ┌────────────────────┐
+ │ support        │ ──────────▶ │ call service │ ──▶ │ customer directory │ ──▶ company data
+ │ person's       │             │              │     └────────────────────┘     (sandbox)
+ │ screen         │ ◀────────── │              │ ──▶ AI (from functionality 3)
+ └────────────────┘ live updates└──────────────┘
+```
+
+The **customer directory** is the most important boundary. The rest of the backend asks it questions and
+never touches the company's tables directly, so a real company's system could replace the sandbox later.
+
+When a form is approved, it becomes a real request in the company's data. Call again as the same
+customer and it is there. That is what makes the demo work on real backend data and not a script.
+
+**Company data:** customers, orders, items with warranty dates, requests (return, repair, complaint,
+callback), earlier contacts, and later the policy articles.
+**Our data:** calls, and later transcript lines and form drafts.
+
+## Functionality 1: caller lookup
+
+A panel of sample callers stands in for the phone. Clicking one makes the phone "ring".
+
+| Sample caller | What it tests |
+|---|---|
+| Late order, already contacted us twice | The most urgent reason comes first |
+| Refund overdue | Open requests with a due date |
+| Water purifier just delivered | A likely question, not a problem |
+| Repair visit tomorrow, warranty ending soon | Several facts at once |
+| Two family members on one number | Choosing the right person |
+| New number | Finding the customer by order number |
+| Hidden number | No caller ID at all |
+
+**Done when:**
+
+- A known caller's name, orders, open requests and earlier contact appear while it is still ringing.
+- The likely reason for the call is at the top, such as "Delivery is 4 days late". Plain rules, no AI.
+- Numbers match however they are written: `+91 90000 00001`, `09000000001` or `9000000001`.
+- If two customers share a number, no details show until the support person picks one.
+- The screen reminds the person to confirm who is calling, because caller ID can be faked.
+- Email is partly hidden, and the street address never leaves the backend.
+- Refreshing the page or losing the connection doesn't lose the call.
+
+**Built in four parts,** each with its own tests and its own commit, so you can read one change at a time:
+
+1. Both apps start and talk to each other
+2. The company's data and demo customers
+3. Lookup and likely reasons
+4. The live call screen
+
+## How form filling will work (functionality 3)
+
+1. A new line of the conversation arrives.
+2. The backend sends the AI the conversation, the customer's record and the form so far.
+3. The AI answers with changes only: the field, the value, and the words that support it.
+4. **Our code checks each change** before showing it. Does the order belong to this customer? Is the value
+   one of the allowed choices? Were those words really said? If any check fails, the change is dropped.
+5. The person edits, approves or discards.
+
+| Form | Fields, besides notes, outcome and follow-up date |
+|---|---|
+| Return or replacement | Order, item, return reason, refund or replacement |
+| Repair visit | Order, item, problem, in warranty, preferred date |
+| Complaint | Topic, order if any, what the customer wants |
+| Callback | Reason, date and time |
+
+We will write about 20 Hinglish calls with the correct form for each, then count fields that are right,
+wrong and empty. Wrong is counted separately from empty, because it does more harm.
+
+## How the code will explain itself
+
+- **Every file starts with** what it does and where it fits.
+- **Comments say why** a choice was made and how the tricky parts work. They skip what the code already says.
+- **Each functionality gets a reading guide** in `docs/`. It follows one call through the files in order, so
+  you know where to start.
+
+## What "production level" means here
+
+**From the start:** automated tests, type checks, versioned database changes, settings outside the code,
+logs without personal data, and clear errors on screen.
+
+**With functionality 5:** login and limits on use. Until then the app only accepts connections from your laptop.
+
+**Not planned:** several support teams or companies, and more than one backend server at a time.
+
+## Known risks
+
+| Risk | What we do |
+|---|---|
+| Real speech in Hinglish may be transcribed badly, or in Devanagari script | Try a few recordings before building functionality 7 |
+| Gemini's free tier has limits and may use what we send to improve Google's products | Fine for made-up customers. Never use real customer data on it |
+| AWS charges for running servers and databases, even when idle | Work out the monthly cost and set a budget alert before creating anything |

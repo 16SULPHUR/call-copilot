@@ -1,0 +1,48 @@
+[project]
+name = "call-copilot"
+version = "0.1.0"
+description = "Helps a human support person during a phone call"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14",               # versioned database changes
+    "asyncpg>=0.30",               # talks to PostgreSQL without blocking other work
+    "fastapi>=0.115",              # the web API
+    "phonenumbers>=8.13",          # makes phone numbers comparable
+    "pydantic-settings>=2.6",      # settings from the environment
+    "sqlalchemy[asyncio]>=2.0.36", # database tables as Python classes
+    "tzdata>=2024.2",              # Windows has no time zone data of its own
+    "uvicorn[standard]>=0.32",     # the server that runs the API
+]
+
+[dependency-groups]
+dev = ["httpx2", "mypy", "pytest", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/call_copilot"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# Errors, unused code, import order, modern syntax, likely bugs, blocking calls in async code,
+# security problems, and dates without a time zone.
+select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "DTZ", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"] # tests are made of assert statements
+
+[tool.mypy]
+strict = true
+packages = ["call_copilot"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = "asyncpg.*"
+ignore_missing_imports = true
