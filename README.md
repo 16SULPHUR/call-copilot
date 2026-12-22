@@ -36,7 +36,7 @@ uv sync --project backend
 ```
 
 ```powershell
-npm --prefix frontend install
+cd frontend; npm install; cd ..
 ```
 
 Create the tables and the demo customers:
@@ -57,7 +57,7 @@ uv run --directory backend python -m call_copilot serve
 ```
 
 ```powershell
-npm --prefix frontend run dev
+cd frontend; npm run dev
 ```
 
 Then open http://localhost:5173.
@@ -78,5 +78,5 @@ uv run --directory backend python -m call_copilot contract
 ```
 
 ```powershell
-npm --prefix frontend run types
+cd frontend; npm run types; cd ..
 ```
