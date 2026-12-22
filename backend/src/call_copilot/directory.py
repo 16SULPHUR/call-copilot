@@ -1,0 +1,116 @@
+"""The boundary between the copilot and the company's own systems.
+
+Why: in real life, customers and orders live in someone else's software. So the rest of the copilot
+never reads the company's tables. It asks a `CustomerDirectory`, and only knows the types below.
+
+How: the made-up company implements `CustomerDirectory` in sandbox/directory.py. A real company
+would get its own version that talks to its CRM, and nothing else here would change.
+"""
+
+from datetime import date
+from enum import StrEnum
+from typing import Protocol
+
+from pydantic import BaseModel, ConfigDict
+
+
+class OrderStatus(StrEnum):
+    PLACED = "placed"
+    SHIPPED = "shipped"
+    DELIVERED = "delivered"
+    RETURNED = "returned"
+    CANCELLED = "cancelled"
+
+
+class RequestKind(StrEnum):
+    RETURN = "return"
+    REPAIR = "repair"
+    COMPLAINT = "complaint"
+    CALLBACK = "callback"
+
+
+class RequestStatus(StrEnum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    CLOSED = "closed"
+
+
+class Record(BaseModel):
+    """Lets the types below be filled from any object that has the same field names."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CustomerMatch(Record):
+    """Just enough to tell apart the people who share a phone number."""
+
+    id: int
+    name: str
+    city: str
+
+
+class OrderItem(Record):
+    title: str
+    quantity: int
+    price_paise: int  # for one item; 100 paise = 1 rupee
+    warranty_until: date | None
+
+
+class Order(Record):
+    number: str
+    bought_through: str
+    status: OrderStatus
+    placed_on: date
+    promised_on: date
+    delivered_on: date | None
+    items: list[OrderItem]
+
+
+class ServiceRequest(Record):
+    """Something the company has to do for the customer, such as a repair visit."""
+
+    reference: str
+    kind: RequestKind
+    status: RequestStatus
+    subject: str
+    notes: str
+    order_number: str | None
+    opened_on: date
+    due_on: date | None
+
+
+class Contact(Record):
+    """An earlier call, email or message."""
+
+    channel: str
+    summary: str
+    happened_on: date
+
+
+class Customer(CustomerMatch):
+    """What the support person may see. Every list has the newest first.
+
+    The street address is missing on purpose. Caller ID can be faked, so if the screen showed the
+    address, someone could be talked into reading it out to a stranger. The email is only a hint,
+    for the same reason: enough to recognise, not enough to give away.
+
+    """
+
+    languages: str
+    email_hint: str | None
+    customer_since: date
+    orders: list[Order]
+    requests: list[ServiceRequest]
+    contacts: list[Contact]
+
+
+class CustomerDirectory(Protocol):
+    """The questions the copilot may ask. A Protocol lists methods; other classes provide them."""
+
+    async def find_by_phone(self, phone: str) -> list[CustomerMatch]:
+        """Everyone with this number. `phone` must be in the form phone.py produces."""
+        ...
+
+    async def find_by_order_number(self, number: str) -> CustomerMatch | None: ...
+
+    async def get(self, customer_id: int) -> Customer | None: ...

@@ -8,7 +8,6 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-import asyncpg
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,8 +20,9 @@ from call_copilot.database import Database
 
 log = logging.getLogger(__name__)
 
-# What "the database can't be reached" looks like, depending on where the connection failed.
-DATABASE_DOWN = (OSError, OperationalError, InterfaceError, asyncpg.PostgresError)
+# What "the database can't be used" looks like. It depends on where the connection failed.
+DATABASE_DOWN = (OSError, OperationalError, InterfaceError)
+
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

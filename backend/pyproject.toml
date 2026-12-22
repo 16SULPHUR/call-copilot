@@ -43,6 +43,3 @@ strict = true
 packages = ["call_copilot"]
 mypy_path = "src"
 
-[[tool.mypy.overrides]]
-module = "asyncpg.*"
-ignore_missing_imports = true

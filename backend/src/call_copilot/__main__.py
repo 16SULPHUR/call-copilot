@@ -1,19 +1,45 @@
 """Commands you can type:
 
 python -m call_copilot serve      start the backend
+python -m call_copilot reset      create the tables if needed, and rebuild the demo customers
+python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
 python -m call_copilot contract   write down the shape of our data for the frontend
 """
 
 import argparse
+import asyncio
 import json
 import logging
 
 import uvicorn
 
-from call_copilot.app import create_app
+from call_copilot.app import DATABASE_DOWN, create_app
 from call_copilot.config import BACKEND_DIR, Settings
+from call_copilot.database import Database, is_up_to_date, migrate
+from call_copilot.sandbox import demo_data
 
 CONTRACT_FILE = BACKEND_DIR.parent / "contract" / "openapi.json"
+
+
+def serve(settings: Settings) -> None:
+    # Checked here so that a missing table is explained now, not by an error during the first call.
+    if not is_up_to_date(settings.database_url):
+        raise SystemExit("The database isn't ready. First run: python -m call_copilot reset")
+    uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+
+
+def reset(settings: Settings) -> None:
+    if not settings.is_sandbox:
+        raise SystemExit("Refused: reset deletes everything, so it only works in the sandbox.")
+    migrate(settings.database_url)
+
+    async def rebuild() -> None:
+        database = Database(settings.database_url)
+        await demo_data.rebuild(database, settings.today())
+        await database.close()
+
+    asyncio.run(rebuild())
+    print("The demo customers are ready.")
 
 
 def contract() -> str:
@@ -26,21 +52,36 @@ def contract() -> str:
     return json.dumps(schema, indent=2, ensure_ascii=False) + "\n"
 
 
+def write_contract() -> None:
+    CONTRACT_FILE.parent.mkdir(exist_ok=True)
+    CONTRACT_FILE.write_text(contract(), encoding="utf-8", newline="\n")
+    print(f"Wrote {CONTRACT_FILE}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m call_copilot")
-    parser.add_argument("command", choices=["serve", "contract"])
-    command = parser.parse_args().command
+    parser.add_argument("command", choices=["serve", "reset", "migrate", "contract"])
+    chosen = parser.parse_args().command
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    if command == "contract":
-        CONTRACT_FILE.parent.mkdir(exist_ok=True)
-        CONTRACT_FILE.write_text(contract(), encoding="utf-8", newline="\n")
-        print(f"Wrote {CONTRACT_FILE}")
-    else:
-        settings = Settings()
-        uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+    settings = Settings()
+    try:
+        match chosen:
+            case "serve":
+                serve(settings)
+            case "reset":
+                reset(settings)
+            case "migrate":
+                migrate(settings.database_url)
+            case "contract":
+                write_contract()
+    except DATABASE_DOWN as error:
+        raise SystemExit(
+            f"Can't use the database ({type(error).__name__}).\n"
+            "Is PostgreSQL running, and did you run setup_database.sql? The README has both steps."
+        ) from None
 
 
 if __name__ == "__main__":

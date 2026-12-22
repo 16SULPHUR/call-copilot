@@ -29,6 +29,15 @@ uv sync --project backend
 npm --prefix frontend install
 ```
 
+Create the tables and the demo customers:
+
+```powershell
+uv run --directory backend python -m call_copilot reset
+```
+
+Run that last command again whenever the demo dates look old. They are counted from the day you run it.
+
+
 ## Run
 
 Two windows, because these are two separate apps.

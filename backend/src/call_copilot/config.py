@@ -8,8 +8,10 @@ for example COPILOT_DATABASE_URL. A file named `.env` in the backend folder work
 suit your laptop, so you don't need to set anything to try the project.
 """
 
+from datetime import date, datetime
 from pathlib import Path
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -34,7 +36,16 @@ class Settings(BaseSettings):
     allowed_origins: list[str] = ["http://localhost:5173"]
 
     company_name: str = "Sandbox Home Appliances"
+    timezone: str = "Asia/Kolkata"
 
     @property
     def is_sandbox(self) -> bool:
         return self.environment == "sandbox"
+
+    def today(self) -> date:
+        """Today's date where the company is.
+
+        A server on AWS usually runs on UTC, which is 5½ hours behind India. Without this, orders
+        would count as one day less late every morning until 5:30.
+        """
+        return datetime.now(ZoneInfo(self.timezone)).date()
