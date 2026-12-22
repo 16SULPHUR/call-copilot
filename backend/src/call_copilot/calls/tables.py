@@ -1,0 +1,43 @@
+"""The copilot's own table. For what a "table class" is, see sandbox/tables.py."""
+
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, Index, String, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from call_copilot.database import Table, choice
+
+
+class CallStatus(StrEnum):
+    RINGING = "ringing"
+    ACTIVE = "active"  # answered, and still going on
+    ENDED = "ended"
+
+
+class CallRow(Table):
+    __tablename__ = "calls"
+    __table_args__ = (
+        # Allows only one call at a time that hasn't ended. Checking this in Python alone isn't
+        # enough: two calls arriving together could both see "no call yet". The database can't be
+        # fooled like that. It indexes the same value, `true`, for every open call, and "unique"
+        # means it accepts that value once.
+        Index(
+            "uq_calls_one_open",
+            text("(true)"),
+            unique=True,
+            postgresql_where=text("status <> 'ended'"),
+        ),
+        {"schema": "copilot"},
+    )
+
+    # A random id. Counting 1, 2, 3 would let anyone guess the address of another call.
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    phone: Mapped[str | None] = mapped_column(String(16))  # None when the caller hides it
+    # Not linked to the customers table, because in real life that is in another company's system.
+    customer_id: Mapped[int | None]
+    status: Mapped[CallStatus] = mapped_column(choice(CallStatus, "status"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

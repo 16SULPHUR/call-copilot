@@ -41,6 +41,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calls/{call_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_api_calls__call_id__answer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End */
+        post: operations["end_api_calls__call_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose Customer */
+        post: operations["choose_customer_api_calls__call_id__customer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Find By Order */
+        post: operations["find_by_order_api_calls__call_id__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox/callers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sample Callers */
+        get: operations["sample_callers_api_sandbox_callers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sandbox/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ring */
+        post: operations["ring_api_sandbox_calls_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -52,10 +154,241 @@ export interface components {
             /** Sandbox */
             sandbox: boolean;
         };
+        /**
+         * Call
+         * @description Everything the screen needs to show a call.
+         *
+         *     It is always sent whole, never as "what changed". That is a little more data, but a screen that
+         *     was refreshed or lost its connection is correct again after a single message.
+         */
+        Call: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            status: components["schemas"]["CallStatus"];
+            /** Phone */
+            phone: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Answered At */
+            answered_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            caller: components["schemas"]["Caller"];
+            /** Same Number */
+            same_number: components["schemas"]["CustomerMatch"][];
+            customer: components["schemas"]["Customer"] | null;
+            /** Likely Reasons */
+            likely_reasons: components["schemas"]["Reason"][];
+        };
+        /**
+         * CallStatus
+         * @enum {string}
+         */
+        CallStatus: "ringing" | "active" | "ended";
+        /**
+         * Caller
+         * @description How sure we are about who is calling.
+         * @enum {string}
+         */
+        Caller: "known" | "shared" | "unknown" | "hidden";
+        /** ChosenCustomer */
+        ChosenCustomer: {
+            /** Customer Id */
+            customer_id: number;
+        };
+        /**
+         * Contact
+         * @description An earlier call, email or message.
+         */
+        Contact: {
+            /** Channel */
+            channel: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Happened On
+             * Format: date
+             */
+            happened_on: string;
+        };
+        /**
+         * Customer
+         * @description What the support person may see. Every list has the newest first.
+         *
+         *     The street address is missing on purpose. Caller ID can be faked, so if the screen showed the
+         *     address, someone could be talked into reading it out to a stranger. The email is only a hint,
+         *     for the same reason: enough to recognise, not enough to give away.
+         */
+        Customer: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** City */
+            city: string;
+            /** Languages */
+            languages: string;
+            /** Email Hint */
+            email_hint: string | null;
+            /**
+             * Customer Since
+             * Format: date
+             */
+            customer_since: string;
+            /** Orders */
+            orders: components["schemas"]["Order"][];
+            /** Requests */
+            requests: components["schemas"]["ServiceRequest"][];
+            /** Contacts */
+            contacts: components["schemas"]["Contact"][];
+        };
+        /**
+         * CustomerMatch
+         * @description Just enough to tell apart the people who share a phone number.
+         */
+        CustomerMatch: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** City */
+            city: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** Health */
         Health: {
             /** Status */
             status: string;
+        };
+        /** IncomingCall */
+        IncomingCall: {
+            /** Phone */
+            phone: string | null;
+        };
+        /** Order */
+        Order: {
+            /** Number */
+            number: string;
+            /** Bought Through */
+            bought_through: string;
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Placed On
+             * Format: date
+             */
+            placed_on: string;
+            /**
+             * Promised On
+             * Format: date
+             */
+            promised_on: string;
+            /** Delivered On */
+            delivered_on: string | null;
+            /** Items */
+            items: components["schemas"]["OrderItem"][];
+        };
+        /** OrderItem */
+        OrderItem: {
+            /** Title */
+            title: string;
+            /** Quantity */
+            quantity: number;
+            /** Price Paise */
+            price_paise: number;
+            /** Warranty Until */
+            warranty_until: string | null;
+        };
+        /**
+         * OrderStatus
+         * @enum {string}
+         */
+        OrderStatus: "placed" | "shipped" | "delivered" | "returned" | "cancelled";
+        /** Reason */
+        Reason: {
+            urgency: components["schemas"]["Urgency"];
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+        };
+        /**
+         * RequestKind
+         * @enum {string}
+         */
+        RequestKind: "return" | "repair" | "complaint" | "callback";
+        /**
+         * RequestStatus
+         * @enum {string}
+         */
+        RequestStatus: "open" | "in_progress" | "closed";
+        /**
+         * SampleCaller
+         * @description One button on the simulated phone.
+         */
+        SampleCaller: {
+            /** Name */
+            name: string;
+            /** Situation */
+            situation: string;
+            /** Phone */
+            phone: string | null;
+        };
+        /**
+         * ServiceRequest
+         * @description Something the company has to do for the customer, such as a repair visit.
+         */
+        ServiceRequest: {
+            /** Reference */
+            reference: string;
+            kind: components["schemas"]["RequestKind"];
+            status: components["schemas"]["RequestStatus"];
+            /** Subject */
+            subject: string;
+            /** Notes */
+            notes: string;
+            /** Order Number */
+            order_number: string | null;
+            /**
+             * Opened On
+             * Format: date
+             */
+            opened_on: string;
+            /** Due On */
+            due_on: string | null;
+        };
+        /** SpokenOrder */
+        SpokenOrder: {
+            /** Order Number */
+            order_number: string;
+        };
+        /**
+         * Urgency
+         * @description Lower is more urgent, so sorting puts problems first.
+         * @enum {integer}
+         */
+        Urgency: 1 | 2 | 3;
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -102,6 +435,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppInfo"];
+                };
+            };
+        };
+    };
+    answer_api_calls__call_id__answer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_api_calls__call_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_customer_api_calls__call_id__customer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenCustomer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_by_order_api_calls__call_id__order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpokenOrder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sample_callers_api_sandbox_callers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleCaller"][];
+                };
+            };
+        };
+    };
+    ring_api_sandbox_calls_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncomingCall"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

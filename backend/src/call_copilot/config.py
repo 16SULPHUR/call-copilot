@@ -37,6 +37,8 @@ class Settings(BaseSettings):
 
     company_name: str = "Sandbox Home Appliances"
     timezone: str = "Asia/Kolkata"
+    # The country assumed for phone numbers that arrive without a country code.
+    phone_country: str = "IN"
 
     @property
     def is_sandbox(self) -> bool:

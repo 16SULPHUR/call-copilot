@@ -128,7 +128,6 @@ the other databases on the same PostgreSQL.
 You also have Redis. We don't need it yet. It becomes useful if we ever run more than one copy of the
 backend, because live updates would then have to travel between the copies.
 
-
 ## How it fits together
 
 ```

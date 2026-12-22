@@ -41,6 +41,246 @@
           }
         }
       }
+    },
+    "/api/calls/{call_id}/answer": {
+      "post": {
+        "summary": "Answer",
+        "operationId": "answer_api_calls__call_id__answer_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calls/{call_id}/end": {
+      "post": {
+        "summary": "End",
+        "operationId": "end_api_calls__call_id__end_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calls/{call_id}/customer": {
+      "post": {
+        "summary": "Choose Customer",
+        "operationId": "choose_customer_api_calls__call_id__customer_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChosenCustomer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calls/{call_id}/order": {
+      "post": {
+        "summary": "Find By Order",
+        "operationId": "find_by_order_api_calls__call_id__order_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpokenOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sandbox/callers": {
+      "get": {
+        "summary": "Sample Callers",
+        "operationId": "sample_callers_api_sandbox_callers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SampleCaller"
+                  },
+                  "type": "array",
+                  "title": "Response Sample Callers Api Sandbox Callers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sandbox/calls": {
+      "post": {
+        "summary": "Ring",
+        "operationId": "ring_api_sandbox_calls_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IncomingCall"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -63,6 +303,266 @@
         ],
         "title": "AppInfo"
       },
+      "Call": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CallStatus"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/Caller"
+          },
+          "same_number": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerMatch"
+            },
+            "type": "array",
+            "title": "Same Number"
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Customer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "likely_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Likely Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "phone",
+          "started_at",
+          "answered_at",
+          "ended_at",
+          "caller",
+          "same_number",
+          "customer",
+          "likely_reasons"
+        ],
+        "title": "Call",
+        "description": "Everything the screen needs to show a call.\n\nIt is always sent whole, never as \"what changed\". That is a little more data, but a screen that\nwas refreshed or lost its connection is correct again after a single message."
+      },
+      "CallStatus": {
+        "type": "string",
+        "enum": [
+          "ringing",
+          "active",
+          "ended"
+        ],
+        "title": "CallStatus"
+      },
+      "Caller": {
+        "type": "string",
+        "enum": [
+          "known",
+          "shared",
+          "unknown",
+          "hidden"
+        ],
+        "title": "Caller",
+        "description": "How sure we are about who is calling."
+      },
+      "ChosenCustomer": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id"
+        ],
+        "title": "ChosenCustomer"
+      },
+      "Contact": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "happened_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Happened On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "summary",
+          "happened_on"
+        ],
+        "title": "Contact",
+        "description": "An earlier call, email or message."
+      },
+      "Customer": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "languages": {
+            "type": "string",
+            "title": "Languages"
+          },
+          "email_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Hint"
+          },
+          "customer_since": {
+            "type": "string",
+            "format": "date",
+            "title": "Customer Since"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "type": "array",
+            "title": "Orders"
+          },
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceRequest"
+            },
+            "type": "array",
+            "title": "Requests"
+          },
+          "contacts": {
+            "items": {
+              "$ref": "#/components/schemas/Contact"
+            },
+            "type": "array",
+            "title": "Contacts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city",
+          "languages",
+          "email_hint",
+          "customer_since",
+          "orders",
+          "requests",
+          "contacts"
+        ],
+        "title": "Customer",
+        "description": "What the support person may see. Every list has the newest first.\n\nThe street address is missing on purpose. Caller ID can be faked, so if the screen showed the\naddress, someone could be talked into reading it out to a stranger. The email is only a hint,\nfor the same reason: enough to recognise, not enough to give away."
+      },
+      "CustomerMatch": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "city"
+        ],
+        "title": "CustomerMatch",
+        "description": "Just enough to tell apart the people who share a phone number."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "Health": {
         "properties": {
           "status": {
@@ -75,6 +575,329 @@
           "status"
         ],
         "title": "Health"
+      },
+      "IncomingCall": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "title": "IncomingCall"
+      },
+      "Order": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "bought_through": {
+            "type": "string",
+            "title": "Bought Through"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "placed_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Placed On"
+          },
+          "promised_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Promised On"
+          },
+          "delivered_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered On"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "bought_through",
+          "status",
+          "placed_on",
+          "promised_on",
+          "delivered_on",
+          "items"
+        ],
+        "title": "Order"
+      },
+      "OrderItem": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "price_paise": {
+            "type": "integer",
+            "title": "Price Paise"
+          },
+          "warranty_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "quantity",
+          "price_paise",
+          "warranty_until"
+        ],
+        "title": "OrderItem"
+      },
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "placed",
+          "shipped",
+          "delivered",
+          "returned",
+          "cancelled"
+        ],
+        "title": "OrderStatus"
+      },
+      "Reason": {
+        "properties": {
+          "urgency": {
+            "$ref": "#/components/schemas/Urgency"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "urgency",
+          "title",
+          "detail"
+        ],
+        "title": "Reason"
+      },
+      "RequestKind": {
+        "type": "string",
+        "enum": [
+          "return",
+          "repair",
+          "complaint",
+          "callback"
+        ],
+        "title": "RequestKind"
+      },
+      "RequestStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "in_progress",
+          "closed"
+        ],
+        "title": "RequestStatus"
+      },
+      "SampleCaller": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "situation": {
+            "type": "string",
+            "title": "Situation"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "situation",
+          "phone"
+        ],
+        "title": "SampleCaller",
+        "description": "One button on the simulated phone."
+      },
+      "ServiceRequest": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RequestKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RequestStatus"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number"
+          },
+          "opened_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Opened On"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "kind",
+          "status",
+          "subject",
+          "notes",
+          "order_number",
+          "opened_on",
+          "due_on"
+        ],
+        "title": "ServiceRequest",
+        "description": "Something the company has to do for the customer, such as a repair visit."
+      },
+      "SpokenOrder": {
+        "properties": {
+          "order_number": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Order Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_number"
+        ],
+        "title": "SpokenOrder"
+      },
+      "Urgency": {
+        "type": "integer",
+        "enum": [
+          1,
+          2,
+          3
+        ],
+        "title": "Urgency",
+        "description": "Lower is more urgent, so sorting puts problems first."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

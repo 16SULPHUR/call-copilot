@@ -8,8 +8,10 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete
 
 from call_copilot.app import create_app
+from call_copilot.calls.tables import CallRow
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
 from call_copilot.sandbox import demo_data
@@ -57,6 +59,12 @@ def today(settings: Settings) -> date:
 
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
-    """The whole backend, called directly without a network."""
+    """The whole backend, called directly without a network, with no calls in it yet."""
+
+    async def forget_calls() -> None:
+        async with open_database() as database, database.begin() as session:
+            await session.execute(delete(CallRow))
+
+    asyncio.run(forget_calls())
     with TestClient(create_app(settings)) as client:
         yield client
