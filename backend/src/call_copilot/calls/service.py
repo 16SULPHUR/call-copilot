@@ -1,9 +1,10 @@
 """The life of a call: it rings, someone answers, it ends. Also works out who is calling.
 
 This is the heart of functionality 1. `CallService` has one method for each thing that can happen,
-and each returns the complete `Call` as the screen should now show it.
+and each returns the complete `Call` after sending it to every open screen.
 """
 
+import asyncio
 import logging
 import time
 from datetime import UTC, datetime
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from call_copilot.calls import phone
 from call_copilot.calls.reasons import Reason, likely_reasons
 from call_copilot.calls.tables import CallRow, CallStatus
+from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.directory import Customer, CustomerDirectory, CustomerMatch
@@ -63,11 +65,17 @@ class Call(BaseModel):
 
 class CallService:
     def __init__(
-        self, database: Database, directory: CustomerDirectory, settings: Settings
+        self,
+        database: Database,
+        directory: CustomerDirectory,
+        updates: LiveUpdates,
+        settings: Settings,
     ) -> None:
         self._database = database
         self._directory = directory
+        self._updates = updates
         self._settings = settings
+        self._announcing = asyncio.Lock()
 
     # ---------- What can happen to a call ----------
 
@@ -89,7 +97,7 @@ class CallService:
         except IntegrityError:  # the "one open call" rule in tables.py
             raise ConflictError("Another call is still open. End it first.") from None
 
-        call = await self._describe(row)
+        call = await self._announce(row.id)
         # The log gets the call's id but never a name or number, because those are private.
         milliseconds = (time.perf_counter() - started) * 1000
         log.info("call %s rings, caller is %s, took %.0f ms", call.id, call.caller, milliseconds)
@@ -102,7 +110,7 @@ class CallService:
                 raise ConflictError("This call has already been answered.")
             row.status = CallStatus.ACTIVE
             row.answered_at = datetime.now(UTC)
-        return await self._describe(row)
+        return await self._announce(call_id)
 
     async def end(self, call_id: UUID) -> Call:
         """Also covers a call that stops ringing before anyone answers."""
@@ -110,7 +118,7 @@ class CallService:
             row = await self._open_call(session, call_id)
             row.status = CallStatus.ENDED
             row.ended_at = datetime.now(UTC)
-        return await self._describe(row)
+        return await self._announce(call_id)
 
     async def choose_customer(self, call_id: UUID, customer_id: int) -> Call:
         """The support person picks who is calling, when several people share the number."""
@@ -121,7 +129,7 @@ class CallService:
             if customer_id not in [match.id for match in matches]:
                 raise ConflictError("That customer doesn't use this phone number.")
             row.customer_id = customer_id
-        return await self._describe(row)
+        return await self._announce(call_id)
 
     async def find_by_order(self, call_id: UUID, order_number: str) -> Call:
         """For a number we don't know, or when someone calls from another person's phone."""
@@ -131,7 +139,7 @@ class CallService:
             if match is None:
                 raise NotFoundError("No order has that number. Check it with the caller.")
             row.customer_id = match.id
-        return await self._describe(row)
+        return await self._announce(call_id)
 
     async def current(self) -> Call | None:
         """The call that is going on now. A screen asks for this when it opens or reconnects."""
@@ -151,6 +159,17 @@ class CallService:
         if row.status is CallStatus.ENDED:
             raise ConflictError("This call has already ended.")
         return row
+
+    async def _announce(self, call_id: UUID) -> Call:
+        """Send the call, as it is saved now, to every open screen."""
+        # Two changes close together must not reach the screen in the wrong order, or an ended call
+        # could look active again. So announcements go one at a time, and each reads the call anew.
+        async with self._announcing:
+            async with self._database.session() as session:
+                row = await session.get_one(CallRow, call_id)
+            call = await self._describe(row)
+            self._updates.publish(call)
+            return call
 
     async def _describe(self, row: CallRow) -> Call:
         """Turn the saved row into what the screen shows, with fresh customer details."""

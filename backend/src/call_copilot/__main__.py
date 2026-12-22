@@ -13,9 +13,9 @@ import logging
 
 import uvicorn
 
-from call_copilot.app import DATABASE_DOWN, create_app
+from call_copilot.app import create_app
 from call_copilot.config import BACKEND_DIR, Settings
-from call_copilot.database import Database, is_up_to_date, migrate
+from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
 from call_copilot.sandbox import demo_data
 
 CONTRACT_FILE = BACKEND_DIR.parent / "contract" / "openapi.json"
@@ -66,6 +66,8 @@ def main() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
+    # Alembic, which updates the tables, announces every small step. Only its warnings matter here.
+    logging.getLogger("alembic").setLevel(logging.WARNING)
     settings = Settings()
     try:
         match chosen:

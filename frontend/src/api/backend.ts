@@ -1,5 +1,5 @@
 // The only file that sends requests to the backend. Components call these functions and never deal
-// with addresses or error formats themselves.
+// with addresses or error formats themselves. The live connection is next door, in live.ts.
 
 import type { components } from "./schema.ts";
 
@@ -7,16 +7,35 @@ import type { components } from "./schema.ts";
 // If the backend renames a field, every place here that used the old name stops compiling.
 type Schemas = components["schemas"];
 export type AppInfo = Schemas["AppInfo"];
+export type Call = Schemas["Call"];
+export type Customer = Schemas["Customer"];
+export type CustomerMatch = Schemas["CustomerMatch"];
+export type Order = Schemas["Order"];
+export type Reason = Schemas["Reason"];
+export type SampleCaller = Schemas["SampleCaller"];
+export type ServiceRequest = Schemas["ServiceRequest"];
 
-const BACKEND_URL: string | undefined = import.meta.env.VITE_BACKEND_URL;
-if (!BACKEND_URL) throw new Error("Set VITE_BACKEND_URL to the address of the backend");
+const address: string | undefined = import.meta.env.VITE_BACKEND_URL;
+if (!address) throw new Error("Set VITE_BACKEND_URL to the address of the backend");
+export const BACKEND_URL = address;
 
 /** Something went wrong, described in words that can be shown on the screen. */
 export class BackendError extends Error {}
 
-export function getInfo(): Promise<AppInfo> {
-  return send<AppInfo>("GET", "/api/info");
-}
+export const getInfo = () => send<AppInfo>("GET", "/api/info");
+
+// What can be done to a call. The replies are not used: the new state of the call reaches the screen
+// over the live connection, like every other change. One route means one version of the truth.
+export const answer = (callId: string) => send("POST", `/api/calls/${callId}/answer`);
+export const end = (callId: string) => send("POST", `/api/calls/${callId}/end`);
+export const chooseCustomer = (callId: string, customerId: number) =>
+  send("POST", `/api/calls/${callId}/customer`, { customer_id: customerId });
+export const findByOrder = (callId: string, orderNumber: string) =>
+  send("POST", `/api/calls/${callId}/order`, { order_number: orderNumber });
+
+// The simulated phone. The backend only offers these in the sandbox.
+export const getSampleCallers = () => send<SampleCaller[]>("GET", "/api/sandbox/callers");
+export const ring = (phone: string | null) => send("POST", "/api/sandbox/calls", { phone });
 
 async function send<Reply>(method: "GET" | "POST", path: string, body?: unknown): Promise<Reply> {
   let response: Response;
@@ -40,5 +59,5 @@ async function explain(response: Response): Promise<string> {
   if (typeof body === "object" && body && "detail" in body && typeof body.detail === "string") {
     return body.detail;
   }
-  return "Something went wrong in the backend. Its window shows the details.";
+  return "That didn't work. Check what you entered, or look in the backend's window.";
 }

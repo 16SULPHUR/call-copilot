@@ -850,14 +850,14 @@
         "title": "SpokenOrder"
       },
       "Urgency": {
-        "type": "integer",
+        "type": "string",
         "enum": [
-          1,
-          2,
-          3
+          "problem",
+          "open",
+          "info"
         ],
         "title": "Urgency",
-        "description": "Lower is more urgent, so sorting puts problems first."
+        "description": "Listed from most to least urgent. The sorting below relies on this order."
       },
       "ValidationError": {
         "properties": {

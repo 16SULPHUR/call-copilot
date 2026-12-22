@@ -1,6 +1,374 @@
-/* The look of the whole app. */
+/* The look of the whole app.
+
+   Colours are named by their job, not their shade, and each has a light and a dark version.
+   light-dark() picks one, following the computer's own setting. */
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f5f6f8, #15171b);
+  --surface: light-dark(#ffffff, #1f2227);
+  --line: light-dark(#dcdfe5, #363b44);
+  --text: light-dark(#1b1e24, #eceef2);
+  --quiet: light-dark(#59606d, #a4abb8);
+  --go: light-dark(#17703f, #2a8f57);
+  --stop: light-dark(#b3261e, #c9413a);
+  --problem: light-dark(#a3271f, #ff9c94);
+  --open: light-dark(#7d5000, #f2bd62);
+  --info: light-dark(#2558a8, #93bbff);
+}
+
+* {
+  box-sizing: border-box;
+}
 
 body {
-  margin: 2rem;
-  font-family: "Segoe UI", system-ui, sans-serif;
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    16px/1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+  padding: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+h2 {
+  font-size: 1rem;
+}
+
+ul {
+  list-style: none;
+}
+
+/* Long names and order numbers wrap instead of pushing the page wider. */
+p,
+h1,
+strong,
+span {
+  overflow-wrap: anywhere;
+}
+
+[role="alert"] {
+  color: var(--problem);
+}
+
+.small {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* Hidden from view but still read aloud. "display: none" would hide it from screen readers too. */
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- Buttons and fields ---------- */
+
+button,
+input {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover:enabled {
+  border-color: var(--quiet);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+:focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
+}
+
+.go,
+.stop {
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.go {
+  background: var(--go);
+}
+
+.stop {
+  background: var(--stop);
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+form [role="alert"] {
+  flex-basis: 100%;
+}
+
+/* ---------- The page: simulated phone, then the call ---------- */
+
+.page {
+  display: flex;
+  min-height: 100vh;
+}
+
+main {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 1.25rem;
+  min-width: 0;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 3rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  color: var(--quiet);
+}
+
+.waiting {
+  padding: 5rem 0;
+  text-align: center;
+}
+
+.waiting p {
+  color: var(--quiet);
+}
+
+.phone {
+  display: grid;
+  flex: 0 0 18rem;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-right: 1px solid var(--line);
+}
+
+.phone > p {
+  color: var(--quiet);
+}
+
+.phone ul {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.phone button {
+  width: 100%;
+  text-align: left;
+}
+
+.phone button span {
+  display: block;
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* ---------- One call ---------- */
+
+.caller,
+.panel,
+.reasons li {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.caller {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1.25rem;
+}
+
+.caller.ringing {
+  border-color: var(--go);
+  box-shadow: 0 0 0 1px var(--go);
+}
+
+.state {
+  color: var(--quiet);
+  font-weight: 600;
+  /* Every digit gets the same width, so the timer doesn't wobble as it counts. */
+  font-variant-numeric: tabular-nums;
+}
+
+.ringing .state {
+  color: light-dark(#17703f, #6fd39b);
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.confirm,
+.caller > [role="alert"] {
+  flex-basis: 100%;
+}
+
+.confirm {
+  color: var(--quiet);
+}
+
+.reasons,
+.reasons ul {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.reasons li {
+  display: grid;
+  grid-template-columns: 7.5rem 1fr;
+  gap: 0 1rem;
+  padding: 0.75rem 1.25rem;
+}
+
+.reasons li > :last-child {
+  grid-column: 2;
+  color: var(--quiet);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.problem .label {
+  color: var(--problem);
+}
+
+.open .label {
+  color: var(--open);
+}
+
+.info .label {
+  color: var(--info);
+}
+
+.history {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.history > div {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.25rem;
+}
+
+.panel .panel {
+  padding: 0;
+  border: 0;
+}
+
+.panel li + li {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.line span {
+  flex: none;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+details > * + * {
+  margin-top: 1rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 60rem) {
+  .page {
+    flex-direction: column;
+  }
+
+  .phone {
+    flex: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  main {
+    width: 100%;
+    padding: 1.25rem;
+  }
+
+  .history {
+    grid-template-columns: 1fr;
+  }
+
+  .reasons li {
+    grid-template-columns: 1fr;
+  }
+
+  .reasons li > :last-child {
+    grid-column: 1;
+  }
 }

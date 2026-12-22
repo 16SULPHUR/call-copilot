@@ -16,6 +16,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.util import CommandError
 from sqlalchemy import Enum, MetaData
+from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -38,6 +39,10 @@ class Database:
 
     async def close(self) -> None:
         await self._engine.dispose()
+
+
+# What "the database can't be used" looks like. It depends on where the connection failed.
+DATABASE_DOWN = (OSError, OperationalError, InterfaceError)
 
 
 class Table(DeclarativeBase):

@@ -373,10 +373,10 @@ export interface components {
         };
         /**
          * Urgency
-         * @description Lower is more urgent, so sorting puts problems first.
-         * @enum {integer}
+         * @description Listed from most to least urgent. The sorting below relies on this order.
+         * @enum {string}
          */
-        Urgency: 1 | 2 | 3;
+        Urgency: "problem" | "open" | "info";
         /** ValidationError */
         ValidationError: {
             /** Location */

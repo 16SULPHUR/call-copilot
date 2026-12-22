@@ -11,19 +11,16 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import InterfaceError, OperationalError
 
 from call_copilot.api import calls, info, sandbox
 from call_copilot.api.security import OriginGuard
 from call_copilot.calls.service import CallService, ConflictError, NotFoundError
+from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
-from call_copilot.database import Database
+from call_copilot.database import DATABASE_DOWN, Database
 from call_copilot.sandbox.directory import SandboxDirectory
 
 log = logging.getLogger(__name__)
-
-# What "the database can't be used" looks like. It depends on where the connection failed.
-DATABASE_DOWN = (OSError, OperationalError, InterfaceError)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,8 +36,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # `app.state` is where the web addresses in api/ find the shared pieces.
     app.state.settings = settings
     app.state.database = database
+    app.state.updates = LiveUpdates()
     # The one place that decides whose customers we use. A real CRM would be plugged in here.
-    app.state.calls = CallService(database, SandboxDirectory(database), settings)
+    directory = SandboxDirectory(database)
+    app.state.calls = CallService(database, directory, app.state.updates, settings)
 
     # Each new layer wraps the ones before it, so the guard is outermost and runs first.
     # CORS is the browser's permission slip: it lets our frontend, at another address, read replies.
