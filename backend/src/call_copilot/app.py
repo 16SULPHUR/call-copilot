@@ -1,4 +1,4 @@
-"""Puts the backend together. A good file to read first.
+"""Puts the backend together.
 
 `create_app` builds each piece once and connects them. Pieces are handed what they need instead of
 finding it themselves, so a test can build the same app around a test database.
@@ -51,7 +51,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(OriginGuard, allowed_origins=settings.allowed_origins)
 
-    # Turn our own errors into web replies in one place, so no other file has to think about it.
+    # Turn errors into web replies in one place, so the functions in api/ don't have to. Only the
+    # live connection looks after itself, because it can't be given a web reply. See `live` in
+    # api/calls.py.
     app.add_exception_handler(NotFoundError, _explain(404))
     app.add_exception_handler(ConflictError, _explain(409))
     for error_type in DATABASE_DOWN:
@@ -65,6 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
 
 def _explain(status_code: int) -> Callable[[Request, Exception], Awaitable[JSONResponse]]:
+    """Makes a function that replies with the error's own message and this status code."""
+
     async def reply(_: Request, error: Exception) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=status_code)
 

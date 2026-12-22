@@ -1,6 +1,7 @@
 # Call Copilot plan
 
-_Version 4, 2026-12-22. Approved. Functionality 1 is being built._
+_Version 4, 2026-12-22. Approved. Functionality 1 is built and ready to read:
+[reading guide](guide-1-caller-lookup.md). Functionality 2 is next._
 
 ## Goal
 
@@ -72,8 +73,8 @@ the call screen and use up the AI limit.
 call-copilot/
   backend/                 Python. Hosted on its own.
     src/call_copilot/
-      calls/               the life of a call
-      directory/           the boundary to the company's data
+      calls/               the life of a call, and who is calling
+      directory.py         the boundary to the company's data
       sandbox/             the made-up company and its demo data
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
@@ -82,6 +83,7 @@ call-copilot/
     src/
       api/                 the only place that talks to the backend
       call/                the call screen
+      sandbox/             the simulated phone
     tests/
   contract/                the shape of the data the two sides exchange
   docs/                    this plan, the research, and reading guides

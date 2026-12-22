@@ -6,17 +6,27 @@ information and fills in forms, and the person approves everything.
 This is a learning project. It runs in a sandbox: a made-up home appliance company, so no real customer
 data, phone line or API key is needed.
 
+**What works now:** caller lookup. When the phone rings, the screen shows who is calling, why they are
+probably calling, and their orders, requests and earlier contact.
+
+- [Reading guide: caller lookup](docs/guide-1-caller-lookup.md). Start here to understand the code
 - [Plan and design](docs/PLAN.md)
 - [What existing products do](docs/RESEARCH.md)
 
 ## Set up once
 
-You need [uv](https://docs.astral.sh/uv/), Node.js and a running PostgreSQL.
+You need [uv](https://docs.astral.sh/uv/), Node.js and PostgreSQL. Run every command from this folder.
+
+Start PostgreSQL:
+
+```powershell
+F:\DevServices\scripts\devservices.ps1 start postgres
+```
 
 Create the project's own database user and databases. It asks for your PostgreSQL admin password.
 
 ```powershell
-psql -h localhost -p 5433 -U postgres -f backend/setup_database.sql
+F:\DevServices\postgres\pgsql\bin\psql.exe -h localhost -p 5433 -U postgres -f backend/setup_database.sql
 ```
 
 Install the backend and the frontend:
@@ -39,7 +49,8 @@ Run that last command again whenever the demo dates look old. They are counted f
 
 ## Run
 
-Two windows, because these are two separate apps.
+PostgreSQL must be running (the first command above). Then use two windows, because these are two
+separate apps.
 
 ```powershell
 uv run --directory backend python -m call_copilot serve
