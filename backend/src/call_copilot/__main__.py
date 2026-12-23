@@ -24,7 +24,11 @@ CONTRACT_FILE = BACKEND_DIR.parent / "contract" / "openapi.json"
 def serve(settings: Settings) -> None:
     # Checked here so that a missing table is explained now, not by an error during the first call.
     if not is_up_to_date(settings.database_url):
-        raise SystemExit("The database isn't ready. First run: python -m call_copilot reset")
+        raise SystemExit(
+            "The database isn't set up yet, or was made by an older version. "
+            "From the project folder, run:\n"
+            "  uv run --directory backend python -m call_copilot reset"
+        )
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
 
 

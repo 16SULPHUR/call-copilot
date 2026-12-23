@@ -6,10 +6,19 @@ information and fills in forms, and the person approves everything.
 This is a learning project. It runs in a sandbox: a made-up home appliance company, so no real customer
 data, phone line or API key is needed.
 
-**What works now:** caller lookup. When the phone rings, the screen shows who is calling, why they are
-probably calling, and their orders, requests and earlier contact.
+**What works now:**
 
-- [Reading guide: caller lookup](docs/guide-1-caller-lookup.md). Start here to understand the code
+1. **Caller lookup.** When the phone rings, the screen shows who is calling, why they are probably calling,
+   and their orders, requests and earlier contact.
+2. **Live transcript.** After you answer, a written Hinglish conversation is played line by line.
+
+To understand the code, read these in order:
+
+- [Reading guide 1: caller lookup](docs/guide-1-caller-lookup.md)
+- [Reading guide 2: live transcript](docs/guide-2-live-transcript.md)
+
+More background:
+
 - [Plan and design](docs/PLAN.md)
 - [What existing products do](docs/RESEARCH.md)
 
@@ -45,7 +54,8 @@ Create the tables and the demo customers:
 uv run --directory backend python -m call_copilot reset
 ```
 
-Run that last command again whenever the demo dates look old. They are counted from the day you run it.
+Run that last command again after an update, or whenever the demo dates look old. The dates are counted from
+the day you run it. It also deletes the calls you made.
 
 ## Run
 

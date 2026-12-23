@@ -1,7 +1,7 @@
 # Call Copilot plan
 
-_Version 4, 2026-12-22. Approved. Functionality 1 is built and ready to read:
-[reading guide](guide-1-caller-lookup.md). Functionality 2 is next._
+_Version 5, 2026-12-23. Approved. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)) and the
+live transcript ([guide 2](guide-2-live-transcript.md)). Functionality 3, form filling, is next._
 
 ## Goal
 
@@ -75,7 +75,7 @@ call-copilot/
     src/call_copilot/
       calls/               the life of a call, and who is calling
       directory.py         the boundary to the company's data
-      sandbox/             the made-up company and its demo data
+      sandbox/             the made-up company, its demo data and the sample calls
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
     tests/
@@ -181,6 +181,19 @@ A panel of sample callers stands in for the phone. Clicking one makes the phone 
 2. The company's data and demo customers
 3. Lookup and likely reasons
 4. The live call screen
+
+## Functionality 2: live transcript
+
+Each sample caller has a written Hinglish conversation. After you answer, it is played line by line at normal
+talking speed, your side included.
+
+**Done when:**
+
+- Each line appears when it has been said, with the speaker and the time.
+- Lines stay in order and none is lost or repeated, even if the backend restarts during the call.
+- The newest line stays in view, unless the person scrolls up to read.
+- The customer's details stay visible next to the conversation.
+- Hanging up stops the conversation, and the transcript stays on the screen until the next call.
 
 ## How form filling will work (functionality 3)
 
