@@ -1,4 +1,5 @@
-// Stands in for a real phone line. Each button makes the phone "ring" with one sample caller.
+// Stands in for a real phone line. Each button makes the phone "ring" with one sample caller. After
+// you answer, the backend plays that caller's written conversation, your side included.
 // Only shown when the backend says it is running as a sandbox.
 
 import { useEffect, useState } from "react";
@@ -19,7 +20,11 @@ export function SimulatedPhone({ callOpen }: { callOpen: boolean }) {
   return (
     <aside className="phone">
       <h2>Simulated phone</h2>
-      <p>{callOpen ? "End the call to try another caller." : "Pick someone to call you."}</p>
+      <p>
+        {callOpen
+          ? "Both sides of the conversation are played for you. End the call to try another caller."
+          : "Pick someone to call you."}
+      </p>
       <ul>
         {callers.map((caller) => (
           <li key={caller.name}>

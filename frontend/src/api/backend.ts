@@ -10,6 +10,7 @@ export type AppInfo = Schemas["AppInfo"];
 export type Call = Schemas["Call"];
 export type Customer = Schemas["Customer"];
 export type CustomerMatch = Schemas["CustomerMatch"];
+export type Line = Schemas["Line"];
 export type Order = Schemas["Order"];
 export type Reason = Schemas["Reason"];
 export type SampleCaller = Schemas["SampleCaller"];

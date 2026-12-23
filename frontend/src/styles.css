@@ -34,7 +34,8 @@ body {
 h1,
 h2,
 p,
-ul {
+ul,
+ol {
   margin: 0;
   padding: 0;
 }
@@ -48,7 +49,8 @@ h2 {
   font-size: 1rem;
 }
 
-ul {
+ul,
+ol {
   list-style: none;
 }
 
@@ -147,15 +149,19 @@ form [role="alert"] {
   min-height: 100vh;
 }
 
+/* Exactly as tall as the window, so the header, the customer's details and the newest line of the
+   conversation are always in view. The two columns scroll on their own. The 36rem stop them from
+   being squeezed to nothing in a very low window; the page scrolls instead. */
 main {
-  display: grid;
+  display: flex;
   flex: 1;
-  align-content: start;
+  flex-direction: column;
   gap: 1.25rem;
   min-width: 0;
-  max-width: 72rem;
+  max-width: 84rem;
+  height: max(100vh, 36rem);
   margin: 0 auto;
-  padding: 1.25rem 1.5rem 3rem;
+  padding: 1.25rem 1.5rem;
 }
 
 .top {
@@ -261,17 +267,15 @@ main {
 
 .reasons li {
   display: grid;
-  grid-template-columns: 7.5rem 1fr;
-  gap: 0 1rem;
   padding: 0.75rem 1.25rem;
 }
 
 .reasons li > :last-child {
-  grid-column: 2;
   color: var(--quiet);
 }
 
 .label {
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -287,17 +291,57 @@ main {
   color: var(--info);
 }
 
-.history {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
+.columns {
+  display: flex;
+  flex: 1;
   gap: 1.25rem;
+  min-height: 0; /* lets the columns be shorter than their content, which makes them scroll */
 }
 
-.history > div {
-  display: grid;
-  gap: 1.25rem;
+.columns > * {
+  flex: 1;
   min-width: 0;
+}
+
+/* The small padding leaves room for the outline around a focused button, which would be cut off at
+   the edge of a scrolling area. The margin cancels it out, so everything still lines up. */
+.details {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  margin: -0.375rem;
+  padding: 0.375rem;
+  overflow-y: auto;
+}
+
+/* Nothing to show, for example after an unknown caller hung up. Give its space away. */
+.details:empty {
+  display: none;
+}
+
+.panel.transcript {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: 100%;
+  padding-right: 0; /* so the scrollbar sits at the edge */
+}
+
+.transcript ol {
+  display: grid;
+  gap: 0.875rem;
+  padding-right: 1.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain; /* reaching the end doesn't start scrolling the page */
+}
+
+.transcript li {
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--line);
+}
+
+.transcript li.customer {
+  border-left-color: var(--info);
 }
 
 .panel {
@@ -312,7 +356,7 @@ main {
   border: 0;
 }
 
-.panel li + li {
+.panel ul > li + li {
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--line);
@@ -357,18 +401,18 @@ summary {
 
   main {
     width: 100%;
+    height: auto;
     padding: 1.25rem;
   }
 
-  .history {
-    grid-template-columns: 1fr;
+  .columns {
+    flex-direction: column;
   }
 
-  .reasons li {
-    grid-template-columns: 1fr;
-  }
-
-  .reasons li > :last-child {
-    grid-column: 1;
+  /* One below the other. The conversation goes first, or it would be far down the page. */
+  .panel.transcript {
+    order: -1;
+    align-self: stretch;
+    max-height: 45vh;
   }
 }

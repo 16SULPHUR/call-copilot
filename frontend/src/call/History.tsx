@@ -6,30 +6,28 @@ import { day, rupees, words } from "../format.ts";
 
 export function History({ customer }: { customer: Customer }) {
   return (
-    <div className="history">
+    <>
       <Panel title="Orders" empty="No orders yet.">
         {customer.orders.map((order) => (
           <OrderItem key={order.number} order={order} />
         ))}
       </Panel>
-      <div>
-        <Panel title="Requests" empty="No requests.">
-          {customer.requests.map((request) => (
-            <RequestItem key={request.reference} request={request} />
-          ))}
-        </Panel>
-        <Panel title="Earlier contact" empty="No earlier contact.">
-          {customer.contacts.map((contact) => (
-            <li key={contact.happened_on + contact.summary}>
-              <p>{contact.summary}</p>
-              <p className="small">
-                {contact.channel} · {day(contact.happened_on)}
-              </p>
-            </li>
-          ))}
-        </Panel>
-      </div>
-    </div>
+      <Panel title="Requests" empty="No requests.">
+        {customer.requests.map((request) => (
+          <RequestItem key={request.reference} request={request} />
+        ))}
+      </Panel>
+      <Panel title="Earlier contact" empty="No earlier contact.">
+        {customer.contacts.map((contact) => (
+          <li key={contact.happened_on + contact.summary}>
+            <p>{contact.summary}</p>
+            <p className="small">
+              {contact.channel} · {day(contact.happened_on)}
+            </p>
+          </li>
+        ))}
+      </Panel>
+    </>
   );
 }
 

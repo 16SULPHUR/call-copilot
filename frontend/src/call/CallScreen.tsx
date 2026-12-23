@@ -3,43 +3,39 @@
 // Nothing about the call is worked out or remembered here. The backend sends the complete call, and
 // this draws it.
 
-import type { Call } from "../api/backend.ts";
+import type { Call, Customer } from "../api/backend.ts";
 import { CallHeader } from "./CallHeader.tsx";
 import { FindByOrder } from "./FindByOrder.tsx";
 import { History } from "./History.tsx";
 import { Reasons } from "./Reasons.tsx";
 import { SharedNumber } from "./SharedNumber.tsx";
+import { Transcript } from "./Transcript.tsx";
 
 export function CallScreen({ call }: { call: Call }) {
-  const { customer } = call;
-  const open = call.status !== "ended";
-  const others = call.same_number.filter((person) => person.id !== customer?.id);
-
-  if (!customer) {
-    return (
-      <>
-        <CallHeader call={call} />
-        {open && call.caller === "shared" && (
-          <SharedNumber callId={call.id} people={others} title="Who is calling?">
-            Several customers use this number. Ask for a name, then pick.
-          </SharedNumber>
-        )}
-        {open && (
-          <section className="panel">
-            <h2>Find the customer by order number</h2>
-            <FindByOrder callId={call.id} />
-          </section>
-        )}
-      </>
-    );
-  }
-
   return (
     <>
       <CallHeader call={call} />
+      <div className="columns">
+        <div className="details">
+          {call.customer ? (
+            <KnownCaller call={call} customer={call.customer} />
+          ) : (
+            <NotKnownYet call={call} />
+          )}
+        </div>
+        <Transcript call={call} />
+      </div>
+    </>
+  );
+}
+
+function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
+  const others = call.same_number.filter((person) => person.id !== customer.id);
+  return (
+    <>
       <Reasons reasons={call.likely_reasons} />
       <History customer={customer} />
-      {open && (
+      {call.status !== "ended" && (
         // Closed by default: rarely needed, but someone may be calling from another person's phone.
         // The key makes it a new, closed section again once a different customer is picked.
         <details key={customer.id} className="panel">
@@ -51,6 +47,23 @@ export function CallScreen({ call }: { call: Call }) {
           <FindByOrder callId={call.id} />
         </details>
       )}
+    </>
+  );
+}
+
+function NotKnownYet({ call }: { call: Call }) {
+  if (call.status === "ended") return null;
+  return (
+    <>
+      {call.caller === "shared" && (
+        <SharedNumber callId={call.id} people={call.same_number} title="Who is calling?">
+          Several customers use this number. Ask for a name, then pick.
+        </SharedNumber>
+      )}
+      <section className="panel">
+        <h2>Find the customer by order number</h2>
+        <FindByOrder callId={call.id} />
+      </section>
     </>
   );
 }

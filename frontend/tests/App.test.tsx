@@ -3,7 +3,15 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App.tsx";
-import { FakeSocket, fakeFetch, makeCall, replies, requests, resetBackend } from "./fakes.ts";
+import {
+  FakeSocket,
+  fakeFetch,
+  makeCall,
+  makeLines,
+  replies,
+  requests,
+  resetBackend,
+} from "./fakes.ts";
 
 beforeEach(() => {
   resetBackend();
@@ -59,6 +67,23 @@ test("answers and ends the call", async () => {
   expect(screen.queryByRole("button", { name: "End call" })).toBeNull();
   expect(document.title).toBe("Call Copilot");
   expect(requests).toEqual(["POST /api/calls/call-1/answer", "POST /api/calls/call-1/end"]);
+});
+
+test("the conversation arrives next to the customer's details, and stays after the call", () => {
+  render(<App />);
+  const answered_at = "2026-06-12T10:00:05Z";
+  FakeSocket.latest.send(makeCall({ status: "active", answered_at, transcript: makeLines("Hello") }));
+  FakeSocket.latest.send(
+    makeCall({ status: "active", answered_at, transcript: makeLines("Hello", "Namaste") }),
+  );
+  expect(page()).toContain("Namaste");
+  expect(page()).toContain("Delivery is 2 days late");
+
+  const ended_at = "2026-06-12T10:01:05Z";
+  FakeSocket.latest.send(
+    makeCall({ status: "ended", answered_at, ended_at, transcript: makeLines("Hello", "Namaste") }),
+  );
+  expect(page()).toContain("Namaste");
 });
 
 test("asks who is calling when a number is shared", async () => {

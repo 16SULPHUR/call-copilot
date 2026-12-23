@@ -1,7 +1,7 @@
 // Stand-ins for the backend, so these tests need no server and can break the connection on purpose.
 
 import { act } from "@testing-library/react";
-import type { Call, Customer } from "../src/api/backend.ts";
+import type { Call, Customer, Line } from "../src/api/backend.ts";
 
 /** Replaces the browser's WebSocket. The test decides what the "backend" says, and when. */
 export class FakeSocket extends EventTarget {
@@ -108,6 +108,17 @@ export function makeCall(changes: Partial<Call> = {}): Call {
     same_number: [{ id: 7, name: "Asha Nair", city: "Kochi" }],
     customer: asha,
     likely_reasons: [{ urgency: "problem", title: "Delivery is 2 days late", detail: "Kettle · HA1" }],
+    transcript: [],
     ...changes,
   };
+}
+
+/** The customer and the support person taking turns, one line every five seconds. */
+export function makeLines(...texts: string[]): Line[] {
+  return texts.map((text, index) => ({
+    number: index + 1,
+    speaker: index % 2 === 0 ? "customer" : "support",
+    text,
+    said_at: new Date(Date.parse("2026-06-12T10:00:10Z") + index * 5000).toISOString(),
+  }));
 }
