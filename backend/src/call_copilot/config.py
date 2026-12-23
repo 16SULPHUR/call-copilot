@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -39,6 +40,9 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Kolkata"
     # The country assumed for phone numbers that arrive without a country code.
     phone_country: str = "IN"
+
+    # How fast the sample calls are played. 1 is about normal talking speed, 3 is three times that.
+    play_speed: float = Field(default=1, gt=0)
 
     @property
     def is_sandbox(self) -> bool:

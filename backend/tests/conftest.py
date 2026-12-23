@@ -49,7 +49,9 @@ def demo_customers() -> None:
 @pytest.fixture
 def settings(demo_customers: None) -> Settings:
     # _env_file=None: your own .env must not change what the tests do.
-    return Settings(_env_file=None, database_url=TEST_DATABASE_URL)
+    # The sample callers talk so slowly here that they never finish a word. Otherwise a line could
+    # appear in the middle of a test about something else. test_player.py speeds them up.
+    return Settings(_env_file=None, database_url=TEST_DATABASE_URL, play_speed=0.0001)
 
 
 @pytest.fixture

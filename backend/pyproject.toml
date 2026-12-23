@@ -26,6 +26,9 @@ packages = ["src/call_copilot"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Some tests wait for a message. If it never comes, stop with an error after a minute, don't hang.
+faulthandler_timeout = 60
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 100

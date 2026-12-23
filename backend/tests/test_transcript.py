@@ -32,7 +32,7 @@ def run(
     settings: Settings, scenario: Callable[[CallService, LiveUpdates], Awaitable[None]]
 ) -> None:
     async def start() -> None:
-        async with call_service(settings) as (calls, updates):
+        async with asyncio.timeout(20), call_service(settings) as (calls, updates):
             await scenario(calls, updates)
 
     asyncio.run(start())

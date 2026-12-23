@@ -1,0 +1,160 @@
+"""The sample calls, and the player that speaks them.
+
+Here a whole conversation takes a moment, because the player is set to talk a million times faster.
+The tests wait for a message, however long that takes, and not for a fixed time that might be too
+short on a busy computer. Only the test that expects silence can't do that.
+"""
+
+import asyncio
+import time
+from collections.abc import Iterator
+from contextlib import suppress
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from call_copilot.app import create_app
+from call_copilot.calls import phone
+from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.tables import Speaker
+from call_copilot.calls.updates import LiveUpdates
+from call_copilot.config import Settings
+from call_copilot.sandbox import player
+from call_copilot.sandbox.demo_data import SAMPLE_CALLERS
+from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, script
+from tests.test_calls import ring
+from tests.test_live import LIVE
+from tests.test_transcript import answered_call, run
+
+SUNITA, IMRAN = "+919000000001", "+919000000002"
+
+
+@pytest.fixture
+def fast(settings: Settings) -> Settings:
+    return settings.model_copy(update={"play_speed": 1_000_000})
+
+
+@pytest.fixture
+def fast_client(client: TestClient, fast: Settings) -> Iterator[TestClient]:
+    # `client` isn't used, but it makes sure there are no old calls.
+    with TestClient(create_app(fast)) as fast_client:
+        yield fast_client
+
+
+def said(call: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(line["speaker"], line["text"]) for line in call["transcript"]]
+
+
+def written(number: str | None) -> list[tuple[str, str]]:
+    return [(line.speaker.value, line.text) for line in SAMPLE_CALLS[number]]
+
+
+def test_the_screen_sees_the_conversation_grow_line_by_line(fast_client: TestClient) -> None:
+    whole = written(SUNITA)
+    with fast_client.websocket_connect(LIVE) as screen:
+        screen.receive_json()
+        call = ring(fast_client, SUNITA)
+        assert screen.receive_json()["transcript"] == []  # nobody talks while it rings
+        fast_client.post(f"/api/calls/{call['id']}/answer")
+
+        heard: list[tuple[str, str]] = []
+        while len(heard) < len(whole):
+            now = said(screen.receive_json())
+            # It only ever grows. What was already on the screen never changes or moves.
+            assert now[: len(heard)] == heard
+            heard = now
+    assert heard == whole
+
+
+def test_hanging_up_stops_the_conversation(fast_client: TestClient) -> None:
+    """The next call must contain its own words only, even right after another one."""
+    with fast_client.websocket_connect(LIVE) as screen:
+        for number in (SUNITA, IMRAN):
+            call = ring(fast_client, number)
+            fast_client.post(f"/api/calls/{call['id']}/answer")
+            if number == SUNITA:
+                fast_client.post(f"/api/calls/{call['id']}/end")
+        latest = screen.receive_json()
+        while latest is None or said(latest) != written(IMRAN):
+            latest = screen.receive_json()
+        assert latest["id"] == call["id"]
+
+
+async def until_finished(calls: CallService, updates: LiveUpdates, settings: Settings) -> Call:
+    """Start a player, wait until Sunita's conversation is complete, and stop the player."""
+    with updates.subscribe() as screen:
+        playing = asyncio.create_task(player.CallPlayer(calls, updates, settings).run())
+        call = await screen.get()
+        while len(call.transcript) < len(SAMPLE_CALLS[SUNITA]):
+            call = await screen.get()
+        playing.cancel()
+        with suppress(asyncio.CancelledError):
+            await playing
+    return call
+
+
+def test_carries_on_where_it_was_after_a_restart(fast: Settings) -> None:
+    async def scenario(calls: CallService, updates: LiveUpdates) -> None:
+        call = await answered_call(calls)
+        for line in SAMPLE_CALLS[SUNITA][:3]:
+            await calls.hear(call.id, line.speaker, line.text)
+        # A new player knows nothing about what the old one did.
+        call = await until_finished(calls, updates, fast)
+        assert [(line.speaker, line.text) for line in call.transcript] == SAMPLE_CALLS[SUNITA]
+
+    run(fast, scenario)
+
+
+def test_survives_losing_the_database(fast: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(player, "RETRY_SECONDS", 0)
+
+    async def scenario(calls: CallService, updates: LiveUpdates) -> None:
+        hear, attempts = calls.hear, 0
+
+        async def sometimes_broken(call_id: Any, speaker: Speaker, text: str) -> Call:
+            nonlocal attempts
+            attempts += 1
+            if attempts % 3 == 0:
+                raise ConnectionRefusedError
+            return await hear(call_id, speaker, text)
+
+        monkeypatch.setattr(calls, "hear", sometimes_broken)
+        await answered_call(calls)
+        call = await until_finished(calls, updates, fast)
+        assert [(line.speaker, line.text) for line in call.transcript] == SAMPLE_CALLS[SUNITA]
+        assert attempts > len(SAMPLE_CALLS[SUNITA])
+
+    run(fast, scenario)
+
+
+def test_nobody_is_played_outside_the_sandbox(client: TestClient, fast: Settings) -> None:
+    # An answered call in which nothing was said yet: `client` talks far too slowly.
+    client.post(f"/api/calls/{ring(client, SUNITA)['id']}/answer")
+
+    def lines_after_a_moment(settings: Settings) -> int:
+        with TestClient(create_app(settings)) as backend:
+            time.sleep(0.5)
+            return count_lines(backend)
+
+    assert lines_after_a_moment(fast.model_copy(update={"environment": "production"})) == 0
+    # The same call and the same wait in the sandbox, to show that the wait was long enough.
+    assert lines_after_a_moment(fast) > 0
+
+
+def count_lines(client: TestClient) -> int:
+    with client.websocket_connect(LIVE) as screen:
+        return len(screen.receive_json()["transcript"])
+
+
+def test_every_sample_caller_has_a_conversation() -> None:
+    callers = {phone.standard(caller.phone, "IN") for caller in SAMPLE_CALLERS}
+    assert callers == set(SAMPLE_CALLS)
+    for conversation in SAMPLE_CALLS.values():
+        assert {line.speaker for line in conversation} == set(Speaker)
+        assert all(line.text for line in conversation)
+
+
+def test_a_misspelled_speaker_is_noticed() -> None:
+    with pytest.raises(ValueError, match="custmer"):
+        script("Custmer: Hello?")

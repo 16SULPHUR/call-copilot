@@ -4,9 +4,10 @@
 finding it themselves, so a test can build the same app around a test database.
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,6 +20,7 @@ from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN, Database
 from call_copilot.sandbox.directory import SandboxDirectory
+from call_copilot.sandbox.player import CallPlayer
 
 log = logging.getLogger(__name__)
 
@@ -26,20 +28,25 @@ log = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     database = Database(settings.database_url)
+    updates = LiveUpdates()
+    # The one place that decides whose customers we use. A real CRM would be plugged in here.
+    call_service = CallService(database, SandboxDirectory(database), updates, settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield  # the app runs here; what follows happens at shutdown
+        if settings.is_sandbox:
+            async with running(CallPlayer(call_service, updates, settings)):
+                yield  # the app runs here; what follows happens at shutdown
+        else:
+            yield
         await database.close()
 
     app = FastAPI(title="Call Copilot", lifespan=lifespan)
     # `app.state` is where the web addresses in api/ find the shared pieces.
     app.state.settings = settings
     app.state.database = database
-    app.state.updates = LiveUpdates()
-    # The one place that decides whose customers we use. A real CRM would be plugged in here.
-    directory = SandboxDirectory(database)
-    app.state.calls = CallService(database, directory, app.state.updates, settings)
+    app.state.updates = updates
+    app.state.calls = call_service
 
     # Each new layer wraps the ones before it, so the guard is outermost and runs first.
     # CORS is the browser's permission slip: it lets our frontend, at another address, read replies.
@@ -64,6 +71,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if settings.is_sandbox:
         app.include_router(sandbox.router)
     return app
+
+
+@asynccontextmanager
+async def running(player: CallPlayer) -> AsyncIterator[None]:
+    """Let the player work in the background until this block ends, then stop it properly."""
+    task = asyncio.create_task(player.run())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):  # cancelling is what we asked for, not a problem
+            await task
 
 
 def _explain(status_code: int) -> Callable[[Request, Exception], Awaitable[JSONResponse]]:
