@@ -10,6 +10,7 @@ import time
 from collections.abc import Iterator
 from contextlib import suppress
 from typing import Any
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -27,7 +28,7 @@ from tests.test_calls import ring
 from tests.test_live import LIVE
 from tests.test_transcript import answered_call, run
 
-SUNITA, IMRAN = "+919000000001", "+919000000002"
+SUNITA = "+919000000001"
 
 
 @pytest.fixture
@@ -67,20 +68,6 @@ def test_the_screen_sees_the_conversation_grow_line_by_line(fast_client: TestCli
     assert heard == whole
 
 
-def test_hanging_up_stops_the_conversation(fast_client: TestClient) -> None:
-    """The next call must contain its own words only, even right after another one."""
-    with fast_client.websocket_connect(LIVE) as screen:
-        for number in (SUNITA, IMRAN):
-            call = ring(fast_client, number)
-            fast_client.post(f"/api/calls/{call['id']}/answer")
-            if number == SUNITA:
-                fast_client.post(f"/api/calls/{call['id']}/end")
-        latest = screen.receive_json()
-        while latest is None or said(latest) != written(IMRAN):
-            latest = screen.receive_json()
-        assert latest["id"] == call["id"]
-
-
 async def until_finished(calls: CallService, updates: LiveUpdates, settings: Settings) -> Call:
     """Start a player, wait until Sunita's conversation is complete, and stop the player."""
     with updates.subscribe() as screen:
@@ -106,13 +93,34 @@ def test_carries_on_where_it_was_after_a_restart(fast: Settings) -> None:
     run(fast, scenario)
 
 
+def test_hanging_up_in_the_middle_of_a_line(
+    fast: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario(calls: CallService, updates: LiveUpdates) -> None:
+        hear, first = calls.hear, await answered_call(calls)
+
+        async def hang_up_during_line_3(call_id: UUID, speaker: Speaker, text: str) -> Call:
+            if call_id == first.id and text == SAMPLE_CALLS[SUNITA][2].text:
+                assert len((await calls.end(call_id)).transcript) == 2
+                await answered_call(calls)  # and she calls again at once
+            return await hear(call_id, speaker, text)
+
+        monkeypatch.setattr(calls, "hear", hang_up_during_line_3)
+        # The second call is played from its beginning. Nothing of the first one leaks into it.
+        second = await until_finished(calls, updates, fast)
+        assert second.id != first.id
+        assert [(line.speaker, line.text) for line in second.transcript] == SAMPLE_CALLS[SUNITA]
+
+    run(fast, scenario)
+
+
 def test_survives_losing_the_database(fast: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(player, "RETRY_SECONDS", 0)
 
     async def scenario(calls: CallService, updates: LiveUpdates) -> None:
         hear, attempts = calls.hear, 0
 
-        async def sometimes_broken(call_id: Any, speaker: Speaker, text: str) -> Call:
+        async def sometimes_broken(call_id: UUID, speaker: Speaker, text: str) -> Call:
             nonlocal attempts
             attempts += 1
             if attempts % 3 == 0:
