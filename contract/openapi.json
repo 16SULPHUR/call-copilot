@@ -379,6 +379,13 @@
             },
             "type": "array",
             "title": "Likely Reasons"
+          },
+          "transcript": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array",
+            "title": "Transcript"
           }
         },
         "type": "object",
@@ -392,10 +399,11 @@
           "caller",
           "same_number",
           "customer",
-          "likely_reasons"
+          "likely_reasons",
+          "transcript"
         ],
         "title": "Call",
-        "description": "Everything the screen needs to show a call.\n\nIt is always sent whole, never as \"what changed\". That is a little more data, but a screen that\nwas refreshed or lost its connection is correct again after a single message."
+        "description": "Everything the screen needs to show a call.\n\nIt is always sent whole, never as \"what changed\". That is more data, but a screen that was\nrefreshed or lost its connection is correct again after a single message.\n\nDoes that still make sense with a transcript inside? Yes: ten minutes of talking is only about\n20 kB. If we ever send unfinished sentences many times a second, it would be time to\nsend new lines on their own, and to add a way for the screen to notice that it missed one."
       },
       "CallStatus": {
         "type": "string",
@@ -596,6 +604,35 @@
           "phone"
         ],
         "title": "IncomingCall"
+      },
+      "Line": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "speaker": {
+            "$ref": "#/components/schemas/Speaker"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "said_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Said At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "speaker",
+          "text",
+          "said_at"
+        ],
+        "title": "Line",
+        "description": "One thing somebody said."
       },
       "Order": {
         "properties": {
@@ -833,6 +870,14 @@
         ],
         "title": "ServiceRequest",
         "description": "Something the company has to do for the customer, such as a repair visit."
+      },
+      "Speaker": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "support"
+        ],
+        "title": "Speaker"
       },
       "SpokenOrder": {
         "properties": {

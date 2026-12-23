@@ -1,7 +1,7 @@
-"""The life of a call: it rings, someone answers, it ends. Also works out who is calling.
+"""The life of a call: it rings, someone answers, people talk, it ends. Also who is calling.
 
-This is the heart of functionality 1. `CallService` has one method for each thing that can happen,
-and each returns the complete `Call` after sending it to every open screen.
+This is the heart of the backend. `CallService` has one method for each thing that can happen, and
+each returns the complete `Call` after sending it to every open screen.
 """
 
 import asyncio
@@ -11,14 +11,14 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from call_copilot.calls import phone
 from call_copilot.calls.reasons import Reason, likely_reasons
-from call_copilot.calls.tables import CallRow, CallStatus
+from call_copilot.calls.tables import CallRow, CallStatus, LineRow, Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import Database
@@ -44,11 +44,26 @@ class Caller(StrEnum):
     HIDDEN = "hidden"  # the caller's phone didn't send a number
 
 
+class Line(BaseModel):
+    """One thing somebody said."""
+
+    model_config = ConfigDict(from_attributes=True)  # lets us build it straight from a LineRow
+
+    number: int
+    speaker: Speaker
+    text: str
+    said_at: datetime
+
+
 class Call(BaseModel):
     """Everything the screen needs to show a call.
 
-    It is always sent whole, never as "what changed". That is a little more data, but a screen that
-    was refreshed or lost its connection is correct again after a single message.
+    It is always sent whole, never as "what changed". That is more data, but a screen that was
+    refreshed or lost its connection is correct again after a single message.
+
+    Does that still make sense with a transcript inside? Yes: ten minutes of talking is only about
+    20 kB. If we ever send unfinished sentences many times a second, it would be time to
+    send new lines on their own, and to add a way for the screen to notice that it missed one.
     """
 
     id: UUID
@@ -61,6 +76,7 @@ class Call(BaseModel):
     same_number: list[CustomerMatch]  # everyone who uses this phone number
     customer: Customer | None
     likely_reasons: list[Reason]
+    transcript: list[Line]  # in the order it was said
 
 
 class CallService:
@@ -141,6 +157,32 @@ class CallService:
             row.customer_id = match.id
         return await self._announce(call_id)
 
+    async def hear(self, call_id: UUID, speaker: Speaker, text: str) -> Call:
+        """Someone said something. It becomes the next line of the transcript.
+
+        In the sandbox, sandbox/player.py calls this. With real voices, the program that turns
+        speech into text would call it in the same way.
+        """
+        async with self._database.begin() as session:
+            row = await self._open_call(session, call_id)
+            if row.status is not CallStatus.ACTIVE:
+                raise ConflictError("Nobody can talk before the call is answered.")
+            # Both people can finish a sentence at the same moment. `_open_call` locks the call, so
+            # the second line waits there until the first is saved, and then gets the next number.
+            last = await session.scalar(
+                select(func.max(LineRow.number)).where(LineRow.call_id == call_id)
+            )
+            session.add(
+                LineRow(
+                    call_id=call_id,
+                    number=(last or 0) + 1,
+                    speaker=speaker,
+                    text=text,
+                    said_at=datetime.now(UTC),
+                )
+            )
+        return await self._announce(call_id)
+
     async def current(self) -> Call | None:
         """The call that is going on now. A screen asks for this when it opens or reconnects."""
         async with self._database.session() as session:
@@ -175,6 +217,9 @@ class CallService:
         """Turn the saved row into what the screen shows, with fresh customer details."""
         same_number = await self._directory.find_by_phone(row.phone) if row.phone else []
         customer = await self._directory.get(row.customer_id) if row.customer_id else None
+        said = select(LineRow).where(LineRow.call_id == row.id).order_by(LineRow.number)
+        async with self._database.session() as session:
+            transcript = [Line.model_validate(line) for line in await session.scalars(said)]
         if customer:
             caller = Caller.KNOWN
         elif row.phone is None:
@@ -194,4 +239,5 @@ class CallService:
             same_number=same_number,
             customer=customer,
             likely_reasons=likely_reasons(customer, self._settings.today()) if customer else [],
+            transcript=transcript,
         )

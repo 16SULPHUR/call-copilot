@@ -158,8 +158,12 @@ export interface components {
          * Call
          * @description Everything the screen needs to show a call.
          *
-         *     It is always sent whole, never as "what changed". That is a little more data, but a screen that
-         *     was refreshed or lost its connection is correct again after a single message.
+         *     It is always sent whole, never as "what changed". That is more data, but a screen that was
+         *     refreshed or lost its connection is correct again after a single message.
+         *
+         *     Does that still make sense with a transcript inside? Yes: ten minutes of talking is only about
+         *     20 kB. If we ever send unfinished sentences many times a second, it would be time to
+         *     send new lines on their own, and to add a way for the screen to notice that it missed one.
          */
         Call: {
             /**
@@ -185,6 +189,8 @@ export interface components {
             customer: components["schemas"]["Customer"] | null;
             /** Likely Reasons */
             likely_reasons: components["schemas"]["Reason"][];
+            /** Transcript */
+            transcript: components["schemas"]["Line"][];
         };
         /**
          * CallStatus
@@ -274,6 +280,22 @@ export interface components {
         IncomingCall: {
             /** Phone */
             phone: string | null;
+        };
+        /**
+         * Line
+         * @description One thing somebody said.
+         */
+        Line: {
+            /** Number */
+            number: number;
+            speaker: components["schemas"]["Speaker"];
+            /** Text */
+            text: string;
+            /**
+             * Said At
+             * Format: date-time
+             */
+            said_at: string;
         };
         /** Order */
         Order: {
@@ -366,6 +388,11 @@ export interface components {
             /** Due On */
             due_on: string | null;
         };
+        /**
+         * Speaker
+         * @enum {string}
+         */
+        Speaker: "customer" | "support";
         /** SpokenOrder */
         SpokenOrder: {
             /** Order Number */
