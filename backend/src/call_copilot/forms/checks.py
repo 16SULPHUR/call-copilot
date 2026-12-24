@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from call_copilot.calls.tables import LineRow
 from call_copilot.directory import Customer, RequestKind
-from call_copilot.forms.definitions import Field, FieldType, Form, options_for
+from call_copilot.forms.definitions import Field, FieldType, Form, options_for, products
 
 LONGEST_TEXT = 500
 FURTHEST_DAY = timedelta(days=90)
@@ -92,13 +92,29 @@ def check_changes(
         if line is None:
             dropped.append(f"{field.name}: nobody said that")
             continue
+        proposed = change.value
+        if proposed and field.type is FieldType.PRODUCT:
+            proposed = _full_product(proposed, customer)
         try:
-            value = tidy(field, change.value, customer, today) if change.value else None
+            value = tidy(field, proposed, customer, today) if proposed else None
         except BadValueError:
             dropped.append(f"{field.name}: value not allowed")
             continue
         usable.append(CheckedChange(field.name, value, change.quote.strip(), line.number))
     return usable, dropped
+
+
+def _full_product(value: str, customer: Customer | None) -> str:
+    """Adds the order number if the AI left it out: "Iron" becomes "HA0990 Iron".
+
+    Only when a single product has that name. With two, we would be guessing.
+    """
+    matches = [
+        full
+        for full, (_, item) in products(customer).items()
+        if _words(item.title) == _words(value)
+    ]
+    return matches[0] if len(matches) == 1 else value
 
 
 def find_quote(quote: str, lines: Sequence[LineRow]) -> LineRow | None:

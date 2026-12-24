@@ -115,6 +115,18 @@ def test_what_the_ai_gets_wrong_is_dropped_and_the_rest_is_kept() -> None:
     ]
 
 
+def test_a_product_without_its_order_number_counts_only_if_there_is_one_like_it() -> None:
+    # The real AI did this. The answer was right, and our check threw it away.
+    change = Change(field="product", quote="pankha", value="fan")
+
+    usable, _ = check_changes([change], REPAIR, CUSTOMER, lines("pankha"), TODAY)
+    assert [found.value for found in usable] == ["HA1 Fan"]
+
+    second = CUSTOMER.orders[0].model_copy(update={"number": "HA2"})
+    two_fans = CUSTOMER.model_copy(update={"orders": [*CUSTOMER.orders, second]})
+    assert check_changes([change], REPAIR, two_fans, lines("pankha"), TODAY)[0] == []
+
+
 def test_no_product_before_we_know_who_is_calling() -> None:
     change = Change(field="product", quote="pankha", value="HA1 Fan")
     assert check_changes([change], REPAIR, None, lines("Mera pankha"), TODAY)[0] == []

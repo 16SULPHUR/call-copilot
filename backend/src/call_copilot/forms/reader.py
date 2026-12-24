@@ -97,7 +97,10 @@ reword a text that already says it.
 For each change, first copy the words that support it into "quote". Copy them exactly from a \
 single line of the conversation, without translating or shortening them in the middle.
 
-- Fill in only what was really said. If you have to guess, leave the field out.
+- Fill in only what was really said. If you have to guess, leave the field out. If somebody names \
+a time but no day, leave the day out.
+- "call_on" and "call_from" are only for a phone call that we should make. The day of a delivery \
+or a pickup goes into the notes.
 - The last word counts. After "Kal. Nahi nahi, parson", the day is the day after tomorrow.
 - What the support person asks or offers is not yet an answer. After "Delivery chahiye ya \
 refund?", wait for what the customer says.

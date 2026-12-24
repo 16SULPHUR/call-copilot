@@ -11,11 +11,14 @@ customer the AI is asked, and its answer goes through our checks into a form. So
 the support person would see, not what the AI says. It uses the tests' database, so your own calls
 stay as they are. Don't run it together with the tests.
 
-Without --quick this takes about 80 questions, which can be more than a free account allows per day.
+The AI doesn't answer the same way every time. So one run is an impression, not a proof: before you
+decide that a change helped, repeat it. Without --quick this takes about 100 questions and 10
+minutes. A free account allows about 15 questions per minute, and also has a limit per day.
 """
 
 import argparse
 import asyncio
+import logging
 import time
 from datetime import date
 from uuid import UUID
@@ -34,7 +37,7 @@ from evals.calls import CASES, TODAY, Case
 from evals.score import Result, compare, report
 from tests.conftest import TEST_DATABASE_URL, forget_calls, open_database
 
-TRIES = 5
+TRIES = 6
 
 
 class ExamSettings(Settings):
@@ -86,16 +89,18 @@ class Examiner:
 
     async def _ask(self, forms: FormService, call: Call) -> None:
         reading = Reading(TODAY, call.customer, call.transcript, call.draft)
-        for remaining in reversed(range(TRIES)):
+        for attempt in range(TRIES):
             started = time.perf_counter()
             try:
                 suggestion = await self._reader.read(reading)
             except AiError as error:
                 # A long wait means the limit for today is used up.
-                if not remaining or error.wait_seconds > 120:
+                if attempt == TRIES - 1 or error.wait_seconds > 120:
                     raise
-                print(f"    {error.cause}, trying again")
-                await asyncio.sleep(max(error.wait_seconds, 5))
+                # Google is often busy for a while, so wait longer each time: 5 seconds, 10, 20 ...
+                wait = max(error.wait_seconds, 5 * 2**attempt)
+                print(f"    {error.cause}, trying again in {wait:.0f} seconds")
+                await asyncio.sleep(wait)
                 continue
             self.seconds.append(time.perf_counter() - started)
             await forms.suggest(call.id, suggestion)
@@ -137,6 +142,10 @@ def main() -> None:
     model = chosen.model or settings.ai_model
     cases = [case for case in CASES if chosen.only.lower() in case.name.lower()]
     migrate(TEST_DATABASE_URL)
+    # Also show what our own checks drop. That's how we found out that the AI had named the right
+    # product, but without its order number, and that we were throwing the answer away.
+    logging.basicConfig(format="    %(message)s")
+    logging.getLogger("call_copilot.forms.service").setLevel(logging.INFO)
     print(f"{model}, {len(cases)} calls")
     reader = GeminiReader(settings.gemini_api_key.get_secret_value(), model)
     print(report(asyncio.run(exam(reader, settings, cases, chosen.quick))))

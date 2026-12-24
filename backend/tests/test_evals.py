@@ -70,6 +70,6 @@ def test_mistakes_are_counted_and_told_apart(settings: Settings) -> None:
     silent = take(settings, "nothing")
     assert silent[Mark.WRONG] == 0
     assert silent[Mark.EMPTY] > 70
-    assert silent[Mark.RIGHT] == 3  # the three calls that need no form
-    assert take(settings, "makes up a day")[Mark.WRONG] == 19
+    assert silent[Mark.RIGHT] == 4  # the four calls that need no form
+    assert take(settings, "makes up a day")[Mark.WRONG] == 26
     assert take(settings, "wrong form")[Mark.WRONG] > 30

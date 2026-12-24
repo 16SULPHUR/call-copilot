@@ -449,4 +449,159 @@ CASES = [
         None,
         {},
     ),
+    # ---------- Written after the first exam ----------
+    # After that exam we improved the instructions, because the AI took any day for the day to call
+    # back. These calls check that it learned the idea, and not just the answers to the calls above.
+    Case(
+        "Home on Sunday",
+        "The day belongs to the delivery. Nobody has to call",
+        customer("HA2110 Dish rack", "HA2111 Oven toaster grill"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Bataiye.
+            Customer: Oven toaster grill ek hafta late hai. Kya chal raha hai?
+            Support: Sorry sir, courier ki taraf se deri hui hai. Sunday tak mil jayega.
+            Customer: Sunday ko main ghar pe hoon, us din pakka bhej dena.
+            Support: Ji, pakka.
+        """),
+        COMPLAINT,
+        {
+            "topic": "late_delivery",
+            "product": "HA2111 Oven toaster grill",
+            "wish": SOME_TEXT,
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "Missing bill",
+        "Support offers to call tomorrow, and the customer picks another day",
+        customer("HA2120 Dishwasher"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Hum kaise madad karein?
+            Customer: Dishwasher ka GST bill galat hai. Usmein company ka naam hi nahi hai.
+            Support: Sorry sir. Hum billing team se poochke kal call karein?
+            Customer: Kal nahi, kal main travel kar raha hoon. Parson karna, gyarah baje ke baad.
+            Support: Theek hai. Naya bill bhi email kar denge.
+            Customer: Haan, sahi bill chahiye mujhe.
+        """),
+        COMPLAINT,
+        {
+            "topic": "billing",
+            "product": "HA2120 Dishwasher",
+            "wish": SOME_TEXT,
+            "call_on": FRIDAY,
+            "call_from": "11:00",
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "Out of town",
+        "Names two days on which nobody is home",
+        customer("HA2130 Glass top gas stove"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Bataiye ma'am.
+            Customer: Gas stove abhi khola, upar ka glass crack hai. Aise hi aaya hai.
+            Support: Sorry ma'am. Naya bhej dein ya refund kar dein?
+            Customer: Naya bhej dijiye. Bas Thursday aur Friday ko hum shehar se bahar hain.
+            Support: Theek hai, uske baad bhejenge.
+        """),
+        RETURN,
+        {
+            "product": "HA2130 Glass top gas stove",
+            "return_reason": "damaged",
+            "solution": "replacement",
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "Somwar",
+        "Uses the Hindi names of the days",
+        customer("HA2140 Water heater 15 L"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Bataiye.
+            Customer: Geyser se paani garam nahi aa raha. Kisi ko bhejiye.
+            Support: Shanivar ko bhej dein?
+            Customer: Shanivar ko nahi, somwar ko bhejiye. Shaam chaar baje ke baad.
+            Support: Theek hai, somwar.
+        """),
+        REPAIR,
+        {
+            "product": "HA2140 Water heater 15 L",
+            "work": "repair",
+            "problem": SOME_TEXT,
+            "visit_on": MONDAY,
+            "visit_from": "16:00",
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "One of two is done",
+        "Mentions two products, and one of them is already installed",
+        customer("HA2150 Split AC 1.5 ton", "HA2150 Voltage stabilizer"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Hum aapki kya madad kar sakte hain?
+            Customer: AC aur stabilizer dono aa gaye. Stabilizer electrician ne laga diya.
+            Support: Bahut accha. AC ke liye hum technician bhej dein?
+            Customer: Haan, kal subah das baje ke baad bhej dijiye.
+        """),
+        REPAIR,
+        {
+            "product": "HA2150 Split AC 1.5 ton",
+            "work": "installation",
+            "problem": EITHER_WAY,
+            "visit_on": THURSDAY,
+            "visit_from": "10:00",
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "Only wants it written down",
+        "Something is wrong with the product, but he wants neither a repair nor his money",
+        customer("HA2160 Bread maker"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Bataiye.
+            Customer: Bread maker ki quality bahut kharab hai. Har baar bread jal jaati hai.
+            Support: Sorry sir. Technician bhej dein, ya wapas karna hai?
+            Customer: Dono nahi. Meri complaint likh lijiye, aur aage se quality sudhariye.
+            Support: Ji, likh liya.
+        """),
+        COMPLAINT,
+        {
+            "topic": "product",
+            "product": "HA2160 Bread maker",
+            "wish": SOME_TEXT,
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "In a meeting",
+        "Really wants a call today",
+        customer("HA2170 Hair dryer"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Hum kaise madad karein?
+            Customer: Naya fridge lena hai, uske baare mein poochna tha. Par abhi meeting mein hoon.
+            Support: Koi baat nahi, hum baad mein call kar lete hain.
+            Customer: Aaj hi shaam ko chhe baje ke baad kar lijiye.
+            Support: Ji, zaroor.
+        """),
+        CALLBACK,
+        {
+            "reason": SOME_TEXT,
+            "call_on": "2026-01-14",
+            "call_from": "18:00",
+            "notes": EITHER_WAY,
+        },
+    ),
+    Case(
+        "Still under warranty",
+        "Only a question about something that works",
+        customer("HA2180 Food processor"),
+        script("""
+            Support: Namaste, Sandbox Home Appliances. Bataiye.
+            Customer: Mere food processor ki warranty kab tak hai?
+            Support: Agle saal December tak, ma'am. Koi problem hai?
+            Customer: Nahi nahi, sahi chal raha hai. Bas pata karna tha. Thank you.
+        """),
+        None,
+        {},
+    ),
 ]

@@ -63,14 +63,15 @@ _NOTES = Field(
     "notes",
     "Notes",
     FieldType.TEXT,
-    "Anything else a colleague needs that no other field holds, in one or two short sentences",
+    "Anything else a colleague needs that no other field holds, such as the day for a pickup or a "
+    "delivery, in one or two short sentences",
 )
 
 
 def _call_back(required: bool) -> tuple[Field, Field]:
     return (
-        Field("call_on", "Call back on", FieldType.DATE, "The day we should call back", required),
-        Field("call_from", "Call back from", FieldType.TIME, "The earliest time to call back"),
+        Field("call_on", "Call back on", FieldType.DATE, "The day we should phone them", required),
+        Field("call_from", "Call back from", FieldType.TIME, "The earliest time to phone them"),
     )
 
 
@@ -133,7 +134,7 @@ FORMS: dict[RequestKind, Form] = {
         ),
         Form(
             RequestKind.COMPLAINT,
-            "we did something late or wrong, such as a delivery or a refund that hasn't come",
+            "we did something late or wrong, such as a late delivery, a wrong bill or bad service",
             (
                 Field(
                     "topic",
