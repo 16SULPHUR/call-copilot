@@ -26,7 +26,7 @@ export function App() {
 
   return (
     <div className="page">
-      {info?.sandbox && <SimulatedPhone callOpen={call !== null && call.status !== "ended"} />}
+      {info?.sandbox && <SimulatedPhone call={call} />}
       <main>
         <header className="top">
           <span>{info?.company_name}</span>

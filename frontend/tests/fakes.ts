@@ -1,7 +1,7 @@
 // Stand-ins for the backend, so these tests need no server and can break the connection on purpose.
 
 import { act } from "@testing-library/react";
-import type { Call, Customer, Line } from "../src/api/backend.ts";
+import type { Call, Customer, Draft, DraftField, Line } from "../src/api/backend.ts";
 
 /** Replaces the browser's WebSocket. The test decides what the "backend" says, and when. */
 export class FakeSocket extends EventTarget {
@@ -109,6 +109,8 @@ export function makeCall(changes: Partial<Call> = {}): Call {
     customer: asha,
     likely_reasons: [{ urgency: "problem", title: "Delivery is 2 days late", detail: "Kettle · HA1" }],
     transcript: [],
+    draft: null,
+    ai_problem: null,
     ...changes,
   };
 }
@@ -121,4 +123,46 @@ export function makeLines(...texts: string[]): Line[] {
     text,
     said_at: new Date(Date.parse("2026-06-12T10:00:10Z") + index * 5000).toISOString(),
   }));
+}
+
+function makeField(name: string, label: string, changes: Partial<DraftField>): DraftField {
+  return {
+    name,
+    label,
+    type: "text",
+    required: false,
+    options: [],
+    value: null,
+    source: null, // nobody touched it
+    quote: null,
+    line: null,
+    ...changes,
+  };
+}
+
+/** An open complaint. `fields` says what is filled in, by field name. */
+export function makeDraft(
+  changes: Partial<Draft> = {},
+  fields: Record<string, Partial<DraftField>> = {},
+): Draft {
+  const topics = [
+    { value: "late_delivery", label: "Late delivery" },
+    { value: "other", label: "Other" },
+  ];
+  const kettle = { value: "HA1 Kettle", label: "Kettle · HA1" };
+  return {
+    id: "draft-1",
+    kind: "complaint",
+    chosen_by: "ai",
+    status: "open",
+    fields: [
+      makeField("topic", "Topic", { type: "choice", required: true, options: topics, ...fields.topic }),
+      makeField("product", "Product", { type: "product", options: [kettle], ...fields.product }),
+      makeField("wish", "Customer wants", { required: true, ...fields.wish }),
+      makeField("call_on", "Call back on", { type: "date", ...fields.call_on }),
+    ],
+    remarks: [],
+    reference: null,
+    ...changes,
+  };
 }

@@ -109,6 +109,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calls/{call_id}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose */
+        post: operations["choose_api_calls__call_id__form_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/form/field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit */
+        post: operations["edit_api_calls__call_id__form_field_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/form/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_api_calls__call_id__form_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/form/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard */
+        post: operations["discard_api_calls__call_id__form_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/callers": {
         parameters: {
             query?: never;
@@ -154,6 +222,14 @@ export interface components {
             /** Sandbox */
             sandbox: boolean;
         };
+        /** ApprovedForm */
+        ApprovedForm: {
+            kind: components["schemas"]["RequestKind"];
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
         /**
          * Call
          * @description Everything the screen needs to show a call.
@@ -191,6 +267,9 @@ export interface components {
             likely_reasons: components["schemas"]["Reason"][];
             /** Transcript */
             transcript: components["schemas"]["Line"][];
+            draft: components["schemas"]["Draft"] | null;
+            /** Ai Problem */
+            ai_problem: string | null;
         };
         /**
          * CallStatus
@@ -207,6 +286,10 @@ export interface components {
         ChosenCustomer: {
             /** Customer Id */
             customer_id: number;
+        };
+        /** ChosenForm */
+        ChosenForm: {
+            kind: components["schemas"]["RequestKind"];
         };
         /**
          * Contact
@@ -266,6 +349,62 @@ export interface components {
             /** City */
             city: string;
         };
+        /** Draft */
+        Draft: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["RequestKind"];
+            chosen_by: components["schemas"]["Source"];
+            status: components["schemas"]["DraftStatus"];
+            /** Fields */
+            fields: components["schemas"]["DraftField"][];
+            /** Remarks */
+            remarks: string[];
+            /** Reference */
+            reference: string | null;
+        };
+        /**
+         * DraftField
+         * @description One input on the screen, with the value it has so far.
+         */
+        DraftField: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            type: components["schemas"]["FieldType"];
+            /** Required */
+            required: boolean;
+            /** Options */
+            options: components["schemas"]["Option"][];
+            /** Value */
+            value: string | null;
+            source: components["schemas"]["Source"] | null;
+            /** Quote */
+            quote: string | null;
+            /** Line */
+            line: number | null;
+        };
+        /**
+         * DraftStatus
+         * @enum {string}
+         */
+        DraftStatus: "open" | "approved" | "discarded";
+        /** EditedField */
+        EditedField: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * FieldType
+         * @enum {string}
+         */
+        FieldType: "product" | "choice" | "date" | "time" | "text";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -296,6 +435,13 @@ export interface components {
              * Format: date-time
              */
             said_at: string;
+        };
+        /** Option */
+        Option: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
         };
         /** Order */
         Order: {
@@ -388,6 +534,12 @@ export interface components {
             /** Due On */
             due_on: string | null;
         };
+        /**
+         * Source
+         * @description Who filled something in. The AI may never replace what a person did.
+         * @enum {string}
+         */
+        Source: "ai" | "person";
         /**
          * Speaker
          * @enum {string}
@@ -577,6 +729,142 @@ export interface operations {
                 "application/json": components["schemas"]["SpokenOrder"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    choose_api_calls__call_id__form_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_api_calls__call_id__form_field_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditedField"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_calls__call_id__form_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovedForm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_api_calls__call_id__form_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

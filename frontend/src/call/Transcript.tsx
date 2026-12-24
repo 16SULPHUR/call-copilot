@@ -6,7 +6,7 @@ import { duration } from "../format.ts";
 
 // "You" is the support person, because this is their screen. The other side is called "Customer" and
 // not by name: until someone has confirmed who is calling, the name is only our best guess.
-const SPEAKERS: Record<Line["speaker"], string> = { customer: "Customer", support: "You" };
+export const SPEAKERS: Record<Line["speaker"], string> = { customer: "Customer", support: "You" };
 
 const NOTHING_SAID: Record<Call["status"], string> = {
   ringing: "The conversation appears here when you answer.",

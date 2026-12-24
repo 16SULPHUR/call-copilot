@@ -10,9 +10,12 @@ export type AppInfo = Schemas["AppInfo"];
 export type Call = Schemas["Call"];
 export type Customer = Schemas["Customer"];
 export type CustomerMatch = Schemas["CustomerMatch"];
+export type Draft = Schemas["Draft"];
+export type DraftField = Schemas["DraftField"];
 export type Line = Schemas["Line"];
 export type Order = Schemas["Order"];
 export type Reason = Schemas["Reason"];
+export type RequestKind = Schemas["RequestKind"];
 export type SampleCaller = Schemas["SampleCaller"];
 export type ServiceRequest = Schemas["ServiceRequest"];
 
@@ -33,6 +36,15 @@ export const chooseCustomer = (callId: string, customerId: number) =>
   send("POST", `/api/calls/${callId}/customer`, { customer_id: customerId });
 export const findByOrder = (callId: string, orderNumber: string) =>
   send("POST", `/api/calls/${callId}/order`, { order_number: orderNumber });
+
+// The form. The backend decides what is allowed, and explains it if something isn't.
+export const chooseForm = (callId: string, kind: RequestKind) =>
+  send("POST", `/api/calls/${callId}/form`, { kind });
+export const editField = (callId: string, name: string, value: string | null) =>
+  send("POST", `/api/calls/${callId}/form/field`, { name, value });
+export const approveForm = (callId: string, kind: RequestKind, values: Record<string, string>) =>
+  send("POST", `/api/calls/${callId}/form/approve`, { kind, values });
+export const discardForm = (callId: string) => send("POST", `/api/calls/${callId}/form/discard`);
 
 // The simulated phone. The backend only offers these in the sandbox.
 export const getSampleCallers = () => send<SampleCaller[]>("GET", "/api/sandbox/callers");

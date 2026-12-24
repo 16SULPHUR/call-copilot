@@ -4,6 +4,7 @@
 // this draws it.
 
 import type { Call, Customer } from "../api/backend.ts";
+import { FormPanel } from "../form/FormPanel.tsx";
 import { CallHeader } from "./CallHeader.tsx";
 import { FindByOrder } from "./FindByOrder.tsx";
 import { History } from "./History.tsx";
@@ -16,12 +17,15 @@ export function CallScreen({ call }: { call: Call }) {
     <>
       <CallHeader call={call} />
       <div className="columns">
-        <div className="details">
-          {call.customer ? (
-            <KnownCaller call={call} customer={call.customer} />
-          ) : (
-            <NotKnownYet call={call} />
-          )}
+        <div className="left">
+          <FormPanel call={call} />
+          <div className="details">
+            {call.customer ? (
+              <KnownCaller call={call} customer={call.customer} />
+            ) : (
+              <NotKnownYet call={call} />
+            )}
+          </div>
         </div>
         <Transcript call={call} />
       </div>
@@ -29,13 +33,16 @@ export function CallScreen({ call }: { call: Call }) {
   );
 }
 
+/** After hanging up, who called only still matters if there is a form to finish. */
+const canPickCustomer = (call: Call) => call.status !== "ended" || call.draft?.status === "open";
+
 function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
   const others = call.same_number.filter((person) => person.id !== customer.id);
   return (
     <>
       <Reasons reasons={call.likely_reasons} />
       <History customer={customer} />
-      {call.status !== "ended" && (
+      {canPickCustomer(call) && (
         // Closed by default: rarely needed, but someone may be calling from another person's phone.
         // The key makes it a new, closed section again once a different customer is picked.
         <details key={customer.id} className="panel">
@@ -52,7 +59,7 @@ function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
 }
 
 function NotKnownYet({ call }: { call: Call }) {
-  if (call.status === "ended") return null;
+  if (!canPickCustomer(call)) return null;
   return (
     <>
       {call.caller === "shared" && (

@@ -66,6 +66,10 @@ span {
   color: var(--problem);
 }
 
+.warning {
+  color: var(--open);
+}
+
 .small {
   color: var(--quiet);
   font-size: 0.875rem;
@@ -83,7 +87,9 @@ span {
 /* ---------- Buttons and fields ---------- */
 
 button,
-input {
+input,
+select,
+textarea {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   border: 1px solid var(--line);
@@ -298,25 +304,37 @@ main {
   min-height: 0; /* lets the columns be shorter than their content, which makes them scroll */
 }
 
-.columns > * {
+.columns > *,
+.left > * {
   flex: 1;
   min-width: 0;
 }
 
-/* The small padding leaves room for the outline around a focused button, which would be cut off at
-   the edge of a scrolling area. The margin cancels it out, so everything still lines up. */
-.details {
+/* The form, with the customer's details below it. */
+.left {
   display: grid;
   align-content: start;
   gap: 1.25rem;
+}
+
+/* Nothing to show, for example after an unknown caller hung up. Give its space away. */
+.left:not(:has(.panel)),
+.details:empty {
+  display: none;
+}
+
+/* The small padding leaves room for the outline around a focused button, which would be cut off at
+   the edge of a scrolling area. The margin cancels it out, so everything still lines up. */
+.left {
   margin: -0.375rem;
   padding: 0.375rem;
   overflow-y: auto;
 }
 
-/* Nothing to show, for example after an unknown caller hung up. Give its space away. */
-.details:empty {
-  display: none;
+.details {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
 }
 
 .panel.transcript {
@@ -378,12 +396,100 @@ main {
   gap: 0.75rem;
 }
 
+/* ---------- The form ---------- */
+
+.form {
+  align-items: stretch;
+  border-color: var(--info);
+}
+
+.form-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.form-top select {
+  flex: 1 1 12rem;
+  font-weight: 600;
+}
+
+/* As many fields next to each other as fit, but text gets the whole width. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.875rem;
+}
+
+.fields > * {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.fields .wide {
+  grid-column: 1 / -1;
+}
+
+.fields :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.fields textarea {
+  field-sizing: content; /* grows with the text */
+  resize: vertical;
+}
+
+.needed {
+  color: var(--open);
+  font-size: 0.875rem;
+}
+
+.remark {
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--open);
+}
+
+.saved {
+  font-weight: 600;
+}
+
 details > * + * {
   margin-top: 1rem;
 }
 
 summary {
   cursor: pointer;
+}
+
+/* ---------- Wide screens: the form gets a column of its own ---------- */
+
+@media (min-width: 94rem) {
+  main {
+    max-width: 112rem;
+  }
+
+  /* As if this box weren't there: what is in it becomes a column next to the conversation. */
+  .left {
+    display: contents;
+  }
+
+  .left > * {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .panel.form {
+    align-self: start;
+  }
+
+  .details {
+    margin: -0.375rem;
+    padding: 0.375rem;
+    max-height: none;
+  }
 }
 
 /* ---------- Narrow screens ---------- */

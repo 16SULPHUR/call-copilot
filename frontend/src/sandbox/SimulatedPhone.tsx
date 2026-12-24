@@ -3,10 +3,13 @@
 // Only shown when the backend says it is running as a sandbox.
 
 import { useEffect, useState } from "react";
-import { getSampleCallers, ring, type SampleCaller } from "../api/backend.ts";
+import { type Call, getSampleCallers, ring, type SampleCaller } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 
-export function SimulatedPhone({ callOpen }: { callOpen: boolean }) {
+export function SimulatedPhone({ call }: { call: Call | null }) {
+  const onCall = call !== null && call.status !== "ended";
+  // The backend refuses a new call until the last one's form is dealt with. Say so up front.
+  const formOpen = call?.draft?.status === "open";
   const [callers, setCallers] = useState<SampleCaller[]>([]);
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
   const ringing = useAction();
@@ -21,16 +24,18 @@ export function SimulatedPhone({ callOpen }: { callOpen: boolean }) {
     <aside className="phone">
       <h2>Simulated phone</h2>
       <p>
-        {callOpen
+        {onCall
           ? "Both sides of the conversation are played for you. End the call to try another caller."
-          : "Pick someone to call you."}
+          : formOpen
+            ? "Approve or discard the form first. Then someone else can call."
+            : "Pick someone to call you."}
       </p>
       <ul>
         {callers.map((caller) => (
           <li key={caller.name}>
             <button
               type="button"
-              disabled={callOpen || ringing.busy}
+              disabled={onCall || formOpen || ringing.busy}
               onClick={() => ringing.run(() => ring(caller.phone))}
             >
               {caller.name}
