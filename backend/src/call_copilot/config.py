@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -43,6 +43,13 @@ class Settings(BaseSettings):
 
     # How fast the sample calls are played. 1 is about normal talking speed, 3 is three times that.
     play_speed: float = Field(default=1, gt=0)
+
+    # Your key for Gemini, the AI that fills in forms. Without it everything else still works.
+    # SecretStr shows up as ********** when printed, so the key can't end up in a log by accident.
+    gemini_api_key: SecretStr | None = None
+    ai_model: str = "gemini-3.5-flash-lite"
+    # Seconds between two questions to the AI. A free account allows only a few per minute.
+    ai_pause: float = Field(default=4, ge=0)
 
     @property
     def is_sandbox(self) -> bool:

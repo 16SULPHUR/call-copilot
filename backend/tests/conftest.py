@@ -15,6 +15,7 @@ from call_copilot.calls.tables import CallRow
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
 from call_copilot.sandbox import demo_data
+from call_copilot.sandbox.tables import RequestRow
 
 # Tests run on real PostgreSQL, in a database of their own, so they catch what a fake would miss.
 TEST_DATABASE_URL = os.environ.get(
@@ -34,9 +35,19 @@ async def open_database() -> AsyncIterator[Database]:
         await database.close()
 
 
+async def forget_calls(database: Database) -> None:
+    """Delete every call, and the requests that were filed by approving a form."""
+    async with database.begin() as session:
+        await session.execute(delete(CallRow))
+        await session.execute(delete(RequestRow).where(RequestRow.submission.is_not(None)))
+
+
 @pytest.fixture(scope="session")
 def demo_customers() -> None:
-    """Create the tables and demo customers once. No test changes them, so all tests can share."""
+    """Create the tables and demo customers once, for all tests together.
+
+    The only thing tests add to them are requests, and `forget_calls` takes those away again.
+    """
     migrate(TEST_DATABASE_URL)
 
     async def rebuild() -> None:
@@ -51,7 +62,14 @@ def settings(demo_customers: None) -> Settings:
     # _env_file=None: your own .env must not change what the tests do.
     # The sample callers talk so slowly here that they never finish a word. Otherwise a line could
     # appear in the middle of a test about something else. test_player.py speeds them up.
-    return Settings(_env_file=None, database_url=TEST_DATABASE_URL, play_speed=0.0001)
+    # ai_pause=0: a stand-in for the AI has no limit, so there is nothing to wait for.
+    return Settings(
+        _env_file=None,
+        database_url=TEST_DATABASE_URL,
+        play_speed=0.0001,
+        gemini_api_key=None,
+        ai_pause=0,
+    )
 
 
 @pytest.fixture
@@ -63,10 +81,10 @@ def today(settings: Settings) -> date:
 def client(settings: Settings) -> Iterator[TestClient]:
     """The whole backend, called directly without a network, with no calls in it yet."""
 
-    async def forget_calls() -> None:
-        async with open_database() as database, database.begin() as session:
-            await session.execute(delete(CallRow))
+    async def clean() -> None:
+        async with open_database() as database:
+            await forget_calls(database)
 
-    asyncio.run(forget_calls())
+    asyncio.run(clean())
     with TestClient(create_app(settings)) as client:
         yield client

@@ -6,6 +6,7 @@ own tables live in another one called `copilot`. Only files in sandbox/ may use 
 """
 
 from datetime import date
+from uuid import UUID
 
 from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -79,6 +80,8 @@ class RequestRow(CompanyTable):
     notes: Mapped[str] = mapped_column(Text)
     opened_on: Mapped[date]
     due_on: Mapped[date | None]
+    # Filled in when the copilot files a request. Unique, so the same form can't be filed twice.
+    submission: Mapped[UUID | None] = mapped_column(unique=True)
 
     order: Mapped[OrderRow | None] = relationship()
 

@@ -7,6 +7,7 @@ dependencies = [
     "alembic>=1.14",               # versioned database changes
     "asyncpg>=0.30",               # talks to PostgreSQL without blocking other work
     "fastapi>=0.115",              # the web API
+    "google-genai>=3.12,<4",       # asks Gemini to read a conversation
     "phonenumbers>=8.13",          # makes phone numbers comparable
     "pydantic-settings>=2.6",      # settings from the environment
     "sqlalchemy[asyncio]>=2.0.36", # database tables as Python classes

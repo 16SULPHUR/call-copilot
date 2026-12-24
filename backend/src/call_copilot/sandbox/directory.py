@@ -1,10 +1,20 @@
-"""Answers the copilot's questions from the made-up company's tables."""
+"""Answers the copilot's questions from the made-up company's tables, and files new requests."""
 
-from sqlalchemy import select
+from uuid import UUID
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from call_copilot.database import Database
-from call_copilot.directory import Contact, Customer, CustomerMatch, Order, ServiceRequest
+from call_copilot.directory import (
+    Contact,
+    Customer,
+    CustomerMatch,
+    NewRequest,
+    Order,
+    RequestStatus,
+    ServiceRequest,
+)
 from call_copilot.sandbox.tables import CustomerRow, OrderRow, RequestRow
 
 
@@ -56,6 +66,33 @@ class SandboxDirectory:
                 requests=[ServiceRequest.model_validate(r) for r in row.requests],
                 contacts=[Contact.model_validate(c) for c in row.contacts],
             )
+
+    async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
+        async with self._database.begin() as session:
+            known = select(RequestRow.reference).where(RequestRow.submission == submission)
+            if reference := await session.scalar(known):
+                return reference
+            order = select(OrderRow.id).where(
+                OrderRow.number == request.order_number, OrderRow.customer_id == customer_id
+            )
+            # The reference contains the row's number, so ask the database for the number first.
+            next_number = select(func.nextval("company.requests_id_seq"))
+            number = (await session.execute(next_number)).scalar_one()
+            row = RequestRow(
+                id=number,
+                reference=f"RQ{3000 + number}",
+                customer_id=customer_id,
+                order_id=await session.scalar(order),
+                kind=request.kind,
+                status=RequestStatus.OPEN,
+                subject=request.subject,
+                notes=request.notes,
+                opened_on=request.opened_on,
+                due_on=request.due_on,
+                submission=submission,
+            )
+            session.add(row)
+            return row.reference
 
 
 def _hint(email: str | None) -> str | None:

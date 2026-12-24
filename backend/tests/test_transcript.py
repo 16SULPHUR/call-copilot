@@ -13,7 +13,7 @@ from call_copilot.calls.tables import CallRow, LineRow, Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import open_database
+from tests.conftest import forget_calls, open_database
 
 SUNITA = "9000000001"
 
@@ -22,8 +22,7 @@ SUNITA = "9000000001"
 async def call_service(settings: Settings) -> AsyncIterator[tuple[CallService, LiveUpdates]]:
     """The call service on its own, without the web part, and with no calls in it yet."""
     async with open_database() as database:
-        async with database.begin() as session:
-            await session.execute(delete(CallRow))
+        await forget_calls(database)
         updates = LiveUpdates()
         yield CallService(database, SandboxDirectory(database), updates, settings), updates
 

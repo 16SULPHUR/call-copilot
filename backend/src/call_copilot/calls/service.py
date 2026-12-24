@@ -23,8 +23,11 @@ from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.directory import Customer, CustomerDirectory, CustomerMatch
+from call_copilot.forms.drafts import Draft, describe, forget_product, newest_draft, open_draft
 
 log = logging.getLogger(__name__)
+
+_NEWEST_FIRST = select(CallRow).order_by(CallRow.started_at.desc())
 
 
 class NotFoundError(Exception):
@@ -77,6 +80,8 @@ class Call(BaseModel):
     customer: Customer | None
     likely_reasons: list[Reason]
     transcript: list[Line]  # in the order it was said
+    draft: Draft | None  # the newest form of this call: being filled in, approved or discarded
+    ai_problem: str | None  # why forms aren't filling themselves in, if they aren't
 
 
 class CallService:
@@ -86,12 +91,14 @@ class CallService:
         directory: CustomerDirectory,
         updates: LiveUpdates,
         settings: Settings,
+        ai_problem: str | None = None,
     ) -> None:
         self._database = database
         self._directory = directory
         self._updates = updates
         self._settings = settings
         self._announcing = asyncio.Lock()
+        self._ai_problem = ai_problem  # shown on the screen. None: the AI works
 
     # ---------- What can happen to a call ----------
 
@@ -107,13 +114,21 @@ class CallService:
             status=CallStatus.RINGING,
             started_at=datetime.now(UTC),
         )
+        another_call = ConflictError("Another call is still open. End it first.")
         try:
             async with self._database.begin() as session:
+                last = await session.scalar(_NEWEST_FIRST.limit(1).with_for_update())
+                if last and last.status is not CallStatus.ENDED:
+                    raise another_call
+                # Call centres call this wrap-up time: no new call until the last one is dealt with.
+                # Without it, the next call would push an unfinished form off the screen.
+                if last and await open_draft(session, last.id):
+                    raise ConflictError("Finish the last call's form first: approve or discard it.")
                 session.add(row)
-        except IntegrityError:  # the "one open call" rule in tables.py
-            raise ConflictError("Another call is still open. End it first.") from None
+        except IntegrityError:  # the "one open call" rule in tables.py, for two calls at once
+            raise another_call from None
 
-        call = await self._announce(row.id)
+        call = await self.announce(row.id)
         # The log gets the call's id but never a name or number, because those are private.
         milliseconds = (time.perf_counter() - started) * 1000
         log.info("call %s rings, caller is %s, took %.0f ms", call.id, call.caller, milliseconds)
@@ -126,7 +141,7 @@ class CallService:
                 raise ConflictError("This call has already been answered.")
             row.status = CallStatus.ACTIVE
             row.answered_at = datetime.now(UTC)
-        return await self._announce(call_id)
+        return await self.announce(call_id)
 
     async def end(self, call_id: UUID) -> Call:
         """Also covers a call that stops ringing before anyone answers."""
@@ -134,28 +149,28 @@ class CallService:
             row = await self._open_call(session, call_id)
             row.status = CallStatus.ENDED
             row.ended_at = datetime.now(UTC)
-        return await self._announce(call_id)
+        return await self.announce(call_id)
 
     async def choose_customer(self, call_id: UUID, customer_id: int) -> Call:
         """The support person picks who is calling, when several people share the number."""
         async with self._database.begin() as session:
-            row = await self._open_call(session, call_id)
+            row = await self.newest_call(session, call_id)
             matches = await self._directory.find_by_phone(row.phone) if row.phone else []
             # Without this check, any customer's details could be opened by sending their id.
             if customer_id not in [match.id for match in matches]:
                 raise ConflictError("That customer doesn't use this phone number.")
-            row.customer_id = customer_id
-        return await self._announce(call_id)
+            await self._set_customer(session, row, customer_id)
+        return await self.announce(call_id)
 
     async def find_by_order(self, call_id: UUID, order_number: str) -> Call:
         """For a number we don't know, or when someone calls from another person's phone."""
         async with self._database.begin() as session:
-            row = await self._open_call(session, call_id)
+            row = await self.newest_call(session, call_id)
             match = await self._directory.find_by_order_number(order_number)
             if match is None:
                 raise NotFoundError("No order has that number. Check it with the caller.")
-            row.customer_id = match.id
-        return await self._announce(call_id)
+            await self._set_customer(session, row, match.id)
+        return await self.announce(call_id)
 
     async def hear(self, call_id: UUID, speaker: Speaker, text: str) -> Call:
         """Someone said something. It becomes the next line of the transcript.
@@ -181,28 +196,57 @@ class CallService:
                     said_at=datetime.now(UTC),
                 )
             )
-        return await self._announce(call_id)
+        return await self.announce(call_id)
 
     async def current(self) -> Call | None:
-        """The call that is going on now. A screen asks for this when it opens or reconnects."""
+        """The call to work on now. A screen asks for this when it opens or reconnects.
+
+        That is the call going on, or the last one if its form isn't finished yet.
+        """
         async with self._database.session() as session:
-            row = await session.scalar(select(CallRow).where(CallRow.status != CallStatus.ENDED))
+            row = await session.scalar(_NEWEST_FIRST.limit(1))
+            if row and row.status is CallStatus.ENDED and not await open_draft(session, row.id):
+                return None
         return await self._describe(row) if row else None
 
-    # ---------- Helpers ----------
+    async def report_ai(self, problem: str | None) -> None:
+        """Tell the screen that the AI has stopped helping, or with None, that it is back."""
+        if problem == self._ai_problem:
+            return
+        self._ai_problem = problem
+        async with self._announcing:
+            if call := await self.current():
+                self._updates.publish(call)
+
+    # ---------- Helpers, also used by forms/service.py ----------
 
     @staticmethod
-    async def _open_call(session: AsyncSession, call_id: UUID) -> CallRow:
+    async def newest_call(session: AsyncSession, call_id: UUID) -> CallRow:
+        """Lock a call for a change. It may have ended, but no other call may have come after it."""
         # with_for_update makes a second change to the same call wait for the first to finish.
         # Otherwise two quick clicks could both see "ringing" and both answer.
         row = await session.get(CallRow, call_id, with_for_update=True)
         if row is None:
             raise NotFoundError("This call doesn't exist.")
+        newer = select(CallRow.id).where(CallRow.started_at > row.started_at).limit(1)
+        if await session.scalar(newer):
+            raise ConflictError("Another call has come in since.")
+        return row
+
+    async def _open_call(self, session: AsyncSession, call_id: UUID) -> CallRow:
+        """The same, for changes that only make sense while the call is going on."""
+        row = await self.newest_call(session, call_id)
         if row.status is CallStatus.ENDED:
             raise ConflictError("This call has already ended.")
         return row
 
-    async def _announce(self, call_id: UUID) -> Call:
+    @staticmethod
+    async def _set_customer(session: AsyncSession, row: CallRow, customer_id: int) -> None:
+        if row.customer_id != customer_id:
+            row.customer_id = customer_id
+            await forget_product(session, row.id)
+
+    async def announce(self, call_id: UUID) -> Call:
         """Send the call, as it is saved now, to every open screen."""
         # Two changes close together must not reach the screen in the wrong order, or an ended call
         # could look active again. So announcements go one at a time, and each reads the call anew.
@@ -220,6 +264,8 @@ class CallService:
         said = select(LineRow).where(LineRow.call_id == row.id).order_by(LineRow.number)
         async with self._database.session() as session:
             transcript = [Line.model_validate(line) for line in await session.scalars(said)]
+            draft = await newest_draft(session, row.id)
+        today = self._settings.today()
         if customer:
             caller = Caller.KNOWN
         elif row.phone is None:
@@ -238,6 +284,8 @@ class CallService:
             caller=caller,
             same_number=same_number,
             customer=customer,
-            likely_reasons=likely_reasons(customer, self._settings.today()) if customer else [],
+            likely_reasons=likely_reasons(customer, today) if customer else [],
             transcript=transcript,
+            draft=describe(draft, customer, today) if draft else None,
+            ai_problem=self._ai_problem,
         )

@@ -10,6 +10,7 @@ would get its own version that talks to its CRM, and nothing else here would cha
 from datetime import date
 from enum import StrEnum
 from typing import Protocol
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
@@ -24,7 +25,7 @@ class OrderStatus(StrEnum):
 
 class RequestKind(StrEnum):
     RETURN = "return"
-    REPAIR = "repair"
+    REPAIR = "repair"  # any visit by a technician, also to install something
     COMPLAINT = "complaint"
     CALLBACK = "callback"
 
@@ -79,6 +80,17 @@ class ServiceRequest(Record):
     due_on: date | None
 
 
+class NewRequest(BaseModel):
+    """What we send when the support person approves a form."""
+
+    kind: RequestKind
+    order_number: str | None
+    subject: str
+    notes: str
+    opened_on: date
+    due_on: date | None
+
+
 class Contact(Record):
     """An earlier call, email or message."""
 
@@ -114,3 +126,11 @@ class CustomerDirectory(Protocol):
     async def find_by_order_number(self, number: str) -> CustomerMatch | None: ...
 
     async def get(self, customer_id: int) -> Customer | None: ...
+
+    async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
+        """Save a request and return its reference, such as "RQ3001".
+
+        Asking twice with the same `submission` must not create a second request. It returns the
+        reference of the first one.
+        """
+        ...
