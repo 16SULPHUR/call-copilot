@@ -128,11 +128,11 @@ class FormService:
         async with self._database.begin() as session:
             call = await self._answered_call(session, call_id)
             draft = await newest_draft(session, call_id)
+            is_new = draft is None
             if draft is None:
                 if suggestion.form is None:
                     return
                 draft = _new_draft(call_id, suggestion.form, Source.AI)
-                session.add(draft)
             elif draft.status is not DraftStatus.OPEN:
                 return  # approved or discarded while the AI was thinking
             elif suggestion.form and _is_untouched(draft):
@@ -148,6 +148,10 @@ class FormService:
                 list(await session.scalars(said)),
                 self._settings.today(),
             )
+            # Opening a form needs evidence, too. An empty one would only be in the way, because it
+            # has to be discarded before the next call can come in.
+            if is_new and usable:
+                session.add(draft)
             for change in usable:
                 filled = draft.fields.get(change.name)
                 if filled is None or filled.source is Source.AI:

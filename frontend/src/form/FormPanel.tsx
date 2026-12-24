@@ -17,7 +17,7 @@ import { FieldInput } from "./FieldInput.tsx";
 
 const TITLES: Record<RequestKind, string> = {
   return: "Return",
-  repair: "Repair or installation",
+  repair: "Technician visit", // to repair or to install something
   complaint: "Complaint",
   callback: "Call back",
 };
@@ -43,9 +43,11 @@ function NoForm({ call }: { call: Call }) {
       {draft?.status === "discarded" && <p>Discarded. Nothing was saved.</p>}
       {!draft && call.ai_problem && <p className="warning">{call.ai_problem}</p>}
       <p className="small">
-        {draft || call.ai_problem || call.status === "ended"
-          ? "Start one yourself:"
-          : "Opens by itself once it is clear what the customer needs. Or start one yourself:"}
+        {draft
+          ? "Start another one:"
+          : call.ai_problem || call.status === "ended"
+            ? "Start one yourself:"
+            : "Opens by itself once it is clear what the customer needs. Or start one yourself:"}
       </p>
       <div className="choices">
         {KINDS.map((kind) => (

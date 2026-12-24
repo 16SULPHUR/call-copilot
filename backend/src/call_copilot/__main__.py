@@ -72,6 +72,8 @@ def main() -> None:
     )
     # Alembic, which updates the tables, announces every small step. Only its warnings matter here.
     logging.getLogger("alembic").setLevel(logging.WARNING)
+    # The Gemini library adds a line for each question. Our own lines already say what came of it.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
     settings = Settings()
     try:
         match chosen:

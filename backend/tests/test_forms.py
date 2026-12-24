@@ -218,10 +218,13 @@ LATE = suggest(RequestKind.COMPLAINT, topic=("abhi tak nahi aaya", "late_deliver
 
 def test_the_ai_opens_a_form_and_shows_its_evidence(settings: Settings) -> None:
     async def scenario(calls: CallService, forms: FormService, call: Call) -> None:
-        await forms.suggest(call.id, suggest(None))
-        current = await calls.current()
-        assert current is not None
-        assert current.draft is None  # nothing to fill in yet
+        nothing_yet = suggest(None)
+        without_evidence = suggest(RequestKind.REPAIR, work=("nobody said this", "repair"))
+        for answer in (nothing_yet, without_evidence):
+            await forms.suggest(call.id, answer)
+            current = await calls.current()
+            assert current is not None
+            assert current.draft is None
 
         await forms.suggest(call.id, LATE)
         current = await calls.current()
