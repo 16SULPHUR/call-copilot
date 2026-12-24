@@ -1,7 +1,9 @@
 # Call Copilot plan
 
-_Version 5, 2026-12-23. Approved. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)) and the
-live transcript ([guide 2](guide-2-live-transcript.md)). Functionality 3, form filling, is next._
+_Version 6, 2026-12-24. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+([guide 2](guide-2-live-transcript.md)) and form filling ([guide 3](guide-3-form-filling.md)). Still open for
+form filling: measuring how often the AI is right, which needs a Gemini key. Functionality 4, call wrap-up,
+comes after that._
 
 ## Goal
 
@@ -41,10 +43,10 @@ home appliance company whose customers, orders and policies are the data the bac
 
 | Complaint form | Filled in | Because the customer said |
 |---|---|---|
-| Order | The late mixer grinder order | "Mixer grinder mangwaya tha", and only one order matches |
+| Product | The mixer grinder from the late order | "Mixer grinder mangwaya tha", and only one order matches |
 | Topic | Late delivery | "abhi tak nahi aaya" |
 | Customer wants | Fast delivery, not a refund | "Refund nahi, bas jaldi bhej dijiye" |
-| Callback date | _Empty_ | Nobody mentioned one |
+| Call back on | _Empty_ | Nobody mentioned a day |
 
 Forms and notes are written in English so any colleague can read them. The evidence stays in the
 customer's own words.
@@ -74,15 +76,18 @@ call-copilot/
   backend/                 Python. Hosted on its own.
     src/call_copilot/
       calls/               the life of a call, and who is calling
+      forms/               the forms, and how the AI fills them in
       directory.py         the boundary to the company's data
       sandbox/             the made-up company, its demo data and the sample calls
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
     tests/
+    evals/                 measures how often the AI is right
   frontend/                TypeScript and React. Hosted on its own.
     src/
       api/                 the only place that talks to the backend
       call/                the call screen
+      form/                the form that fills itself in
       sandbox/             the simulated phone
     tests/
   contract/                the shape of the data the two sides exchange
@@ -195,24 +200,36 @@ talking speed, your side included.
 - The customer's details stay visible next to the conversation.
 - Hanging up stops the conversation, and the transcript stays on the screen until the next call.
 
-## How form filling will work (functionality 3)
+## Functionality 3: form filling
 
-1. A new line of the conversation arrives.
-2. The backend sends the AI the conversation, the customer's record and the form so far.
+1. The customer says something new.
+2. The backend sends the AI the conversation, what the customer bought, their open requests and the form so
+   far. Names, numbers and addresses from the customer's record stay here.
 3. The AI answers with changes only: the field, the value, and the words that support it.
 4. **Our code checks each change** before showing it. Does the order belong to this customer? Is the value
    one of the allowed choices? Were those words really said? If any check fails, the change is dropped.
-5. The person edits, approves or discards.
+5. The person edits, approves or discards. An approved form becomes a request in the company's data.
 
-| Form | Fields, besides notes, outcome and follow-up date |
+| Form | Fields, besides notes |
 |---|---|
-| Return or replacement | Order, item, return reason, refund or replacement |
-| Repair visit | Order, item, problem, in warranty, preferred date |
-| Complaint | Topic, order if any, what the customer wants |
-| Callback | Reason, date and time |
+| Return | Product, reason, refund or replacement, when to call back |
+| Technician visit | Product, repair or installation, problem, day and time |
+| Complaint | Topic, product if any, what the customer wants, when to call back |
+| Call back | Reason, day and time |
 
-We will write about 20 Hinglish calls with the correct form for each, then count fields that are right,
-wrong and empty. Wrong is counted separately from empty, because it does more harm.
+**What changed while building it:**
+
+- Order and item became one field, "product". As two fields they could contradict each other.
+- "In warranty" is not a field. It is looked up and shown as a remark, because rule 5 says no AI where a
+  lookup works.
+- The visit form also covers installation, because that is what one of the sample callers needs.
+- "Outcome" moved to functionality 4, where the whole call is summed up.
+- After hanging up, the form can still be finished, and the next call waits until it is approved or discarded.
+- The AI opens the first form of a call. For another one, the person picks it and the AI fills it in.
+
+**Measuring:** 22 Hinglish calls, each with the correct form, go through the same code as a real call. Then we
+count fields that are right, wrong and empty. Wrong is counted separately from empty, because it does more
+harm. **Not done yet.** Until then, the model in the settings (`gemini-3.5-flash-lite`) is a guess.
 
 ## How the code will explain itself
 
