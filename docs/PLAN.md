@@ -253,6 +253,29 @@ When an answered call ends, a summary opens. The AI writes it once, and the pers
 - **Measured like the forms:** the right outcome, the right promise and day, facts that must be in the
   summary, and claims that must not be.
 
+## Real voices (proposed, not agreed yet)
+
+1. **Voiced demo calls.** Every sentence of the sample calls is spoken by a Gemini voice, made once and saved.
+   The phone rings, both people talk, and each line appears as it is spoken. The same every time.
+2. **You answer the phone.** You talk into your microphone as the support person. Gemini plays the customer
+   from a short role: who they are, what happened, their mood. Nothing is scripted. The copilot only gets
+   the transcript, never the role, or filling in the form would be cheating.
+
+The AI still never speaks for the support person. It plays a customer, and only in the sandbox. Sound passes
+through our backend, which keeps the Gemini key, and is not stored.
+
+**Tried on 24 December 2026, with the free key:**
+
+| Question | Result |
+|---|---|
+| Does the key have speech models? | Yes, but only in version `v1beta` of Google's service. We use `v1`, which hides them |
+| Do voices sound Hinglish? | `gemini-3.8-flash-tts` spoke 20 seconds of Sunita's call. Transcribed again, the words were right |
+| Can Gemini play a customer? | Yes. `gemini-4-live` stayed in its role and answered after about 1 second |
+| Which letters does the live transcript use? | Hindi letters. The hint `en-IN` made it translate instead, so never use that |
+| Can it be rewritten in English letters? | Yes, with one more question to Gemini and about 3 seconds of delay |
+
+**To fix first:** `_words` in `forms/checks.py` drops the vowel signs of Hindi letters, so "नहीं" becomes "नह".
+
 ## How the code will explain itself
 
 - **Every file starts with** what it does and where it fits.
