@@ -64,7 +64,7 @@ def settings(demo_customers: None) -> Settings:
     # appear in the middle of a test about something else. test_player.py speeds them up.
     # ai_pause=0: a stand-in for the AI has no limit, so there is nothing to wait for.
     return Settings(
-        _env_file=None,
+        _env_file=None,  # type: ignore[call-arg]  # known to pydantic, but not to mypy
         database_url=TEST_DATABASE_URL,
         play_speed=0.0001,
         gemini_api_key=None,

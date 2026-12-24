@@ -46,9 +46,8 @@ class DraftRow(Table):
     kind: Mapped[RequestKind] = mapped_column(choice(RequestKind, "kind"))
     chosen_by: Mapped[Source] = mapped_column(choice(Source, "chosen_by"))  # who picked the kind
     status: Mapped[DraftStatus] = mapped_column(choice(DraftStatus, "status"))
-    reference: Mapped[str | None] = mapped_column(
-        String(20)
-    )  # the request it became, once approved
+    # The request it became, such as "RQ3004". None until it is approved.
+    reference: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     # Not a column: the filled fields, as a dictionary by name. "selectin" fetches them together

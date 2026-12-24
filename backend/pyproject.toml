@@ -44,6 +44,6 @@ select = ["E", "F", "I", "UP", "B", "ASYNC", "S", "DTZ", "RUF"]
 
 [tool.mypy]
 strict = true
-packages = ["call_copilot"]
-mypy_path = "src"
+packages = ["call_copilot", "evals"]
+mypy_path = "src:."
 

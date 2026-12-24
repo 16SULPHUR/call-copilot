@@ -1,0 +1,146 @@
+"""Measures how often the AI fills in the right thing.
+
+From the backend folder:
+
+uv run python -m evals                               the model from your settings
+uv run python -m evals --model gemini-3.8-flash      another one
+uv run python -m evals --quick                       one question per call, for a first impression
+
+How: each call in calls.py goes through the same code as a real one. After every line of the
+customer the AI is asked, and its answer goes through our checks into a form. So this measures what
+the support person would see, not what the AI says. It uses the tests' database, so your own calls
+stay as they are. Don't run it together with the tests.
+
+Without --quick this takes about 80 questions, which can be more than a free account allows per day.
+"""
+
+import argparse
+import asyncio
+import time
+from datetime import date
+from uuid import UUID
+
+from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.tables import Speaker
+from call_copilot.calls.updates import LiveUpdates
+from call_copilot.config import Settings
+from call_copilot.database import Database, migrate
+from call_copilot.directory import Customer, CustomerMatch, NewRequest
+from call_copilot.forms.gemini import GeminiReader
+from call_copilot.forms.reader import AiError, FormReader, Reading
+from call_copilot.forms.service import FormService
+from call_copilot.forms.tables import DraftStatus
+from evals.calls import CASES, TODAY, Case
+from evals.score import Result, compare, report
+from tests.conftest import TEST_DATABASE_URL, forget_calls, open_database
+
+TRIES = 5
+
+
+class ExamSettings(Settings):
+    def today(self) -> date:
+        return TODAY
+
+
+class OneCustomer:
+    """A company that only knows the customer of this exam call."""
+
+    def __init__(self, customer: Customer | None) -> None:
+        self._customer = customer
+
+    async def find_by_phone(self, phone: str) -> list[CustomerMatch]:
+        return [self._customer] if self._customer else []
+
+    async def find_by_order_number(self, number: str) -> CustomerMatch | None:
+        return None
+
+    async def get(self, customer_id: int) -> Customer | None:
+        return self._customer
+
+    async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
+        raise NotImplementedError("Nothing is approved during an exam.")
+
+
+class Examiner:
+    def __init__(self, reader: FormReader, settings: Settings, quick: bool) -> None:
+        self._reader = reader
+        self._settings = settings
+        self._quick = quick
+        self.seconds: list[float] = []  # how long each answer took
+
+    async def take(self, database: Database, case: Case) -> Result:
+        """Play one call, and compare the form at the end with the right one."""
+        await forget_calls(database)
+        directory = OneCustomer(case.customer)
+        calls = CallService(database, directory, LiveUpdates(), self._settings)
+        forms = FormService(database, calls, directory, self._settings)
+        call = await calls.answer((await calls.ring("9000000000")).id)
+        last = max(n for n, line in enumerate(case.said) if line.speaker is Speaker.CUSTOMER)
+        for number, line in enumerate(case.said):
+            call = await calls.hear(call.id, line.speaker, line.text)
+            if line.speaker is Speaker.CUSTOMER and (not self._quick or number == last):
+                await self._ask(forms, call)
+        final = await calls.end(call.id)
+        assert final.draft is None or final.draft.status is DraftStatus.OPEN  # noqa: S101
+        return compare(case, final.draft)
+
+    async def _ask(self, forms: FormService, call: Call) -> None:
+        reading = Reading(TODAY, call.customer, call.transcript, call.draft)
+        for remaining in reversed(range(TRIES)):
+            started = time.perf_counter()
+            try:
+                suggestion = await self._reader.read(reading)
+            except AiError as error:
+                # A long wait means the limit for today is used up.
+                if not remaining or error.wait_seconds > 120:
+                    raise
+                print(f"    {error.cause}, trying again")
+                await asyncio.sleep(max(error.wait_seconds, 5))
+                continue
+            self.seconds.append(time.perf_counter() - started)
+            await forms.suggest(call.id, suggestion)
+            await asyncio.sleep(self._settings.ai_pause)
+            return
+
+
+async def exam(
+    reader: FormReader, settings: Settings, cases: list[Case], quick: bool
+) -> list[Result]:
+    examiner = Examiner(reader, settings, quick)
+    results: list[Result] = []
+    async with open_database() as database:
+        try:
+            for case in cases:
+                results.append(await examiner.take(database, case))
+                print(f"  {case.name}: {len(results[-1].mistakes) or 'no'} mistakes")
+        except AiError as error:
+            print(f"Stopped after {len(results)} of {len(cases)} calls: {error.cause}. {error}")
+        finally:
+            await forget_calls(database)
+            await reader.close()
+    if examiner.seconds:
+        average = sum(examiner.seconds) / len(examiner.seconds)
+        print(f"\n{len(examiner.seconds)} questions, {average:.1f} seconds each on average")
+    return results
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="python -m evals")
+    parser.add_argument("--model", help="the model to test, instead of the one in your settings")
+    parser.add_argument("--quick", action="store_true", help="ask only once, after the last line")
+    parser.add_argument("--only", default="", help="only calls with this text in their name")
+    chosen = parser.parse_args()
+
+    settings = ExamSettings()
+    if not settings.gemini_api_key:
+        raise SystemExit("There is no Gemini key yet. The README explains how to add one.")
+    model = chosen.model or settings.ai_model
+    cases = [case for case in CASES if chosen.only.lower() in case.name.lower()]
+    migrate(TEST_DATABASE_URL)
+    print(f"{model}, {len(cases)} calls")
+    reader = GeminiReader(settings.gemini_api_key.get_secret_value(), model)
+    print(report(asyncio.run(exam(reader, settings, cases, chosen.quick))))
+
+
+if __name__ == "__main__":
+    main()
