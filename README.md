@@ -4,21 +4,24 @@ Helps a human support person during a phone call. The AI never talks to the cust
 information and fills in forms, and the person approves everything.
 
 This is a learning project. It runs in a sandbox: a made-up home appliance company, so no real customer
-data or phone line is needed. Only form filling needs a key, and it is free.
+data or phone line is needed. Form filling and talking yourself need a key, and it is free.
 
 **What works now:**
 
 1. **Caller lookup.** When the phone rings, the screen shows who is calling, why they are probably calling,
    and their orders, requests and earlier contact.
-2. **Live transcript.** After you answer, a written Hinglish conversation is played line by line.
+2. **Live transcript.** After you answer, you hear a Hinglish conversation and read along, line by line.
 3. **Form filling.** The right form opens and fills in while the customer talks. Every value shows the words
    it came from. You correct it where needed, and nothing is saved until you approve.
+4. **Voices.** Listen to a recorded call, or answer the phone yourself: you talk into your microphone, and
+   Gemini plays the customer.
 
 To understand the code, read these in order:
 
 - [Reading guide 1: caller lookup](docs/guide-1-caller-lookup.md)
 - [Reading guide 2: live transcript](docs/guide-2-live-transcript.md)
 - [Reading guide 3: form filling](docs/guide-3-form-filling.md)
+- [Reading guide 4: voices](docs/guide-4-voices.md)
 
 More background:
 
@@ -60,9 +63,9 @@ uv run --directory backend python -m call_copilot reset
 Run that last command again after an update, or whenever the demo dates look old. The dates are counted from
 the day you run it. It also deletes the calls you made and the forms you approved.
 
-### Add a Gemini key, for form filling
+### Add a Gemini key, for form filling and talking yourself
 
-Without a key everything else works, and you can fill in the forms by hand.
+Without a key everything else works: you can hear the recorded calls, and fill in the forms by hand.
 
 1. Create a free key at https://aistudio.google.com/apikey.
 2. Open your settings file. This command makes it first if it isn't there:
@@ -91,6 +94,18 @@ cd frontend; npm run dev
 ```
 
 Then open http://localhost:5173.
+
+**To answer the phone yourself,** choose "You, with your microphone" and pick who calls. After you click
+**Answer**, the browser asks for your microphone. Greet the customer first, and use a headset if you can,
+because otherwise the customer may hear themselves. Your voice goes to Google, which may use it to improve its
+products when your key is free, so don't mention anything private. This app doesn't store it.
+
+**If you change a sample call,** its new lines are silent until you record them. This only makes what is
+missing. Google allows about 10 calls a day for free:
+
+```powershell
+uv run --directory backend python -m call_copilot record
+```
 
 ## Check
 

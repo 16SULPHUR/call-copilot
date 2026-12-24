@@ -175,8 +175,8 @@ class CallService:
     async def hear(self, call_id: UUID, speaker: Speaker, text: str) -> Call:
         """Someone said something. It becomes the next line of the transcript.
 
-        In the sandbox, sandbox/player.py calls this. With real voices, the program that turns
-        speech into text would call it in the same way.
+        For a recorded call, sandbox/player.py calls this. When you talk yourself, it is
+        sandbox/live_customer.py. It doesn't matter here who does.
         """
         async with self._database.begin() as session:
             row = await self._open_call(session, call_id)

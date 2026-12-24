@@ -1,8 +1,8 @@
 # Call Copilot plan
 
-_Version 6, 2026-12-24. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
-([guide 2](guide-2-live-transcript.md)) and form filling ([guide 3](guide-3-form-filling.md)). Functionality
-4, call wrap-up, is next._
+_Version 7, 2026-12-24. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)) and voices
+([guide 4](guide-4-voices.md)). Still to come: a real store, and functionality 4, call wrap-up._
 
 ## Goal
 
@@ -60,7 +60,7 @@ customer's own words.
 | 4 | Call wrap-up | Summary, outcome and follow-up, ready to approve | Summarising, approval steps |
 | 5 | Login | A sign-in page | Security: passwords, sessions, who may do what |
 | 6 | Help articles | The right policy appears without searching | Searching documents with AI (RAG) |
-| 7 | Real voices | Two people talk in two browser tabs | Speech to text, separate speakers, reconnecting |
+| 7 | Real voices (built before 4) | Sample calls you can hear, and calls you answer yourself | Streaming sound, speech to text, interruptions |
 | 8 | Checklist and feedback | Required steps tick themselves; staff rate the help | Improving quality over time |
 
 A real phone line is possible after that, but it costs money and needs business documents.
@@ -189,7 +189,7 @@ A panel of sample callers stands in for the phone. Clicking one makes the phone 
 ## Functionality 2: live transcript
 
 Each sample caller has a written Hinglish conversation. After you answer, it is played line by line at normal
-talking speed, your side included.
+talking speed, your side included. (Since functionality 7 you hear it, too.)
 
 **Done when:**
 
@@ -253,13 +253,15 @@ When an answered call ends, a summary opens. The AI writes it once, and the pers
 - **Measured like the forms:** the right outcome, the right promise and day, facts that must be in the
   summary, and claims that must not be.
 
-## Real voices (proposed, not agreed yet)
+## Real voices
 
-1. **Voiced demo calls.** Every sentence of the sample calls is spoken by a Gemini voice, made once and saved.
-   The phone rings, both people talk, and each line appears as it is spoken. The same every time.
+Moved forward, because calls made of text didn't feel real. [Guide 4](guide-4-voices.md) explains the code.
+
+1. **Voiced demo calls.** Gemini spoke every sentence of the sample calls once, and the recordings are saved.
+   The phone rings, both people talk, and each line appears when it was said. The same every time.
 2. **You answer the phone.** You talk into your microphone as the support person. Gemini plays the customer
-   from a short role: who they are, what happened, their mood. Nothing is scripted. The copilot only gets
-   the transcript, never the role, or filling in the form would be cheating.
+   from a short role: who they are, what happened, their mood. Nothing is scripted. The copilot only gets the
+   transcript, never the role, or filling in the form would be cheating.
 
 The AI still never speaks for the support person. It plays a customer, and only in the sandbox. Sound passes
 through our backend, which keeps the Gemini key, and is not stored.
@@ -268,13 +270,34 @@ through our backend, which keeps the Gemini key, and is not stored.
 
 | Question | Result |
 |---|---|
-| Does the key have speech models? | Yes, but only in version `v1beta` of Google's service. We use `v1`, which hides them |
-| Do voices sound Hinglish? | `gemini-3.8-flash-tts` spoke 20 seconds of Sunita's call. Transcribed again, the words were right |
+| Does the key have speech models? | Yes, but only in version `v1beta` of Google's service. `v1` hides them |
+| How much may we record? | Each speaking model allows 3 requests a minute and 10 a day. So a whole call is one request |
 | Can Gemini play a customer? | Yes. `gemini-4-live` stayed in its role and answered after about 1 second |
-| Which letters does the live transcript use? | Hindi letters. The hint `en-IN` made it translate instead, so never use that |
-| Can it be rewritten in English letters? | Yes, with one more question to Gemini and about 3 seconds of delay |
+| Which letters does the live transcript use? | Hindi letters, and we keep them. The hint `en-IN` made it translate instead |
 
-**To fix first:** `_words` in `forms/checks.py` drops the vowel signs of Hindi letters, so "नहीं" becomes "नह".
+**Left for later:** two real people in two browser tabs.
+
+## A real store: Shopify (researched, not built)
+
+Today the company's data is a made-up database of ours. The wish is a real store behind it, Shopify if it is
+free, and otherwise [Medusa](https://medusajs.com), which is open source and runs on your own computer.
+
+**Shopify looks possible.** Its [development stores](https://shopify.dev/docs/apps/build/dev-dashboard/stores/development-stores)
+are test stores for developers. Shopify has described them as
+[free, without a time limit](https://www.shopify.com/partners/blog/development-stores). They never sell
+anything for real, and that suits a sandbox.
+
+**How it fits:** `CustomerDirectory` in `directory.py` is the only door to the company's data. A Shopify
+version takes the place of the sandbox version, and the screens stay as they are. The same made-up customers
+move into the store, so the recorded calls still match.
+
+**Only a real store can settle these:**
+
+| Question | If the answer is no |
+|---|---|
+| May our app read phone numbers and names? Shopify [protects them](https://shopify.dev/docs/apps/launch/protected-customer-data), and reports differ per plan | Shopify can't identify a caller, so we use Medusa |
+| May our app create the demo orders, with dates in the past? | Load them another way, or enter a few by hand |
+| Two customers can't have the same phone number, but the Mehta family shares one | Keep the shared number with their addresses |
 
 ## How the code will explain itself
 
@@ -296,6 +319,6 @@ logs without personal data, and clear errors on screen.
 
 | Risk | What we do |
 |---|---|
-| Real speech in Hinglish may be transcribed badly, or in Devanagari script | Try a few recordings before building functionality 7 |
+| Real speech is misheard sometimes, and we haven't measured what that does to the forms | Check the form before approving. Later, an exam with spoken calls |
 | Gemini's free tier has limits and may use what we send to improve Google's products | Fine for made-up customers. Never use real customer data on it |
 | AWS charges for running servers and databases, even when idle | Work out the monthly cost and set a budget alert before creating anything |

@@ -27,8 +27,8 @@ Try it once before reading: ring as **Sunita Rao**, click **Answer** and watch t
 
 Three details in `player.py` are worth a second look:
 
-- **It listens like a screen does.** Nothing in `calls/` knows the player exists. When we add real voices,
-  the program that turns speech into text takes its place, and the rest stays as it is.
+- **It listens like a screen does.** Nothing in `calls/` knows the player exists. That paid off when we added
+  real voices ([guide 4](guide-4-voices.md)): another program took its place, and the rest stayed as it was.
 - **It doesn't remember where it was.** It counts the lines that are already saved. That is why you can
   restart the backend in the middle of a call and nothing is repeated or skipped. Keeping such knowledge in
   one place, the database, removes a whole group of bugs.
@@ -83,8 +83,8 @@ too long, and slow, or too short, and then the test fails on a busy computer for
 
 ## What it doesn't do yet
 
-- **No real speech.** That is functionality 7. Real speech to text also makes mistakes and sends half-finished
-  sentences, and this transcript has neither.
+- **Recorded calls are never misheard.** Their text comes from the script. When you answer the phone yourself,
+  Gemini writes down what it hears, and that can contain mistakes. See [guide 4](guide-4-voices.md).
 - **No AI.** It shows what was said and draws no conclusions. That starts with functionality 3.
 - **Transcripts are never deleted.** They are saved in the database so that a refresh doesn't lose them. That
   is fine for made-up people. With real customers you would have to tell them, and delete the text after a
