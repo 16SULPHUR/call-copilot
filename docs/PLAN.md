@@ -231,6 +231,28 @@ count fields that are right, wrong and empty. Wrong is counted separately from e
 harm. The results, and why we use `gemini-3.5-flash-lite`, are in
 [guide 3](guide-3-form-filling.md#how-good-is-it).
 
+## Functionality 4: call wrap-up (designed, not built)
+
+When an answered call ends, a summary opens. The AI writes it once, and the person corrects and saves it.
+
+| Field | What goes in |
+|---|---|
+| Summary | Why they called and what came of it, in one to three sentences |
+| Outcome | Solved, we have to follow up, the customer gets back to us, or not solved |
+| What we promised | Only what the support person really promised |
+| By | The day it was promised for |
+
+- **It opens without the AI,** so it also works by hand. No summary for a call in which the customer said
+  nothing.
+- **A saved summary goes to the company's data,** under "Earlier contact". When the customer calls again, an
+  open promise is shown as a likely reason. A plain rule, no AI.
+- **Same rules as the form:** the evidence is shown, the person's edit wins, and what is on the screen when
+  you click is what gets saved. The same call can't be saved twice.
+- **The next call waits** until the summary is saved or skipped, as it already does for the form.
+- **One queue for the AI.** Form and summary take turns, because they share one free limit.
+- **Measured like the forms:** the right outcome, the right promise and day, facts that must be in the
+  summary, and claims that must not be.
+
 ## How the code will explain itself
 
 - **Every file starts with** what it does and where it fits.
