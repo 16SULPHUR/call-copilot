@@ -77,7 +77,7 @@ was asked, and looks everything up again.
 
 - **A field you changed belongs to you.** The AI leaves it alone, also when you emptied it.
 - **The kind of form belongs to the AI until you touch the form.** Rekha Mehta's call shows why: it starts as
-  a repair, and then she asks for a new iron.
+  a repair, and then she asks for a new iron. Only "call back" can't replace another form.
 - **No evidence, no form.** An empty form would only be in your way.
 
 ## 5. On the screen
@@ -107,7 +107,7 @@ Call centres call this wrap-up time.
 
 Automated tests can't answer that. They use a stand-in for the AI, so they only show that *our* code is right.
 
-For the AI there is an exam: 22 calls in [evals/calls.py](../backend/evals/calls.py), each with the right
+For the AI there is an exam: 30 calls in [evals/calls.py](../backend/evals/calls.py), each with the right
 form and a trap. They go through the same code as a real call. Run this from the `backend` folder:
 
 ```powershell
@@ -117,8 +117,44 @@ uv run python -m evals --quick
 It counts right, wrong and empty fields. **Look at wrong first:** empty costs you a few seconds, but a wrong
 day sends a technician to a closed door. Leave out `--quick` to ask after every line, as in a real call.
 
-**The exam has not been taken yet.** There was no Gemini key when this was built, so nobody knows how often
-the AI is right. The model in the settings is a guess until then.
+### Results of 24 December 2026
+
+With `gemini-3.5-flash-lite`:
+
+| | Forms right | Fields right | Wrong | Empty |
+|---|---|---|---|---|
+| One question at the end of each call, two rounds | 60 of 60 | 186 of 188 | 2 | 0 |
+| A question after every line, one round | 30 of 30 | 91 of 95 | 2 | 2 |
+
+The wrong ones: Sunita names a time but no day, and the AI likes to fill in today. And it picked one of two
+fans before the customer had said which.
+
+**Don't expect this from real calls.** These conversations are written, so they are tidy: nobody mumbles,
+interrupts, or is misheard. And we improved the instructions on some of the same calls.
+
+**Why this model:** the bigger ones weren't usable on a free account that day. `gemini-3.6-flash` filled in
+nothing wrong in 9 answers, but needed 10 to 15 seconds for each, and often gave none. `gemini-3.8-flash` was
+overloaded every time. The small one answers in about 2 seconds, and that matters while someone is on the
+phone. To try another one, add `--model` and its name to the command.
+
+### What the exam taught us
+
+This is the part to remember, because it is how people work with AI in practice.
+
+1. **The first version put any day into "Call back on"**, even the day of a pickup. Forbidding that helped in
+   one call and not in another. Saying where such a day *does* belong, in the notes, helped in both: before,
+   it went wrong in 6 of 6 tries, and after, in none of 6.
+2. **Sometimes the AI was right and our own check was wrong.** It wrote "Electric kettle 1.5 L" without the
+   order number, and we threw that away. See `_full_product` in
+   [checks.py](../backend/src/call_copilot/forms/checks.py). So look at what your code drops, not only at the
+   score.
+3. **The AI answers differently each time.** One of our changes looked good in one try and caused a new
+   mistake in the next. So repeat an exam before you believe it.
+4. **Test with calls it hasn't seen.** The last 8 calls were written after the first exam, for that reason.
+5. **What must never happen belongs in code, not in the instructions.** Once, the AI replaced a finished visit
+   form with a call back, just because the support person promised to check a price. It is rare, so we couldn't
+   prove that better instructions would prevent it. One rule in `suggest` does. In the same way, asking the AI
+   not to guess between two fans hardly helped, so now a remark on the form tells you to check.
 
 ## Tests worth reading
 

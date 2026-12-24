@@ -1,9 +1,8 @@
 # Call Copilot plan
 
 _Version 6, 2026-12-24. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
-([guide 2](guide-2-live-transcript.md)) and form filling ([guide 3](guide-3-form-filling.md)). Still open for
-form filling: measuring how often the AI is right, which needs a Gemini key. Functionality 4, call wrap-up,
-comes after that._
+([guide 2](guide-2-live-transcript.md)) and form filling ([guide 3](guide-3-form-filling.md)). Functionality
+4, call wrap-up, is next._
 
 ## Goal
 
@@ -227,9 +226,10 @@ talking speed, your side included.
 - After hanging up, the form can still be finished, and the next call waits until it is approved or discarded.
 - The AI opens the first form of a call. For another one, the person picks it and the AI fills it in.
 
-**Measuring:** 22 Hinglish calls, each with the correct form, go through the same code as a real call. Then we
+**Measuring:** 30 Hinglish calls, each with the correct form, go through the same code as a real call. Then we
 count fields that are right, wrong and empty. Wrong is counted separately from empty, because it does more
-harm. **Not done yet.** Until then, the model in the settings (`gemini-3.5-flash-lite`) is a guess.
+harm. The results, and why we use `gemini-3.5-flash-lite`, are in
+[guide 3](guide-3-form-filling.md#how-good-is-it).
 
 ## How the code will explain itself
 

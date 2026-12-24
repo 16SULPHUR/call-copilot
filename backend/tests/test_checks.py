@@ -1,6 +1,7 @@
 """The checks between the AI's answer and the form. No AI and no database needed."""
 
 from datetime import UTC, date, datetime
+from uuid import uuid4
 
 import pytest
 
@@ -8,6 +9,8 @@ from call_copilot.calls.tables import LineRow, Speaker
 from call_copilot.directory import Customer, Order, OrderItem, OrderStatus, RequestKind
 from call_copilot.forms.checks import BadValueError, Change, check_changes, find_quote, tidy
 from call_copilot.forms.definitions import FORMS
+from call_copilot.forms.drafts import describe
+from call_copilot.forms.tables import DraftFieldRow, DraftRow, DraftStatus, Source
 
 TODAY = date(2026, 12, 23)
 REPAIR = FORMS[RequestKind.REPAIR]
@@ -125,6 +128,36 @@ def test_a_product_without_its_order_number_counts_only_if_there_is_one_like_it(
     second = CUSTOMER.orders[0].model_copy(update={"number": "HA2"})
     two_fans = CUSTOMER.model_copy(update={"orders": [*CUSTOMER.orders, second]})
     assert check_changes([change], REPAIR, two_fans, lines("pankha"), TODAY)[0] == []
+
+
+@pytest.mark.parametrize(
+    ("other", "picked_by", "warned"),
+    [
+        ("Fan 900 mm", Source.AI, True),
+        ("Table 900 mm", Source.AI, False),
+        ("Fan 900 mm", Source.PERSON, False),  # a person knows what they picked
+    ],
+)
+def test_a_warning_when_the_ai_may_have_picked_the_wrong_size(
+    other: str, picked_by: Source, warned: bool
+) -> None:
+    items = [
+        OrderItem(title=title, quantity=1, price_paise=100, warranty_until=None)
+        for title in ("Fan 1200 mm", other)
+    ]
+    order = CUSTOMER.orders[0].model_copy(update={"items": items})
+    customer = CUSTOMER.model_copy(update={"orders": [order]})
+    product = DraftFieldRow(name="product", value="HA1 Fan 1200 mm", source=picked_by)
+    draft = DraftRow(
+        id=uuid4(),
+        kind=RequestKind.REPAIR,
+        chosen_by=Source.AI,
+        status=DraftStatus.OPEN,
+        fields={"product": product},
+    )
+
+    remarks = describe(draft, customer, TODAY).remarks
+    assert (f"Check the product: this customer also has {other} (HA1)." in remarks) is warned
 
 
 def test_no_product_before_we_know_who_is_calling() -> None:

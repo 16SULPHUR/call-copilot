@@ -135,9 +135,16 @@ class FormService:
                 draft = _new_draft(call_id, suggestion.form, Source.AI)
             elif draft.status is not DraftStatus.OPEN:
                 return  # approved or discarded while the AI was thinking
-            elif suggestion.form and _is_untouched(draft):
+            elif (
+                suggestion.form
+                and suggestion.form is not RequestKind.CALLBACK
+                and _is_untouched(draft)
+            ):
                 # Early in a call "it doesn't heat up" sounds like a repair. Then they ask for a new
                 # one. Changing the form is fine, but only until a person has worked on it.
+                # Never to "call back", though. That is for when no other form fits, and one did.
+                # The real AI once threw away a finished visit form, because somebody said at the
+                # end that they would check a price and let the customer know.
                 _change_kind(draft, suggestion.form)
 
             said = select(LineRow).where(LineRow.call_id == call_id).order_by(LineRow.number)

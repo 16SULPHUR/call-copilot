@@ -101,7 +101,7 @@ Then open http://localhost:5173.
 | `uv run ruff check .` | `npm run lint` | Common mistakes |
 
 Those checks never contact Gemini. To measure how often the AI is right, run this in `backend/`. It needs a
-key, takes a few minutes, and asks 22 questions:
+key, takes about 4 minutes, and asks 30 questions:
 
 ```powershell
 uv run python -m evals --quick

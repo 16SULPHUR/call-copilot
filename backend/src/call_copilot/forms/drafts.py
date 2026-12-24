@@ -1,5 +1,6 @@
 """What the screen gets to see of a draft."""
 
+import re
 from datetime import date
 from uuid import UUID
 
@@ -91,6 +92,14 @@ def _remarks(draft: DraftRow, customer: Customer | None, today: date) -> list[st
         return []
     order, item = products(customer)[chosen.value]
     remarks = []
+    if chosen.source is Source.AI:
+        # In our exam the AI picked one of two fans before the customer had said which. Asking it to
+        # wait hardly helped. So we don't rely on it, and tell the person to check.
+        remarks += [
+            f"Check the product: this customer also has {other.title} ({other_order.number})."
+            for full, (other_order, other) in products(customer).items()
+            if full != chosen.value and _without_size(other.title) == _without_size(item.title)
+        ]
     if draft.kind in (RequestKind.RETURN, RequestKind.REPAIR):
         remarks.append(_warranty(item, today))
     remarks += [
@@ -99,6 +108,11 @@ def _remarks(draft: DraftRow, customer: Customer | None, today: date) -> list[st
         if request.order_number == order.number and request.status is not RequestStatus.CLOSED
     ]
     return remarks
+
+
+def _without_size(title: str) -> str:
+    """ "Ceiling fan 900 mm" and "Ceiling fan 1200 mm" both become "ceiling fan mm"."""
+    return re.sub(r"[\d.,\s]+", " ", title).strip().casefold()
 
 
 def _warranty(item: OrderItem, today: date) -> str:

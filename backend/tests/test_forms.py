@@ -280,6 +280,26 @@ def test_the_ai_may_change_its_mind_until_a_person_takes_over(settings: Settings
     with_ai(settings, scenario)
 
 
+def test_a_call_back_never_replaces_a_form_that_already_fits(settings: Settings) -> None:
+    async def scenario(calls: CallService, forms: FormService, call: Call) -> None:
+        await forms.suggest(call.id, LATE)
+        await forms.suggest(
+            call.id,
+            suggest(
+                RequestKind.CALLBACK,
+                reason=("jaldi bhej dijiye", "Wants to know more"),
+                notes=("Refund nahi", "Doesn't want a refund"),
+            ),
+        )
+        # The form stays a complaint. What fits into it is still welcome.
+        assert await filled(calls) == {
+            "topic": ("late_delivery", Source.AI),
+            "notes": ("Doesn't want a refund", Source.AI),
+        }
+
+    with_ai(settings, scenario)
+
+
 def test_what_was_on_the_screen_is_what_gets_saved(settings: Settings) -> None:
     async def scenario(calls: CallService, forms: FormService, call: Call) -> None:
         await forms.suggest(call.id, LATE)
