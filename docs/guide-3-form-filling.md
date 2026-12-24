@@ -126,8 +126,8 @@ With `gemini-3.5-flash-lite`:
 | One question at the end of each call, two rounds | 60 of 60 | 186 of 188 | 2 | 0 |
 | A question after every line, one round | 30 of 30 | 91 of 95 | 2 | 2 |
 
-The wrong ones: Sunita names a time but no day, and the AI likes to fill in today. And it picked one of two
-fans before the customer had said which.
+The wrong ones: Sunita names a time but no day, and the AI often guesses a day. **So check that field in her
+call.** And it picked one of two fans before the customer had said which.
 
 **Don't expect this from real calls.** These conversations are written, so they are tidy: nobody mumbles,
 interrupts, or is misheard. And we improved the instructions on some of the same calls.
