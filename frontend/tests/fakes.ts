@@ -1,15 +1,20 @@
 // Stand-ins for the backend, so these tests need no server and can break the connection on purpose.
 
 import { act } from "@testing-library/react";
+import { vi } from "vitest";
 import type { Call, Customer, Draft, DraftField, Line } from "../src/api/backend.ts";
 
 /** Replaces the browser's WebSocket. The test decides what the "backend" says, and when. */
 export class FakeSocket extends EventTarget {
   static all: FakeSocket[] = [];
 
-  /** The connection the page opened most recently. */
+  /** The newest connection for the call itself. */
   static get latest(): FakeSocket {
-    const socket = FakeSocket.all.at(-1);
+    return FakeSocket.newest("/api/calls/live");
+  }
+
+  static newest(path: string): FakeSocket {
+    const socket = FakeSocket.all.findLast(({ url }) => url.endsWith(path));
     if (!socket) throw new Error("The page hasn't opened a connection");
     return socket;
   }
@@ -21,8 +26,12 @@ export class FakeSocket extends EventTarget {
 
   // act() makes React finish redrawing before the test looks at the page.
   send(call: Call | null) {
+    this.sendRaw(JSON.stringify(call));
+  }
+
+  sendRaw(data: string | ArrayBuffer) {
     act(() => {
-      this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(call) }));
+      this.dispatchEvent(new MessageEvent("message", { data }));
     });
   }
 
@@ -35,6 +44,55 @@ export class FakeSocket extends EventTarget {
   close() {}
 }
 
+/** Replaces the browser's sound. It writes down what would be heard. */
+export class FakeAudio {
+  static heard: string[] = [];
+  static allowed = true;
+
+  state = FakeAudio.allowed ? "running" : "suspended";
+  currentTime = 10;
+  destination = {};
+  private report = () => {};
+
+  // A real browser reports "running" shortly after the start. Here it happens at once.
+  set onstatechange(report: () => void) {
+    this.report = report;
+    if (this.state === "running") report();
+  }
+
+  async resume() {
+    this.state = "running";
+    this.report();
+  }
+  async close() {}
+
+  createBuffer(_: number, length: number, rate: number) {
+    const samples = new Float32Array(length);
+    return { duration: length / rate, getChannelData: () => samples };
+  }
+  createBufferSource() {
+    return {
+      buffer: { duration: 0 },
+      connect() {},
+      start(at: number) {
+        FakeAudio.heard.push(`voice at ${at} for ${this.buffer.duration}`);
+      },
+      stop: () => FakeAudio.heard.push("voice stops"),
+    };
+  }
+  createOscillator() {
+    return {
+      frequency: { value: 0 },
+      connect: (next: unknown) => next,
+      start: (at: number) => FakeAudio.heard.push(`tone at ${at}`),
+      stop() {},
+    };
+  }
+  createGain() {
+    return { gain: { value: 0 }, connect() {} };
+  }
+}
+
 /** Every request the page made, as "POST /path {body}". */
 export const requests: string[] = [];
 
@@ -43,9 +101,12 @@ export const replies = new Map<string, () => Response>();
 
 export function resetBackend() {
   FakeSocket.all = [];
+  FakeAudio.heard = [];
+  FakeAudio.allowed = true;
+  vi.stubGlobal("AudioContext", FakeAudio);
   requests.length = 0;
   replies.clear();
-  replies.set("/api/info", () => Response.json({ company_name: "Test Shop", sandbox: true }));
+  replies.set("/api/info", () => Response.json({ company_name: "Test Shop", sandbox: true, can_talk: true }));
   replies.set("/api/sandbox/callers", () =>
     Response.json([
       { name: "Asha", phone: "+919000000001", situation: "Her order is late" },

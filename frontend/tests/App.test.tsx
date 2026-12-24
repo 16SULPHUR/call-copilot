@@ -119,7 +119,7 @@ test("the simulated phone rings, but not during a call", async () => {
   render(<App />);
   FakeSocket.latest.send(null);
   fireEvent.click(await button(/^Hidden number/));
-  expect(requests).toEqual(['POST /api/sandbox/calls {"phone":null}']);
+  expect(requests).toEqual(['POST /api/sandbox/calls {"phone":null,"live":false}']);
   FakeSocket.latest.send(makeCall());
   expect(((await button(/^Hidden number/)) as HTMLButtonElement).disabled).toBe(true);
 });

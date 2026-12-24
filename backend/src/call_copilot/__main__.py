@@ -4,6 +4,7 @@ python -m call_copilot serve      start the backend
 python -m call_copilot reset      create the tables if needed, and rebuild the demo customers
 python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
 python -m call_copilot contract   write down the shape of our data for the frontend
+python -m call_copilot record     let Gemini speak new sentences of the sample calls
 """
 
 import argparse
@@ -16,7 +17,7 @@ import uvicorn
 from call_copilot.app import create_app
 from call_copilot.config import BACKEND_DIR, Settings
 from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
-from call_copilot.sandbox import demo_data
+from call_copilot.sandbox import demo_data, recordings
 
 CONTRACT_FILE = BACKEND_DIR.parent / "contract" / "openapi.json"
 
@@ -62,9 +63,15 @@ def write_contract() -> None:
     print(f"Wrote {CONTRACT_FILE}")
 
 
+def record(settings: Settings) -> None:
+    if settings.gemini_api_key is None:
+        raise SystemExit("Recording voices needs a Gemini key. The README explains how to add one.")
+    asyncio.run(recordings.record(settings.gemini_api_key.get_secret_value()))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m call_copilot")
-    parser.add_argument("command", choices=["serve", "reset", "migrate", "contract"])
+    parser.add_argument("command", choices=["serve", "reset", "migrate", "contract", "record"])
     chosen = parser.parse_args().command
 
     logging.basicConfig(
@@ -85,6 +92,8 @@ def main() -> None:
                 migrate(settings.database_url)
             case "contract":
                 write_contract()
+            case "record":
+                record(settings)
     except DATABASE_DOWN as error:
         raise SystemExit(
             f"Can't use the database ({type(error).__name__}).\n"

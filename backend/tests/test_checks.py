@@ -84,12 +84,14 @@ def test_only_sensible_values_get_in(name: str, typed: str, stored: str | None) 
         ("riday", None),  # only whole words
         ("Friday kar do. Friday nahi", None),  # stitched together from two lines
         ("Sunday", None),
+        ("नहीं आया", 3),  # Hindi letters, as in a live call
+        ("नह", None),  # "नहीं" without its vowel signs is not a word
         ("?!", None),
         ("", None),
     ],
 )
 def test_a_quote_must_really_have_been_said(quote: str, found_in: int | None) -> None:
-    line = find_quote(quote, lines("Friday kar do.", "Nahi, Friday nahi, Saturday"))
+    line = find_quote(quote, lines("Friday kar do.", "Nahi, Friday nahi, Saturday", "नहीं आया।"))
     assert (line.number if line else None) == found_in
 
 

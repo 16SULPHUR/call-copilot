@@ -48,7 +48,9 @@ export const discardForm = (callId: string) => send("POST", `/api/calls/${callId
 
 // The simulated phone. The backend only offers these in the sandbox.
 export const getSampleCallers = () => send<SampleCaller[]>("GET", "/api/sandbox/callers");
-export const ring = (phone: string | null) => send("POST", "/api/sandbox/calls", { phone });
+/** `live` means that you talk yourself, and Gemini plays the customer. */
+export const ring = (phone: string | null, live: boolean) =>
+  send("POST", "/api/sandbox/calls", { phone, live });
 
 async function send<Reply>(method: "GET" | "POST", path: string, body?: unknown): Promise<Reply> {
   let response: Response;

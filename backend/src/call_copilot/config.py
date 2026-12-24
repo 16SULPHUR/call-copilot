@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # Seconds between two questions to the AI. A free account allows only a few per minute.
     ai_pause: float = Field(default=4, ge=0)
 
+    # Plays the customer when you answer the phone yourself. Only in the sandbox.
+    live_model: str = "gemini-4-live"
+
     @property
     def is_sandbox(self) -> bool:
         return self.environment == "sandbox"

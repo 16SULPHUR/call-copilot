@@ -6,7 +6,7 @@ What code can't catch is a wrong reading of words that were really said. That is
 shown with its evidence, and why a person approves.
 """
 
-import re
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, time, timedelta
@@ -129,4 +129,10 @@ def find_quote(quote: str, lines: Sequence[LineRow]) -> LineRow | None:
 
 
 def _words(text: str) -> str:
-    return " ".join(re.findall(r"\w+", text.casefold()))
+    """Only the words, with one space between them. Works for Hindi letters as well.
+
+    The usual pattern for a word, \\w+, drops the vowel signs of Hindi: "नहीं" would become "नह".
+    So keep every letter (L), mark (M) and number (N), and turn anything else into a space.
+    """
+    letters = (c if unicodedata.category(c)[0] in "LMN" else " " for c in text.casefold())
+    return " ".join("".join(letters).split())

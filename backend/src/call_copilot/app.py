@@ -26,6 +26,8 @@ from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import FormReader
 from call_copilot.forms.service import FormService
 from call_copilot.sandbox.directory import SandboxDirectory
+from call_copilot.sandbox.line import PhoneLine
+from call_copilot.sandbox.live_customer import Dial, LiveCustomer, gemini
 from call_copilot.sandbox.player import CallPlayer
 
 log = logging.getLogger(__name__)
@@ -40,8 +42,13 @@ class Job(Protocol):
     async def run(self) -> None: ...
 
 
-def create_app(settings: Settings | None = None, reader: FormReader | None = None) -> FastAPI:
-    """`reader` is the AI. Tests pass a stand-in; normally the settings decide."""
+def create_app(
+    settings: Settings | None = None, reader: FormReader | None = None, dial: Dial | None = None
+) -> FastAPI:
+    """`reader` fills in forms and `dial` calls a live customer. Both are AI.
+
+    Tests pass stand-ins; normally the settings decide.
+    """
     settings = settings or Settings()
     database = Database(settings.database_url)
     updates = LiveUpdates()
@@ -53,9 +60,14 @@ def create_app(settings: Settings | None = None, reader: FormReader | None = Non
     call_service = CallService(database, directory, updates, settings, ai_problem)
     form_service = FormService(database, call_service, directory, settings)
 
+    phone_line = PhoneLine()
     jobs: list[Job] = []
     if settings.is_sandbox:
-        jobs.append(CallPlayer(call_service, updates, settings))
+        jobs.append(CallPlayer(call_service, updates, phone_line, settings))
+        if dial is None and settings.gemini_api_key:
+            dial = gemini(settings.gemini_api_key.get_secret_value(), settings.live_model)
+        if dial:
+            jobs.append(LiveCustomer(dial, call_service, updates, phone_line, settings))
     if reader:
         jobs.append(FormFiller(reader, call_service, form_service, updates, settings))
 
@@ -74,6 +86,8 @@ def create_app(settings: Settings | None = None, reader: FormReader | None = Non
     app.state.updates = updates
     app.state.calls = call_service
     app.state.forms = form_service
+    app.state.phone_line = phone_line
+    app.state.can_talk = settings.is_sandbox and dial is not None
 
     # Each new layer wraps the ones before it, so the guard is outermost and runs first.
     # CORS is the browser's permission slip: it lets our frontend, at another address, read replies.

@@ -200,6 +200,26 @@ main {
   color: var(--quiet);
 }
 
+.phone fieldset {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.phone fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.phone input[type="radio"] {
+  min-height: 0;
+  margin: 0;
+}
+
 .phone ul {
   display: grid;
   gap: 0.5rem;

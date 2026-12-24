@@ -23,6 +23,7 @@ from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.sandbox import player
 from call_copilot.sandbox.demo_data import SAMPLE_CALLERS
+from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, script
 from tests.test_calls import ring
 from tests.test_live import LIVE
@@ -68,10 +69,14 @@ def test_the_screen_sees_the_conversation_grow_line_by_line(fast_client: TestCli
     assert heard == whole
 
 
-async def until_finished(calls: CallService, updates: LiveUpdates, settings: Settings) -> Call:
+async def until_finished(
+    calls: CallService, updates: LiveUpdates, settings: Settings, line: PhoneLine | None = None
+) -> Call:
     """Start a player, wait until Sunita's conversation is complete, and stop the player."""
     with updates.subscribe() as screen:
-        playing = asyncio.create_task(player.CallPlayer(calls, updates, settings).run())
+        playing = asyncio.create_task(
+            player.CallPlayer(calls, updates, line or PhoneLine(), settings).run()
+        )
         call = await screen.get()
         while len(call.transcript) < len(SAMPLE_CALLS[SUNITA]):
             call = await screen.get()

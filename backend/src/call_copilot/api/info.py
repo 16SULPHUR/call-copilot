@@ -15,6 +15,7 @@ class Health(BaseModel):
 class AppInfo(BaseModel):
     company_name: str
     sandbox: bool  # the frontend shows the simulated phone only when this is true
+    can_talk: bool  # whether Gemini can play a customer, so that you can answer yourself
 
 
 router = APIRouter(prefix="/api")
@@ -32,4 +33,8 @@ async def health(request: Request) -> Health:
 @router.get("/info")
 async def info(request: Request) -> AppInfo:
     settings: Settings = request.app.state.settings
-    return AppInfo(company_name=settings.company_name, sandbox=settings.is_sandbox)
+    return AppInfo(
+        company_name=settings.company_name,
+        sandbox=settings.is_sandbox,
+        can_talk=request.app.state.can_talk,
+    )

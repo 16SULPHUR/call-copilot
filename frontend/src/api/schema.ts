@@ -221,6 +221,8 @@ export interface components {
             company_name: string;
             /** Sandbox */
             sandbox: boolean;
+            /** Can Talk */
+            can_talk: boolean;
         };
         /** ApprovedForm */
         ApprovedForm: {
@@ -419,6 +421,11 @@ export interface components {
         IncomingCall: {
             /** Phone */
             phone: string | null;
+            /**
+             * Live
+             * @default false
+             */
+            live: boolean;
         };
         /**
          * Line

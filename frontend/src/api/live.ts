@@ -11,11 +11,13 @@ const LONGEST_WAIT_MS = 4000; // a person may be on the phone, so never leave th
 
 export type Connection = "connecting" | "live" | "lost";
 
-/** Keeps a connection open and reports every message. Returns a function that stops it. */
-export function watchCall(
-  onCall: (call: Call | null) => void,
-  onConnection: (connection: Connection) => void,
-): () => void {
+type Listener = {
+  onMessage: (data: string | ArrayBuffer) => void;
+  onLost: () => void;
+};
+
+/** Opens a connection, and opens it again whenever it breaks, until you `close` it. */
+export function stayConnected(path: string, { onMessage, onLost }: Listener) {
   let socket: WebSocket;
   let retry: ReturnType<typeof setTimeout>;
   let wait = FIRST_WAIT_MS;
@@ -23,18 +25,18 @@ export function watchCall(
 
   function connect() {
     // http becomes ws, and https becomes wss, the encrypted version.
-    socket = new WebSocket(`${BACKEND_URL.replace(/^http/, "ws")}/api/calls/live`);
-    socket.addEventListener("message", (event: MessageEvent<string>) => {
+    socket = new WebSocket(BACKEND_URL.replace(/^http/, "ws") + path);
+    socket.binaryType = "arraybuffer"; // how sound arrives. Text always arrives as a string
+    socket.addEventListener("message", (event: MessageEvent<string | ArrayBuffer>) => {
       // Only a message proves that all is well. A backend without its database accepts the
       // connection and then drops it.
       wait = FIRST_WAIT_MS;
-      onConnection("live");
-      onCall(JSON.parse(event.data) as Call | null);
+      onMessage(event.data);
     });
     // Runs when an open connection breaks, and also when connecting didn't work at all.
     socket.addEventListener("close", () => {
       if (stopped) return;
-      onConnection("lost");
+      onLost();
       // Wait a little longer each time, so a struggling backend isn't flooded with attempts.
       retry = setTimeout(connect, wait);
       wait = Math.min(wait * 2, LONGEST_WAIT_MS);
@@ -42,11 +44,31 @@ export function watchCall(
   }
 
   connect();
-  return () => {
-    stopped = true;
-    clearTimeout(retry);
-    socket.close();
+  return {
+    /** While the connection is broken, this does nothing. */
+    send(data: ArrayBuffer) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(data);
+    },
+    close() {
+      stopped = true;
+      clearTimeout(retry);
+      socket.close();
+    },
   };
+}
+
+/** Reports every change to the call, and whether the connection works. Returns a "stop" function. */
+export function watchCall(
+  onCall: (call: Call | null) => void,
+  onConnection: (connection: Connection) => void,
+): () => void {
+  return stayConnected("/api/calls/live", {
+    onMessage: (data) => {
+      onConnection("live");
+      onCall(JSON.parse(data as string) as Call | null);
+    },
+    onLost: () => onConnection("lost"),
+  }).close;
 }
 
 /** The current call, for use in a component. The component redraws whenever it changes. */

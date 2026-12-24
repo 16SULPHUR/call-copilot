@@ -484,12 +484,17 @@
           "sandbox": {
             "type": "boolean",
             "title": "Sandbox"
+          },
+          "can_talk": {
+            "type": "boolean",
+            "title": "Can Talk"
           }
         },
         "type": "object",
         "required": [
           "company_name",
-          "sandbox"
+          "sandbox",
+          "can_talk"
         ],
         "title": "AppInfo"
       },
@@ -1028,6 +1033,11 @@
               }
             ],
             "title": "Phone"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live",
+            "default": false
           }
         },
         "type": "object",

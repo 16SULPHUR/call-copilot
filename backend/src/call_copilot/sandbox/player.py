@@ -1,7 +1,8 @@
 """Plays the sample calls line by line, as if two people were talking.
 
 How: the player listens to live updates, exactly like an open screen does. When it sees that a call
-was answered, it "says" the next line with `calls.hear`, waits, and says the one after that.
+was answered, it plays the recording of the next line, waits until the last word, and reports the
+line with `calls.hear`. Then it goes on with the one after that.
 
 Why this way: the rest of the backend doesn't know the player exists. Later, a program that turns
 real speech into text can take its place, and calls/service.py stays as it is.
@@ -9,6 +10,7 @@ real speech into text can take its place, and calls/service.py stays as it is.
 
 import asyncio
 import logging
+from contextlib import suppress
 
 from call_copilot.calls import phone
 from call_copilot.calls.service import Call, CallService, ConflictError
@@ -16,17 +18,23 @@ from call_copilot.calls.tables import CallStatus
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN
+from call_copilot.sandbox.line import PhoneLine
+from call_copilot.sandbox.recordings import recording, seconds
 from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, ScriptLine
 
 log = logging.getLogger(__name__)
 
-LETTERS_PER_SECOND = 15  # roughly how fast people talk
+LETTERS_PER_SECOND = 15  # roughly how fast people talk, for a line without a recording
+PAUSE = 0.45  # seconds between two lines. People need a moment to react
 RETRY_SECONDS = 2
 
 
 class CallPlayer:
-    def __init__(self, calls: CallService, updates: LiveUpdates, settings: Settings) -> None:
+    def __init__(
+        self, calls: CallService, updates: LiveUpdates, line: PhoneLine, settings: Settings
+    ) -> None:
         self._calls = calls
+        self._phone_line = line
         self._updates = updates
         self._settings = settings
 
@@ -50,11 +58,30 @@ class CallPlayer:
                     call = await news.get()  # nothing to say, so wait until something changes
                     continue
                 # A line appears once it has been said, so first wait as long as saying it takes.
-                await asyncio.sleep(len(line.text) / LETTERS_PER_SECOND / self._settings.play_speed)
+                if changed := await self._say(call, line, news):
+                    call = changed
+                    continue
                 try:
                     call = await self._calls.hear(call.id, line.speaker, line.text)
                 except ConflictError:
                     call = None  # someone hung up in the middle of this line
+
+    async def _say(self, call: Call, line: ScriptLine, news: "asyncio.Queue[Call]") -> Call | None:
+        """Play one line and wait until it is over. If they hang up first, return the news."""
+        speed = self._settings.play_speed
+        sound = recording(self._caller(call), line)
+        length = seconds(sound) if sound else len(line.text) / LETTERS_PER_SECOND
+        if changed := await _hung_up(call, news, PAUSE / speed):
+            return changed
+        if sound and speed == 1:  # faster than that, nobody could follow it
+            self._phone_line.play(sound)
+        changed = await _hung_up(call, news, length / speed)
+        if changed:
+            self._phone_line.hush()
+        return changed
+
+    def _caller(self, call: Call) -> str | None:
+        return phone.standard(call.phone, self._settings.phone_country)
 
     def _next_line(self, call: Call | None) -> ScriptLine | None:
         """What to say now, or None if there is nothing to say.
@@ -64,7 +91,24 @@ class CallPlayer:
         """
         if call is None or call.status is not CallStatus.ACTIVE:
             return None
-        number = phone.standard(call.phone, self._settings.phone_country)
-        conversation = SAMPLE_CALLS.get(number, [])  # nothing for a number we didn't write
+        if call.id == self._phone_line.live_call:
+            return None  # a person is talking, see live_customer.py
+        # Nothing for a number we didn't write.
+        conversation = SAMPLE_CALLS.get(self._caller(call), [])
         said = len(call.transcript)
+        # After a restart nobody remembers which call was a live one. But then people have said
+        # something that isn't in the script.
+        if [line.text for line in call.transcript] != [line.text for line in conversation[:said]]:
+            return None
         return conversation[said] if said < len(conversation) else None
+
+
+async def _hung_up(call: Call, news: "asyncio.Queue[Call]", wait: float) -> Call | None:
+    """Wait this many seconds, but stop at once if the call ends. Then return what is new."""
+    with suppress(TimeoutError):
+        async with asyncio.timeout(wait):
+            while True:
+                latest = await news.get()
+                if latest.id != call.id or latest.status is not CallStatus.ACTIVE:
+                    return latest
+    return None
