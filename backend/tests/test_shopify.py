@@ -10,15 +10,15 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from call_copilot import memory
 from call_copilot.app import create_app
 from call_copilot.config import Settings
 from call_copilot.directory import CompanyDownError, Customer, OrderStatus
 from call_copilot.people.tables import TEAM
 from call_copilot.sandbox import demo_data
 from call_copilot.sandbox.directory import SandboxDirectory
-from call_copilot.sandbox.helpdesk import HelpDesk
+from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.shopify import client as shopify_client
-from call_copilot.shopify import directory as shopify_directory
 from call_copilot.shopify.client import KEYS_REFUSED, NO_ANSWER, NOT_ALLOWED, ShopifyClient, connect
 from call_copilot.shopify.demo_store import TAG, ShopifyDemoStore
 from call_copilot.shopify.directory import ShopifyDirectory
@@ -68,7 +68,9 @@ def ask[Answer](
         client = shop.client()
         try:
             async with open_database() as database:
-                return await question(ShopifyDirectory(client, HelpDesk(database, TEAM), settings))
+                return await question(
+                    ShopifyDirectory(client, SandboxHelpDesk(database, TEAM), settings)
+                )
         finally:
             await client.close()
 
@@ -77,7 +79,7 @@ def ask[Answer](
 
 def pass_a_minute(monkeypatch: pytest.MonkeyPatch) -> None:
     """Nothing counts as recent any more."""
-    monkeypatch.setattr(shopify_directory, "REMEMBER_SECONDS", 0)
+    monkeypatch.setattr(memory, "REMEMBER_SECONDS", 0)
 
 
 # ---------- The copilot can't tell the difference ----------

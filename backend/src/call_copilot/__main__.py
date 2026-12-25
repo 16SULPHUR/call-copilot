@@ -4,6 +4,8 @@ python -m call_copilot serve      start the backend
 python -m call_copilot reset      create the tables if needed, and rebuild the demo customers,
                                   also in the Shopify store if you connected one. Accounts stay
 python -m call_copilot add-admin  make an account for yourself, or choose a new password for it
+python -m call_copilot connect-hubspot
+                                  add the fields we need to your HubSpot account, once
 python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
 python -m call_copilot contract   write down the shape of our data for the frontend
 python -m call_copilot record     let Gemini speak new sentences of the sample calls
@@ -22,6 +24,8 @@ from call_copilot.config import BACKEND_DIR, Settings
 from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
 from call_copilot.directory import CompanyDownError
 from call_copilot.errors import BadValueError
+from call_copilot.hubspot import client as hubspot
+from call_copilot.hubspot.fields import prepare
 from call_copilot.people.sessions import Sessions
 from call_copilot.people.team import Team
 from call_copilot.sandbox import demo_data, recordings
@@ -61,6 +65,23 @@ def reset(settings: Settings) -> None:
 
     asyncio.run(rebuild())
     print("The demo customers are ready.")
+
+
+def connect_hubspot(settings: Settings) -> None:
+    hub = hubspot.connect(settings)
+    if hub is None:
+        raise SystemExit("Put your HubSpot key into backend/.env first. The README explains how.")
+
+    async def add_fields() -> int:
+        try:
+            return await prepare(hub)
+        finally:
+            await hub.close()
+
+    added = asyncio.run(add_fields())
+    print(
+        f"HubSpot is ready. {added} fields were added." if added else "HubSpot was ready already."
+    )
 
 
 def add_admin(settings: Settings) -> None:
@@ -115,7 +136,16 @@ def record(settings: Settings) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m call_copilot")
     parser.add_argument(
-        "command", choices=["serve", "reset", "add-admin", "migrate", "contract", "record"]
+        "command",
+        choices=[
+            "serve",
+            "reset",
+            "add-admin",
+            "connect-hubspot",
+            "migrate",
+            "contract",
+            "record",
+        ],
     )
     chosen = parser.parse_args().command
 
@@ -135,6 +165,8 @@ def main() -> None:
                 reset(settings)
             case "add-admin":
                 add_admin(settings)
+            case "connect-hubspot":
+                connect_hubspot(settings)
             case "migrate":
                 migrate(settings.database_url)
             case "contract":

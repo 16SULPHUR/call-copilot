@@ -1636,6 +1636,17 @@
             },
             "type": "array",
             "title": "Contacts"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
           }
         },
         "type": "object",
@@ -2624,7 +2635,14 @@
             "title": "Reference"
           },
           "kind": {
-            "$ref": "#/components/schemas/RequestKind"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/RequestStatus"

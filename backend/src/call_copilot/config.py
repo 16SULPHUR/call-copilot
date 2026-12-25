@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     shopify_client_id: str = ""
     shopify_client_secret: SecretStr = SecretStr("")
 
+    # The HubSpot account that keeps requests and earlier contact. Leave it empty to use our own
+    # help desk. The pipeline is the list of steps a ticket goes through; empty means the first one.
+    hubspot_key: SecretStr | None = None
+    hubspot_pipeline: str = ""
+
     # Plays the customer when you answer the phone yourself. Only in the sandbox.
     live_model: str = "gemini-4-live"
 

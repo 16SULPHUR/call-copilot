@@ -3,17 +3,25 @@
 Why: in real life, customers and orders live in someone else's software. So the rest of the copilot
 never reads the company's tables. It asks a `CustomerDirectory`, and only knows the types below.
 
-How: two classes implement `CustomerDirectory`. sandbox/directory.py answers from our own made-up
-tables, and shopify/directory.py from a Shopify store. app.py picks one, and nothing else changes.
+How: a company usually has two systems, and each of them can be swapped on its own.
+
+  customers and orders     sandbox/directory.py (our made-up tables) or shopify/directory.py
+  requests and contact     sandbox/helpdesk.py  (our made-up tables) or hubspot/helpdesk.py
+
+The first kind is a `CompanyDirectory`. It has a `HelpDesk`, the second kind, and passes on what
+belongs there. app.py picks one of each, and nothing else in the copilot notices which.
 """
 
 import re
+from abc import ABC, abstractmethod
 from datetime import date
 from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
+
+from call_copilot.errors import NotFoundError
 
 
 class OrderStatus(StrEnum):
@@ -89,7 +97,7 @@ class ServiceRequest(Record):
     """Something the company has to do for the customer, such as a repair visit."""
 
     reference: str
-    kind: RequestKind
+    kind: RequestKind | None  # None: somebody made it in the help desk itself, without a form
     status: RequestStatus
     subject: str
     notes: str
@@ -138,6 +146,16 @@ class Customer(CustomerMatch):
     orders: list[Order]
     requests: list[ServiceRequest]
     contacts: list[Contact]
+    problem: str | None = None  # why requests and contact are missing, if they are
+
+
+class Identity(BaseModel):
+    """How another system recognises a customer. For the backend only, never sent to the screen."""
+
+    customer_id: int
+    name: str
+    phone: str | None
+    email: str | None
 
 
 class OpenWork(BaseModel):
@@ -145,6 +163,36 @@ class OpenWork(BaseModel):
 
     requests: list[tuple[int, ServiceRequest]]
     contacts: list[tuple[int, Contact]]  # recent ones, newest first. Promises are found in here
+
+
+class HelpDesk(Protocol):
+    """Where requests and earlier contact are kept. Many companies buy this from someone else."""
+
+    async def history(self, who: Identity) -> tuple[list[ServiceRequest], list[Contact]]:
+        """The customer's requests and earlier contact, both with the newest first."""
+        ...
+
+    async def file_request(self, who: Identity, request: NewRequest, submission: UUID) -> str:
+        """Save a request and return its reference, such as "RQ3001".
+
+        Asking twice with the same `submission` must not create a second request. It returns the
+        reference of the first one.
+        """
+        ...
+
+    async def log_contact(self, who: Identity, contact: Contact, submission: UUID) -> None:
+        """Add a call to the customer's earlier contact. Here, too, only once per `submission`."""
+        ...
+
+    async def open_work(self, since: date) -> OpenWork: ...
+
+    async def close_request(self, reference: str, closed: bool) -> bool:
+        """Mark a request as done, or open it again. False if there is no such request."""
+        ...
+
+    async def keep_promise(self, contact_id: int, kept_on: date | None) -> bool:
+        """Mark a promise as kept, or with None, as still to do."""
+        ...
 
 
 class CustomerDirectory(Protocol):
@@ -159,16 +207,10 @@ class CustomerDirectory(Protocol):
     async def get(self, customer_id: int) -> Customer | None: ...
 
     async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
-        """Save a request and return its reference, such as "RQ3001".
-
-        Asking twice with the same `submission` must not create a second request. It returns the
-        reference of the first one.
-        """
+        """See `HelpDesk.file_request`."""
         ...
 
-    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
-        """Add a call to the customer's earlier contact. Here, too, only once per `submission`."""
-        ...
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None: ...
 
 
 class CompanyDirectory(CustomerDirectory, Protocol):
@@ -182,15 +224,55 @@ class CompanyDirectory(CustomerDirectory, Protocol):
         """Leaves out customers that no longer exist."""
         ...
 
+    # The rest is about the help desk. See `HelpDesk`.
+
     async def open_work(self, since: date) -> OpenWork: ...
 
+    async def close_request(self, reference: str, closed: bool) -> bool: ...
+
+    async def keep_promise(self, contact_id: int, kept_on: date | None) -> bool: ...
+
+
+class WithHelpDesk(ABC):
+    """What every `CompanyDirectory` has in common: it passes things on to its help desk."""
+
+    def __init__(self, help_desk: HelpDesk) -> None:
+        self._help_desk = help_desk
+
+    @abstractmethod
+    async def who(self, customer_id: int) -> Identity | None:
+        """What the help desk needs to find this customer."""
+
+    async def add_history(self, customer: Customer, who: Identity) -> Customer:
+        """The customer, with their requests and earlier contact."""
+        try:
+            requests, contacts = await self._help_desk.history(who)
+        except CompanyDownError as error:
+            # Half of the information is far better than an error while somebody is on the phone.
+            return customer.model_copy(update={"problem": str(error)})
+        return customer.model_copy(update={"requests": requests, "contacts": contacts})
+
+    async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
+        return await self._help_desk.file_request(
+            await self._known(customer_id), request, submission
+        )
+
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
+        await self._help_desk.log_contact(await self._known(customer_id), contact, submission)
+
+    async def _known(self, customer_id: int) -> Identity:
+        if who := await self.who(customer_id):
+            return who
+        raise NotFoundError("This customer doesn't exist any more.")
+
+    async def open_work(self, since: date) -> OpenWork:
+        return await self._help_desk.open_work(since)
+
     async def close_request(self, reference: str, closed: bool) -> bool:
-        """Mark a request as done, or open it again. False if there is no such request."""
-        ...
+        return await self._help_desk.close_request(reference, closed)
 
     async def keep_promise(self, contact_id: int, kept_on: date | None) -> bool:
-        """Mark a promise as kept, or with None, as still to do."""
-        ...
+        return await self._help_desk.keep_promise(contact_id, kept_on)
 
 
 def email_hint(email: str | None) -> str | None:

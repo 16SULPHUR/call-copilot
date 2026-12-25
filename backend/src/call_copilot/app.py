@@ -26,24 +26,28 @@ from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN, Database
 from call_copilot.desk import Desk, Desks, Job, start, stop
-from call_copilot.directory import CompanyDirectory, CompanyDownError
+from call_copilot.directory import CompanyDirectory, CompanyDownError, HelpDesk
 from call_copilot.errors import BadValueError, ConflictError, NotFoundError
 from call_copilot.forms.filler import FormFiller
 from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import FormReader
 from call_copilot.forms.service import FormService
 from call_copilot.forms.shared import SharedAi
+from call_copilot.hubspot import client as hubspot
+from call_copilot.hubspot.client import HubSpotClient
+from call_copilot.hubspot.helpdesk import HubSpotHelpDesk
 from call_copilot.people.sessions import NotSignedInError, Person, Sessions
 from call_copilot.people.tables import TEAM
 from call_copilot.people.team import Team
 from call_copilot.people.throttle import TooOftenError
 from call_copilot.sandbox.directory import SandboxDirectory
-from call_copilot.sandbox.helpdesk import HelpDesk
+from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.live_customer import Dial, LiveCustomer, gemini
 from call_copilot.sandbox.player import CallPlayer
 from call_copilot.sandbox.visitors import Visitors
-from call_copilot.shopify.client import ShopifyClient, connect
+from call_copilot.shopify import client as shopify
+from call_copilot.shopify.client import ShopifyClient
 from call_copilot.shopify.directory import ShopifyDirectory
 from call_copilot.wrapup.service import SummaryService
 
@@ -58,8 +62,10 @@ def create_app(
     reader: FormReader | None = None,
     dial: Dial | None = None,
     shop: ShopifyClient | None = None,
+    hub: HubSpotClient | None = None,
 ) -> FastAPI:
-    """`reader` fills in forms and `dial` calls a live customer. Both are AI. `shop` is Shopify.
+    """`reader` fills in forms and `dial` calls a live customer. Both are AI. `shop` is Shopify,
+    and `hub` is HubSpot.
 
     Tests pass stand-ins; normally the settings decide.
     """
@@ -68,12 +74,15 @@ def create_app(
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
 
     # ---------- What everybody shares ----------
-    # The one place that decides whose customers the team works with. Another company's system would
-    # go here.
-    shop = shop or connect(settings)
-    company: CompanyDirectory = SandboxDirectory(database, TEAM)
+    # The one place that decides which systems the team works with. Another shop or help desk would
+    # go here. Any help desk works together with any shop.
+    shop, hub = shop or shopify.connect(settings), hub or hubspot.connect(settings)
+    help_desk: HelpDesk = SandboxHelpDesk(database, TEAM)
+    if hub:
+        help_desk = HubSpotHelpDesk(hub, settings)
+    company: CompanyDirectory = SandboxDirectory(database, TEAM, help_desk)
     if shop:
-        company = ShopifyDirectory(shop, HelpDesk(database, TEAM), settings)
+        company = ShopifyDirectory(shop, help_desk, settings)
     if reader is None and key:
         reader = GeminiReader(key, settings.ai_model)
     ai = SharedAi(reader, database, settings) if reader else None
@@ -115,6 +124,8 @@ def create_app(
             await reader.close()
         if shop:
             await shop.close()
+        if hub:
+            await hub.close()
         await database.close()
 
     app = FastAPI(title="Call Copilot", lifespan=lifespan)

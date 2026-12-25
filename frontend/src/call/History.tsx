@@ -12,6 +12,8 @@ export function History({ customer }: { customer: Customer }) {
           <OrderItem key={order.number} order={order} />
         ))}
       </Panel>
+      {/* The help desk is another system than the shop, so it can be down on its own. */}
+      {customer.problem && <p className="warning">{customer.problem}</p>}
       <Panel title="Requests" empty="No requests.">
         {customer.requests.map((request) => (
           <RequestItem key={request.reference} request={request} />

@@ -1,0 +1,93 @@
+"""Talks to HubSpot: sends one request, returns the answer.
+
+The counterpart of shopify/client.py. HubSpot's web API is the classic kind: every sort of record
+has its own address, and the method says what to do. GET reads, POST adds, PATCH changes.
+"""
+
+import asyncio
+import logging
+from typing import Any
+
+import httpx2
+
+from call_copilot.config import Settings
+from call_copilot.directory import CompanyDownError
+
+log = logging.getLogger(__name__)
+
+ADDRESS = "https://api.hubapi.com"
+TIMEOUT_SECONDS = 5  # someone is waiting on the phone, so give up early
+TRIES = 3
+WAIT_SECONDS = 1.0  # after too many requests, and twice that the second time
+
+NO_ANSWER = "HubSpot isn't responding. Try again in a moment."
+KEY_REFUSED = "HubSpot refuses our key. Check COPILOT_HUBSPOT_KEY in backend/.env, then restart."
+NOT_ALLOWED = "Our HubSpot key may not do this. The README lists what it has to be allowed to do."
+
+
+def connect(settings: Settings) -> "HubSpotClient | None":
+    """None when there is no key. Then our own help desk is used."""
+    key = settings.hubspot_key.get_secret_value() if settings.hubspot_key else ""
+    return HubSpotClient(key) if key else None
+
+
+class RefusedError(CompanyDownError):
+    """HubSpot understood us and said no, for example because the record exists already."""
+
+
+class HubSpotClient:
+    def __init__(self, key: str, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        """`transport` carries the messages. None means the internet; tests use a stand-in."""
+        self._http = httpx2.AsyncClient(
+            base_url=ADDRESS,
+            timeout=TIMEOUT_SECONDS,
+            transport=transport,
+            headers={"Authorization": f"Bearer {key}"},
+        )
+
+    async def get(self, path: str, **query: str) -> dict[str, Any] | None:
+        """None if there is no such record."""
+        return await self._send("GET", path, params=query)
+
+    async def post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        answer = await self._send("POST", path, json=body)
+        if answer is None:
+            raise CompanyDownError(NO_ANSWER)
+        return answer
+
+    async def patch(self, path: str, body: dict[str, Any]) -> dict[str, Any] | None:
+        """None if there is no such record."""
+        return await self._send("PATCH", path, json=body)
+
+    async def close(self) -> None:
+        await self._http.aclose()
+
+    async def _send(self, method: str, path: str, **content: Any) -> dict[str, Any] | None:
+        for attempt in range(1, TRIES + 1):
+            try:
+                reply = await self._http.request(method, path, **content)
+            except httpx2.HTTPError as error:  # no connection, or no answer in time
+                log.error("HubSpot can't be reached: %s", type(error).__name__)
+                raise CompanyDownError(NO_ANSWER) from None
+            if reply.status_code == 429 and attempt < TRIES:  # too many at once, so wait a little
+                await asyncio.sleep(attempt * WAIT_SECONDS)
+                continue
+            break
+        if reply.status_code == 404:
+            return None
+        if reply.is_success:
+            try:
+                answer: dict[str, Any] = reply.json()
+                return answer
+            except ValueError:
+                pass  # a web page instead of data, for example during maintenance
+        # Only the status. HubSpot's explanation repeats what we sent, such as a phone number.
+        log.error("HubSpot answered %s with status %s", method, reply.status_code)
+        match reply.status_code:
+            case 401:
+                raise CompanyDownError(KEY_REFUSED)
+            case 403:
+                raise CompanyDownError(NOT_ALLOWED)
+            case 400 | 409:
+                raise RefusedError(NO_ANSWER)
+        raise CompanyDownError(NO_ANSWER)

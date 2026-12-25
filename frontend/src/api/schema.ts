@@ -676,6 +676,8 @@ export interface components {
             requests: components["schemas"]["ServiceRequest"][];
             /** Contacts */
             contacts: components["schemas"]["Contact"][];
+            /** Problem */
+            problem?: string | null;
         };
         /**
          * CustomerMatch
@@ -1028,7 +1030,7 @@ export interface components {
         ServiceRequest: {
             /** Reference */
             reference: string;
-            kind: components["schemas"]["RequestKind"];
+            kind: components["schemas"]["RequestKind"] | null;
             status: components["schemas"]["RequestStatus"];
             /** Subject */
             subject: string;

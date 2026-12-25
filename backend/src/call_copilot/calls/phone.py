@@ -26,6 +26,11 @@ def standard(raw: str | None, country: str) -> str | None:
     return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.E164)
 
 
+def national(e164: str) -> str:
+    """Without the country: "+919000000001" becomes "9000000001"."""
+    return phonenumbers.national_significant_number(phonenumbers.parse(e164, None))
+
+
 def readable(e164: str) -> str:
     """The same number with spaces, so it is easy to read aloud."""
     number = phonenumbers.parse(e164, None)
