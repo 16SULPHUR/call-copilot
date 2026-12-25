@@ -1,18 +1,20 @@
-"""Turns an approved form into a request for the company's own system."""
+"""Turns an approved form into a request for the company's help desk."""
 
 import textwrap
 from datetime import date
 
-from call_copilot.directory import Customer, NewRequest, RequestKind
-from call_copilot.forms.definitions import FieldType, Form, products
-from call_copilot.forms.drafts import readable_day
+from call_copilot.company.rules import readable_day
+from call_copilot.directory import Customer, NewRequest
+from call_copilot.forms.definitions import BLANK, FieldType, Form, items
 
 LONGEST_SUBJECT = 200
 
 
 def to_request(form: Form, values: dict[str, str], customer: Customer, today: date) -> NewRequest:
     """`values` must already be checked, with every required field filled in."""
-    order, item = products(customer).get(values.get("product", ""), (None, None))
+    chosen = form.item_field
+    picked = values.get(chosen.name, "") if chosen else ""
+    order, item = items(customer).get(picked, (None, None))
     readable = {}
     for field in form.fields:
         if value := values.get(field.name):
@@ -21,29 +23,26 @@ def to_request(form: Form, values: dict[str, str], customer: Customer, today: da
             readable[field.name] = (
                 readable_day(date.fromisoformat(value)) if is_day else labels.get(value, value)
             )
-
-    product = item.title if item else ""
-    match form.kind:
-        case RequestKind.RETURN:
-            subject = f"{readable['solution']} for {product}"
-        case RequestKind.REPAIR:
-            subject = f"{readable['work']} visit for {product}"
-        case RequestKind.COMPLAINT:
-            subject = f"Complaint: {readable['topic']}"
-        case RequestKind.CALLBACK:
-            subject = f"Call back: {readable['reason']}"
+    # In a title, "Mixer grinder" is enough. Its order number is a detail.
+    in_title = {**readable, chosen.name: item.title} if chosen and item else readable
+    subject = BLANK.sub(lambda blank: in_title.get(blank[1], ""), form.subject).strip(" :")
 
     details = [
         readable[field.name] if field.name == "notes" else f"{field.label}: {readable[field.name]}"
         for field in form.fields
-        if field.name in readable and field.name != "product"
+        if field.name in readable and field.type is not FieldType.ITEM
     ]
-    day = values.get("visit_on") or values.get("call_on")
+    due = next((values[f.name] for f in form.fields if f.due and values.get(f.name)), None)
     return NewRequest(
         kind=form.kind,
         order_number=order.number if order else None,
-        subject=textwrap.shorten(subject, LONGEST_SUBJECT, placeholder="…"),
+        subject=textwrap.shorten(subject or form.label, LONGEST_SUBJECT, placeholder="…"),
         notes=" · ".join(details),
         opened_on=today,
-        due_on=date.fromisoformat(day) if day else None,
+        due_on=date.fromisoformat(due) if due else None,
+        extra={
+            f.ticket_field: values[f.name]
+            for f in form.fields
+            if f.ticket_field and values.get(f.name)
+        },
     )

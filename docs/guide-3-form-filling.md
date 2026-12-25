@@ -28,8 +28,9 @@ absent. That is the main lesson of this functionality.
 
 ## Before you start: the forms are data
 
-Read [definitions.py](../backend/src/call_copilot/forms/definitions.py) first. The four forms are written
-there once, as a list of fields. The database, the instructions for the AI, the checks and the screen all
+Read [definitions.py](../backend/src/call_copilot/forms/definitions.py) first. It says what a form is.
+The shop's four forms are written once, as lists of fields, in its [profile](../backend/src/call_copilot/sandbox/companies/appliances/profile.py). An admin can change
+them, see [guide 9](guide-9-a-company-is-data.md). The database, the instructions for the AI, the checks and the screen all
 use that same list, so they can't disagree about what a form contains.
 
 ## 1. When to ask
@@ -108,7 +109,7 @@ Call centres call this wrap-up time.
 
 Automated tests can't answer that. They use a stand-in for the AI, so they only show that *our* code is right.
 
-For the AI there is an exam: 30 calls in [evals/calls.py](../backend/evals/calls.py), each with the right
+For the AI there is an exam: 30 calls to the shop in [evals/calls.py](../backend/evals/calls.py), each with the right
 form and a trap. They go through the same code as a real call. Run this from the `backend` folder:
 
 ```powershell
@@ -147,7 +148,7 @@ This is the part to remember, because it is how people work with AI in practice.
    one call and not in another. Saying where such a day *does* belong, in the notes, helped in both: before,
    it went wrong in 6 of 6 tries, and after, in none of 6.
 2. **Sometimes the AI was right and our own check was wrong.** It wrote "Electric kettle 1.5 L" without the
-   order number, and we threw that away. See `_full_product` in
+   order number, and we threw that away. See `_full_item` in
    [checks.py](../backend/src/call_copilot/forms/checks.py). So look at what your code drops, not only at the
    score.
 3. **The AI answers differently each time.** One of our changes looked good in one try and caused a new

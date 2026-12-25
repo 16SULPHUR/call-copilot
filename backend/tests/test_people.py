@@ -20,7 +20,7 @@ from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.people.passwords import hash_password, is_right, temporary_password
 from call_copilot.people.sessions import Sessions
-from call_copilot.people.tables import PersonRow, Role, SessionRow
+from call_copilot.people.tables import TEAM, PersonRow, Role, SessionRow
 from call_copilot.people.team import Team
 from call_copilot.people.throttle import Throttle, TooOftenError
 from tests.conftest import COOKIE, TESTER, open_database
@@ -151,7 +151,12 @@ def test_the_cookie_only_travels_encrypted_when_we_are_online(
 ) -> None:
     online = settings.model_copy(update={"allowed_origins": ["https://copilot.example"]})
     with TestClient(create_app(online), base_url="https://testserver") as client:
-        assert "secure" in client.post("/api/session/demo").headers["set-cookie"].lower()
+        assert (
+            "secure"
+            in client.post("/api/session/demo", json={"company": "appliances"})
+            .headers["set-cookie"]
+            .lower()
+        )
 
 
 def test_a_wrong_email_and_a_wrong_password_look_the_same(client: TestClient) -> None:
@@ -294,11 +299,15 @@ def test_whoever_is_switched_off_is_out_at_once(
 
 def test_the_first_admin_is_made_on_the_command_line(settings: Settings) -> None:
     async def run(database: Database) -> list[tuple[str, Role, bool]]:
-        team = Team(database, Sessions(database))
-        await team.make_admin("Asha", "Asha@example.com", PASSWORD)
-        await team.make_admin("Asha", "asha@example.com", "another good password")  # forgot it
-        await Sessions(database).sign_in("asha@example.com", "another good password", "here")
-        return [(p.name, p.role, p.active) for p in await team.everyone() if p.name == "Asha"]
+        sessions = Sessions(database)
+        team = Team(database, sessions)
+        await team.make_admin(TEAM, "Asha", "Asha@example.com", PASSWORD)
+        await team.make_admin(
+            TEAM, "Asha", "asha@example.com", "another good password"
+        )  # forgot it
+        secret = await sessions.sign_in("asha@example.com", "another good password", "here")
+        admin = await sessions.who(secret)
+        return [(p.name, p.role, p.active) for p in await team.everyone(admin) if p.name == "Asha"]
 
     assert in_database(run) == [("Asha", Role.ADMIN, True)]
 

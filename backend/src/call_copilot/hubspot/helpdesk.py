@@ -29,10 +29,9 @@ from call_copilot.directory import (
     Identity,
     NewRequest,
     OpenWork,
-    Outcome,
-    RequestKind,
     RequestStatus,
     ServiceRequest,
+    TicketField,
 )
 from call_copilot.hubspot import fields as our
 from call_copilot.hubspot.client import HubSpotClient, RefusedError
@@ -72,6 +71,8 @@ REST_SECONDS = 20  # after HubSpot failed to answer. See `history`
 class HubSpotHelpDesk:
     """Has every method of `HelpDesk`, so it can be used wherever one is expected."""
 
+    name = "HubSpot"
+
     def __init__(self, hub: HubSpotClient, settings: Settings) -> None:
         self._hub = hub
         self._pipeline_id = settings.hubspot_pipeline
@@ -81,6 +82,12 @@ class HubSpotHelpDesk:
         self._histories: Memory[int, tuple[list[ServiceRequest], list[Contact]]] = Memory()
         self._resting_until = 0.0
         self._ticked_off = TickedOff()
+
+    async def ticket_fields(self) -> list[TicketField]:
+        """See `HelpDesk.ticket_fields`."""
+        answer = await self._hub.get("/crm/v3/properties/tickets")
+        fields = [our.ticket_field(its) for its in (answer or {"results": []})["results"]]
+        return sorted(filter(None, fields), key=lambda field: field.label.casefold())
 
     # ---------- Reading ----------
 
@@ -246,7 +253,17 @@ class HubSpotHelpDesk:
             our.ORDER: request.order_number,
             our.DUE_ON: request.due_on.isoformat() if request.due_on else None,
         }
-        return await self._add("tickets", who, properties, submission, TICKET_TO_CONTACT)
+        # The extra ones come first, so that they can never replace one of ours.
+        complete = {**request.extra, **properties}
+        try:
+            return await self._add("tickets", who, complete, submission, TICKET_TO_CONTACT)
+        except RefusedError:
+            if not request.extra:
+                raise
+            # Somebody has changed or removed such a field in HubSpot since it was linked. The same
+            # values are also in the notes, so a ticket without the extra fields loses nothing.
+            log.warning("HubSpot refused the linked fields %s", ", ".join(request.extra))
+            return await self._add("tickets", who, properties, submission, TICKET_TO_CONTACT)
 
     async def log_contact(self, who: Identity, contact: Contact, submission: UUID) -> None:
         """See `HelpDesk.log_contact`."""
@@ -333,10 +350,9 @@ class HubSpotHelpDesk:
 
     def _request(self, ticket: Properties, stages: "Stages") -> ServiceRequest:
         its = ticket["properties"]
-        kind = its.get(our.KIND)
         return ServiceRequest(
             reference=ticket["id"],
-            kind=RequestKind(kind) if kind in list(RequestKind) else None,
+            kind=its.get(our.KIND) or None,
             status=stages.status(its.get("hs_pipeline_stage")),
             subject=its.get("subject") or "Ticket without a title",
             notes=its.get("content") or "",
@@ -347,13 +363,12 @@ class HubSpotHelpDesk:
 
     def _contact(self, call: Properties) -> Contact:
         its = call["properties"]
-        outcome = its.get(our.OUTCOME)
         return Contact(
             id=int(call["id"]),
             channel="Phone",
             summary=_plain(its.get("hs_call_body")) or its.get("hs_call_title") or "Call",
             happened_on=self._local_day(its["hs_timestamp"]),
-            outcome=Outcome(outcome) if outcome in list(Outcome) else None,
+            outcome=its.get(our.OUTCOME) or None,
             promise=its.get(our.PROMISE) or None,
             promise_on=_day(its.get(our.PROMISE_ON)),
             promise_kept_on=_day(its.get(our.KEPT_ON)),

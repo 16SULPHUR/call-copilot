@@ -7,12 +7,12 @@ tag, and it refuses any store that isn't a development store.
 import asyncio
 import logging
 from collections import Counter
-from datetime import date, datetime, time
+from datetime import datetime, time
 from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from call_copilot.directory import CompanyDownError, OrderStatus
+from call_copilot.directory import CompanyDownError
 from call_copilot.sandbox.tables import CustomerRow, ItemRow, OrderRow
 from call_copilot.shopify.client import ShopifyClient
 from call_copilot.shopify.directory import (
@@ -167,32 +167,45 @@ class ShopifyDemoStore:
         return str(result["customer"]["id"])
 
     async def _add_order(self, order: OrderRow, customer: str, products: dict[str, str]) -> None:
-        noon = datetime.combine(order.placed_on, time(12), tzinfo=self._zone)
-        extra = {PROMISED: _text(order.promised_on), DELIVERED: _text(order.delivered_on)}
-        if order.status is OrderStatus.RETURNED:
+        noon = datetime.combine(order.started_on, time(12), tzinfo=self._zone)
+        extra = {
+            PROMISED: order.facts.get("promised_on"),
+            DELIVERED: order.facts.get("delivered_on"),
+        }
+        if order.status == "returned":
             extra[RETURNED] = "Yes"
         details = {
             "name": order.number,
             "test": True,  # Shopify marks it as a test order and leaves it out of the sales figures
             "processedAt": noon.isoformat(),
-            "sourceName": order.bought_through,
+            "sourceName": order.facts["bought_through"],
             "currency": "INR",
             "financialStatus": "PAID",
             "tags": [TAG],
             "customer": {"toAssociate": {"id": customer}},
             "customAttributes": [{"key": k, "value": v} for k, v in extra.items() if v],
+            # Without a payment there would be nothing to give back when somebody cancels it.
+            "transactions": [
+                {
+                    "kind": "SALE",
+                    "status": "SUCCESS",
+                    "gateway": "manual",
+                    "test": True,
+                    "amountSet": {"shopMoney": {"amount": _total(order), "currencyCode": "INR"}},
+                }
+            ],
             "lineItems": [
                 {
                     "variantId": products[item.title],
                     "quantity": item.quantity,
-                    "properties": [{"name": WARRANTY, "value": item.warranty_until.isoformat()}]
-                    if item.warranty_until
+                    "properties": [{"name": WARRANTY, "value": item.facts["warranty_until"]}]
+                    if "warranty_until" in item.facts
                     else [],
                 }
                 for item in order.items
             ],
         }
-        if order.status is not OrderStatus.PLACED:
+        if order.status != "placed":
             details["fulfillmentStatus"] = "FULFILLED"
         await self._change(ADD_ORDER, tries=8, wait=self._pause, order=details)
 
@@ -212,9 +225,9 @@ class ShopifyDemoStore:
         raise CompanyDownError(f"Shopify refused a change: {problem}")
 
 
+def _total(order: OrderRow) -> str:
+    return _rupees(sum(item.price_paise * item.quantity for item in order.items))
+
+
 def _rupees(paise: int) -> str:
     return str(Decimal(paise) / 100)
-
-
-def _text(day: date | None) -> str | None:
-    return day.isoformat() if day else None

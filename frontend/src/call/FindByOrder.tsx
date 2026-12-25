@@ -3,8 +3,11 @@
 import { type FormEvent, useState } from "react";
 import { findByOrder } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
+import { useCompany } from "../company.ts";
+import { words } from "../format.ts";
 
 export function FindByOrder({ callId }: { callId: string }) {
+  const { things } = useCompany().profile;
   const [orderNumber, setOrderNumber] = useState("");
   const { busy, problem, run } = useAction();
 
@@ -16,11 +19,11 @@ export function FindByOrder({ callId }: { callId: string }) {
   return (
     <form onSubmit={submit}>
       <label>
-        Order number
+        {words(things.one)} number
         <input
           value={orderNumber}
           onChange={(event) => setOrderNumber(event.target.value)}
-          placeholder="HA1002"
+          placeholder={things.example}
           minLength={3}
           maxLength={40}
           required

@@ -15,13 +15,13 @@ from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
 from call_copilot.config import Settings
-from call_copilot.directory import Contact, Outcome
+from call_copilot.directory import Contact
 from call_copilot.errors import ConflictError
 from call_copilot.forms.checks import Change
 from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.wrapup.service import SummaryService
-from tests.conftest import TESTER, forget_calls, open_database
+from tests.conftest import TESTER, forget_calls, open_database, the_company
 from tests.test_calls import ring
 from tests.test_live import LIVE
 
@@ -38,7 +38,12 @@ def hung_up(client: TestClient, settings: Settings, phone: str) -> str:
     async def talk() -> None:
         async with open_database() as database:
             calls = CallService(
-                TESTER, database, SandboxDirectory(database, TEAM), LiveUpdates(), settings
+                TESTER,
+                database,
+                SandboxDirectory(database, TEAM),
+                the_company(database),
+                LiveUpdates(),
+                settings,
             )
             await calls.hear(call["id"], Speaker.CUSTOMER, "Mixer abhi tak nahi aaya")
 
@@ -110,7 +115,7 @@ def test_a_double_click_saves_one_summary(client: TestClient, settings: Settings
 def test_the_company_keeps_one_contact_per_call(settings: Settings, today: date) -> None:
     """If we crash after saving there and before saving here, the person clicks again."""
     contact = Contact(
-        channel="Phone", summary="Hi", happened_on=today, outcome=Outcome.SOLVED, promise=None
+        channel="Phone", summary="Hi", happened_on=today, outcome="solved", promise=None
     )
 
     async def twice() -> int:
@@ -170,8 +175,10 @@ def after_a_call(settings: Settings, scenario: Scenario) -> None:
         async with open_database() as database:
             await forget_calls(database)
             directory = SandboxDirectory(database, TEAM)
-            calls = CallService(TESTER, database, directory, LiveUpdates(), settings)
-            summaries = SummaryService(database, calls, directory, settings)
+            calls = CallService(
+                TESTER, database, directory, the_company(database), LiveUpdates(), settings
+            )
+            summaries = SummaryService(database, calls, directory, the_company(database), settings)
             call = await calls.answer((await calls.ring(SUNITA)).id)
             await calls.hear(call.id, Speaker.CUSTOMER, "Kal bhej denge na?")
             await calls.hear(call.id, Speaker.SUPPORT, "Hum courier se baat karke batate hain.")
@@ -233,7 +240,7 @@ def test_what_the_person_wrote_stays(settings: Settings) -> None:
         saved = await summaries.save(call.id, {"summary": "Mine", "outcome": "solved"})
         assert saved.customer
         newest = saved.customer.contacts[0]
-        assert (newest.summary, newest.outcome) == ("Mine", Outcome.SOLVED)
+        assert (newest.summary, newest.outcome) == ("Mine", "solved")
         assert newest.promise is None
         with pytest.raises(ConflictError):
             await summaries.write(call.id, [change("summary", "", "Too late")])

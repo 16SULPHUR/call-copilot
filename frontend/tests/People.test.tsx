@@ -32,7 +32,7 @@ test("a stranger sees what this is about, and can try it", async () => {
   replies.set("/api/session/demo", () => Response.json({ ...tess, role: "visitor", email: null }));
   await userEvent.click((await screen.findAllByRole("button", { name: "Try the demo" }))[0]!);
   await screen.findByText("Demo with made-up data");
-  expect(requests).toEqual(["POST /api/session/demo"]);
+  expect(requests).toEqual(['POST /api/session/demo {"company":"appliances"}']);
   expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
   await heading("You are the support person"); // the tour starts by itself
 });
@@ -161,4 +161,18 @@ test("a support person has no team page", async () => {
   await openApp("/team");
   await heading("There is nothing here");
   expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
+});
+
+test("with several sample companies, a stranger chooses one", async () => {
+  setInfo({
+    samples: [
+      { key: "appliances", name: "Test Shop", about: "a shop" },
+      { key: "internet", name: "Test Net", about: "an internet provider" },
+    ],
+  });
+  replies.set("POST /api/session/demo", () => Response.json({ ...tess, role: "visitor" }));
+  arrive("/");
+  await userEvent.click((await screen.findAllByRole("button", { name: /Test Net/ }))[0]!);
+  await screen.findByText("Demo with made-up data");
+  expect(requests).toEqual(['POST /api/session/demo {"company":"internet"}']);
 });

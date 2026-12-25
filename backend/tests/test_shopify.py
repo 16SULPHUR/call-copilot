@@ -13,12 +13,15 @@ from pydantic import ValidationError
 from call_copilot import memory
 from call_copilot.app import create_app
 from call_copilot.config import Settings
-from call_copilot.directory import CompanyDownError, Customer, OrderStatus
+from call_copilot.directory import CompanyDownError, Customer, Effect
+from call_copilot.errors import ConflictError
 from call_copilot.people.tables import TEAM
 from call_copilot.sandbox import demo_data
+from call_copilot.sandbox.companies.appliances.people import people
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.shopify import client as shopify_client
+from call_copilot.shopify import directory as shopify_directory
 from call_copilot.shopify.client import KEYS_REFUSED, NO_ANSWER, NOT_ALLOWED, ShopifyClient, connect
 from call_copilot.shopify.demo_store import TAG, ShopifyDemoStore
 from call_copilot.shopify.directory import ShopifyDirectory
@@ -173,8 +176,12 @@ def test_a_customer_typed_in_by_hand(shop: PretendShop, settings: Settings) -> N
     assert (customer.languages, customer.email_hint) == (None, None)
     assert customer.customer_since == date(2026, 7, 1)
     order = customer.orders[0]
-    assert (order.number, order.bought_through, order.status) == ("1001", "Website", "placed")
-    assert (order.placed_on, order.promised_on) == (date(2026, 7, 1), None)
+    assert (order.number, order.facts, order.status) == (
+        "1001",
+        {"bought_through": "Website"},
+        "placed",
+    )
+    assert order.started_on == date(2026, 7, 1)
 
 
 def test_a_number_on_an_address_may_be_written_in_any_way(
@@ -188,15 +195,15 @@ def test_a_number_on_an_address_may_be_written_in_any_way(
 @pytest.mark.parametrize(
     ("details", "expected"),
     [
-        ({"displayFulfillmentStatus": "FULFILLED"}, OrderStatus.SHIPPED),
-        ({"fulfillments": [{"deliveredAt": "2026-07-02T06:00:00Z"}]}, OrderStatus.DELIVERED),
-        ({"customAttributes": [{"key": "Delivered on", "value": "soon"}]}, OrderStatus.PLACED),
-        ({"returnStatus": "RETURNED"}, OrderStatus.RETURNED),
+        ({"displayFulfillmentStatus": "FULFILLED"}, "shipped"),
+        ({"fulfillments": [{"deliveredAt": "2026-07-02T06:00:00Z"}]}, "delivered"),
+        ({"customAttributes": [{"key": "Delivered on", "value": "soon"}]}, "placed"),
+        ({"returnStatus": "RETURNED"}, "returned"),
         ({"cancelledAt": "2026-07-02T06:00:00Z", "returnStatus": "RETURNED"}, "cancelled"),
     ],
 )
 def test_the_state_of_an_order(
-    shop: PretendShop, settings: Settings, details: dict[str, Any], expected: OrderStatus
+    shop: PretendShop, settings: Settings, details: dict[str, Any], expected: str
 ) -> None:
     person = shop.add_person(firstName="Meena")
     shop.add_order(person, **details)
@@ -274,6 +281,77 @@ def test_old_answers_are_forgotten(shop: PretendShop, settings: Settings) -> Non
         return len(directory._matches._known)
 
     assert ask(shop, settings, many) == 50
+
+
+# ---------- Cancelling an order ----------
+
+
+@pytest.fixture
+def quick(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(shopify_directory, "LOOK_AGAIN_AFTER", 0.01)
+    monkeypatch.setattr(shopify_directory, "CANCEL_WITHIN", 0.3)
+
+
+def cancel(client: TestClient) -> Any:
+    """Anil calls, and wants his cooktop cancelled."""
+    address = f"/api/calls/{ring(client, '+919000000005')['id']}"
+    client.post(f"{address}/answer")
+    call = client.post(f"{address}/order", json={"order_number": "HA1005"}).json()
+    assert [action["name"] for action in call["actions"]] == ["cancel"]
+    return client.post(f"{address}/actions", json={"name": "cancel", "order_number": "HA1005"})
+
+
+def test_cancels_in_the_store(client: TestClient, shop: PretendShop, quick: None) -> None:
+    after = cancel(client).json()
+    assert after["customer"]["orders"][0]["status"] == "cancelled"
+    assert "is cancelled" in after["done"][0]["result"]
+    assert shop.questions.count("CancelOrder") == 1
+    assert "But" not in after["done"][0]["result"]
+    # It asked again until it was really true, and read the order anew before and after.
+    assert shop.questions[-3:] == ["IsCancelled", "IsCancelled", "GetCustomer"]
+
+
+def test_says_nothing_happened_when_shopify_refuses(
+    client: TestClient, shop: PretendShop, quick: None
+) -> None:
+    shop.refuses_to_cancel = True
+    refused = cancel(client)
+    assert (refused.status_code, "Shopify refuses" in refused.json()["detail"]) == (409, True)
+    with client.websocket_connect("/api/calls/live") as screen:
+        assert screen.receive_json()["done"] == []
+
+
+def test_says_when_the_money_was_not_given_back(
+    client: TestClient, shop: PretendShop, quick: None
+) -> None:
+    """The real Shopify did this on 25 December 2026, with an order that had no payment to undo."""
+    shop.keeps_the_money = True
+    after = cancel(client).json()
+    assert after["customer"]["orders"][0]["status"] == "cancelled"
+    assert after["done"][0]["result"].endswith("so do that by hand in Shopify.")
+
+
+def test_does_not_claim_what_it_has_not_seen(
+    client: TestClient, shop: PretendShop, quick: None
+) -> None:
+    shop.looks_until_cancelled = None
+    refused = cancel(client)
+    assert (refused.status_code, "still busy" in refused.json()["detail"]) == (503, True)
+
+
+def test_an_order_that_was_sent_a_second_ago(
+    client: TestClient, shop: PretendShop, settings: Settings, quick: None
+) -> None:
+    """Even if the company's own conditions would allow it."""
+    person = shop.add_person(firstName="Meena")
+    shop.add_order(person, name="HA7", displayFulfillmentStatus="IN_PROGRESS")
+    number = int(person["id"].rsplit("/", 1)[1])
+    for wrong in (number, number + 1):  # already sent, and then somebody else's
+        with pytest.raises(ConflictError):
+            ask(shop, settings, lambda d, who=wrong: d.change_order(who, "HA7", Effect.CANCEL, {}))
+    with pytest.raises(ConflictError):  # not something Shopify can do
+        ask(shop, settings, lambda d: d.change_order(number, "HA7", Effect.UPDATE, {}))
+    assert "CancelOrder" not in shop.questions
 
 
 # ---------- The connection ----------
@@ -369,9 +447,7 @@ def test_waits_when_shopify_wants_us_to_slow_down(settings: Settings, today: dat
 
     async def run() -> None:
         store = ShopifyDemoStore(shop.client(), "Asia/Kolkata", pause=0.01)
-        await store.refill(
-            [person.customer for person in demo_data.demo_people(today) if not person.extra]
-        )
+        await store.refill([person.customer for person in people(today) if not person.extra])
 
     asyncio.run(run())
     assert sum(len(person["orders"]["nodes"]) for person in shop.people.values()) == 7

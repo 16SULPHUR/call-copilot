@@ -9,14 +9,17 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from call_copilot.directory import Customer, OrderItem, RequestKind, RequestStatus
+from call_copilot.company.profile import Profile
+from call_copilot.company.rules import day_in, readable_day
+from call_copilot.directory import Customer, RequestStatus
 from call_copilot.forms.definitions import (
-    FORMS,
     Field,
     FieldType,
+    Form,
     Option,
+    field_named,
+    items,
     options_for,
-    products,
 )
 from call_copilot.forms.tables import DraftRow, DraftStatus, FilledField, Source
 
@@ -37,7 +40,8 @@ class DraftField(BaseModel):
 
 class Draft(BaseModel):
     id: UUID
-    kind: RequestKind
+    kind: str
+    label: str  # what people call this kind of form
     chosen_by: Source
     status: DraftStatus
     fields: list[DraftField]
@@ -59,10 +63,12 @@ async def open_draft(session: AsyncSession, call_id: UUID) -> DraftRow | None:
     return draft if draft and draft.status is DraftStatus.OPEN else None
 
 
-async def forget_product(session: AsyncSession, call_id: UUID) -> None:
+async def forget_item(session: AsyncSession, call_id: UUID, profile: Profile) -> None:
     """Somebody else turned out to be calling, so what the first person bought no longer fits."""
-    if draft := await open_draft(session, call_id):
-        draft.fields.pop("product", None)
+    draft = await open_draft(session, call_id)
+    form = profile.form(draft.kind) if draft else None
+    if draft and form and form.item_field:
+        draft.fields.pop(form.item_field.name, None)
 
 
 def describe_fields(
@@ -88,37 +94,61 @@ def describe_fields(
     return described
 
 
-def describe(draft: DraftRow, customer: Customer | None, today: date) -> Draft:
+def describe(draft: DraftRow, customer: Customer | None, profile: Profile, today: date) -> Draft:
+    form = profile.form(draft.kind)
+    is_open = draft.status is DraftStatus.OPEN
+    fields = list(form.fields) if form else []
+    if not is_open:
+        # An admin may have removed a field, or the whole form, since this was approved. What people
+        # wrote down back then must not disappear with it.
+        fields += [
+            Field.model_construct(name=name, label=_in_words(name), type=FieldType.TEXT, meaning="")
+            for name in draft.fields
+            if field_named(fields, name) is None
+        ]
     return Draft(
         id=draft.id,
         kind=draft.kind,
+        label=form.label if form else _in_words(draft.kind),
         chosen_by=draft.chosen_by,
         status=draft.status,
-        fields=describe_fields(FORMS[draft.kind].fields, draft.fields, customer),
-        remarks=_remarks(draft, customer, today) if draft.status is DraftStatus.OPEN else [],
+        fields=describe_fields(fields, draft.fields, customer),
+        remarks=_remarks(draft, form, customer, profile, today) if is_open and form else [],
         reference=draft.reference,
     )
 
 
-def _remarks(draft: DraftRow, customer: Customer | None, today: date) -> list[str]:
+def _in_words(name: str) -> str:
+    return name.replace("_", " ").capitalize()
+
+
+def _remarks(
+    draft: DraftRow, form: Form, customer: Customer | None, profile: Profile, today: date
+) -> list[str]:
     """Facts about the chosen product that matter for this form. Looked up, so no AI."""
-    chosen = draft.fields.get("product")
-    if customer is None or chosen is None or chosen.value not in products(customer):
+    chosen = draft.fields.get(form.item_field.name) if form.item_field else None
+    if customer is None or chosen is None or chosen.value not in items(customer):
         return []
-    order, item = products(customer)[chosen.value]
+    order, item = items(customer)[chosen.value]
     remarks = []
     if chosen.source is Source.AI:
         # In our exam the AI picked one of two fans before the customer had said which. Asking it to
         # wait hardly helped. So we don't rely on it, and tell the person to check.
         remarks += [
-            f"Check the product: this customer also has {other.title} ({other_order.number})."
-            for full, (other_order, other) in products(customer).items()
+            f"Check the {profile.things.item}: this customer also has {other.title} "
+            f"({other_order.number})."
+            for full, (other_order, other) in items(customer).items()
             if full != chosen.value and _without_size(other.title) == _without_size(item.title)
         ]
-    if draft.kind in (RequestKind.RETURN, RequestKind.REPAIR):
-        remarks.append(_warranty(item, today))
+    known = {**order.facts, **item.facts}
     remarks += [
-        f"{request.reference} is already open for this order: {request.subject}."
+        _fact(fact.label, known.get(fact.name), today)
+        for name in form.show_facts
+        for fact in profile.things.facts
+        if fact.name == name
+    ]
+    remarks += [
+        f"{request.reference} is already open for this {profile.things.one}: {request.subject}."
         for request in customer.requests
         if request.order_number == order.number and request.status is not RequestStatus.CLOSED
     ]
@@ -130,12 +160,10 @@ def _without_size(title: str) -> str:
     return re.sub(r"[\d.,\s]+", " ", title).strip().casefold()
 
 
-def _warranty(item: OrderItem, today: date) -> str:
-    if item.warranty_until is None:
-        return "We have no warranty on record for this product."
-    state = "In warranty until" if item.warranty_until >= today else "The warranty ended on"
-    return f"{state} {readable_day(item.warranty_until)}."
-
-
-def readable_day(day: date) -> str:
-    return f"{day.day} {day:%b %Y}"
+def _fact(label: str, value: str | None, today: date) -> str:
+    if value is None:
+        return f"{label}: unknown."
+    day = day_in(value)
+    if day is None:
+        return f"{label}: {value}."
+    return f"{label} {readable_day(day)}{', which has passed' if day < today else ''}."

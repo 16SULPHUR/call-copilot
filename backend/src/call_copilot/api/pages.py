@@ -10,6 +10,7 @@ from pydantic import AwareDatetime, BaseModel
 from call_copilot.api.signed_in import SignedIn, TheirDesk, get_settings
 from call_copilot.calls.history import History, OpenedCall, PastCall, PastCalls
 from call_copilot.calls.reasons import Reason, likely_reasons
+from call_copilot.company.words import present
 from call_copilot.database import Database
 from call_copilot.directory import Customer, CustomerMatch
 from call_copilot.errors import NotFoundError
@@ -41,7 +42,9 @@ class Done(BaseModel):
 @router.get("/overview")
 async def home(person: SignedIn, desk: TheirDesk, request: Request) -> Overview:
     database = cast(Database, request.app.state.database)
-    return await overview(person, database, desk.directory, get_settings(request))
+    return await overview(
+        person, database, desk.directory, await desk.company.profile(), get_settings(request)
+    )
 
 
 @router.get("/history")
@@ -58,7 +61,7 @@ async def past_calls(
 async def past_call(
     call_id: UUID, person: SignedIn, desk: TheirDesk, history: TheHistory
 ) -> OpenedCall:
-    return await history.open(person, desk.directory, call_id)
+    return await history.open(person, desk.directory, await desk.company.profile(), call_id)
 
 
 @router.get("/customers")
@@ -76,9 +79,10 @@ async def customer(
     # Nobody is on the phone, so it should be possible to find out later who looked, and at whom.
     log.info("person %s opened customer %s", person.id, customer_id)
     calls = await history.find(person, "", None, customer_id)
+    profile, today = await desk.company.profile(), get_settings(request).today()
     return CustomerPage(
-        customer=found,
-        likely_reasons=likely_reasons(found, get_settings(request).today()),
+        customer=present(found, profile, today),
+        likely_reasons=likely_reasons(found, profile, today),
         calls=calls.calls,
     )
 

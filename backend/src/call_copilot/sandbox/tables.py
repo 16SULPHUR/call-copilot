@@ -12,10 +12,11 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import BigInteger, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from call_copilot.database import Table, choice
-from call_copilot.directory import OrderStatus, Outcome, RequestKind, RequestStatus
+from call_copilot.directory import RequestStatus
 
 
 class CompanyTable(Table):
@@ -42,7 +43,7 @@ class CustomerRow(CompanyTable):
     customer_since: Mapped[date]
 
     # Not a column: this fetches the rows of the orders table that point here, newest first.
-    orders: Mapped[list["OrderRow"]] = relationship(order_by="OrderRow.placed_on.desc()")
+    orders: Mapped[list["OrderRow"]] = relationship(order_by="OrderRow.started_on.desc()")
 
 
 class OrderRow(CompanyTable):
@@ -53,11 +54,9 @@ class OrderRow(CompanyTable):
     customer_id: Mapped[int] = mapped_column(
         ForeignKey("company.customers.id", ondelete="CASCADE"), index=True
     )
-    bought_through: Mapped[str] = mapped_column(String(40))
-    status: Mapped[OrderStatus] = mapped_column(choice(OrderStatus, "status"))
-    placed_on: Mapped[date]
-    promised_on: Mapped[date]
-    delivered_on: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(40))
+    started_on: Mapped[date]
+    facts: Mapped[dict[str, str]] = mapped_column(JSONB)  # see `Order` in directory.py
 
     items: Mapped[list["ItemRow"]] = relationship(order_by="ItemRow.id")
 
@@ -74,7 +73,7 @@ class ItemRow(CompanyTable):
     # Money is counted in whole paise. Computers can't store 0.1 exactly, so rupees with decimals
     # would slowly drift.
     price_paise: Mapped[int]
-    warranty_until: Mapped[date | None]
+    facts: Mapped[dict[str, str]] = mapped_column(JSONB)
 
 
 # The two tables below are the help desk (helpdesk.py). They don't point at the tables above,
@@ -91,7 +90,7 @@ class RequestRow(CompanyTable):
     reference: Mapped[str] = mapped_column(String(20))
     customer_id: Mapped[int] = mapped_column(BigInteger, index=True)
     order_number: Mapped[str | None] = mapped_column(String(20))
-    kind: Mapped[RequestKind] = mapped_column(choice(RequestKind, "kind"))
+    kind: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[RequestStatus] = mapped_column(choice(RequestStatus, "status"))
     subject: Mapped[str] = mapped_column(String(200))
     notes: Mapped[str] = mapped_column(Text)
@@ -111,7 +110,7 @@ class ContactRow(CompanyTable):
     summary: Mapped[str] = mapped_column(Text)
     happened_on: Mapped[date]
     # Only known for calls that were summed up in the copilot.
-    outcome: Mapped[Outcome | None] = mapped_column(choice(Outcome, "outcome"))
+    outcome: Mapped[str | None] = mapped_column(String(40))
     promise: Mapped[str | None] = mapped_column(Text)
     promise_on: Mapped[date | None]
     promise_kept_on: Mapped[date | None]

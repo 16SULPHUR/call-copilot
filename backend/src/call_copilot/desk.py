@@ -17,8 +17,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from call_copilot.actions.service import ActionService
 from call_copilot.calls.service import CallService
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.company.store import Company
 from call_copilot.directory import CompanyDirectory
 from call_copilot.forms.service import FormService
 from call_copilot.people.sessions import Person
@@ -43,8 +45,10 @@ class Desk:
     calls: CallService
     forms: FormService
     summaries: SummaryService
+    actions: ActionService
     phone_line: PhoneLine
     directory: CompanyDirectory
+    company: Company  # its words, forms and rules
     can_talk: bool  # whether Gemini can play a customer, so that you can answer yourself
     jobs: Sequence[Job]  # the recorded callers, the live customer, and the AI that listens
 

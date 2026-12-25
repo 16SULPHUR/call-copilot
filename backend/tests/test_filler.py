@@ -12,7 +12,6 @@ from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
 from call_copilot.config import Settings
-from call_copilot.directory import RequestKind
 from call_copilot.forms import filler as filler_module
 from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.filler import FormFiller
@@ -21,7 +20,7 @@ from call_copilot.forms.service import FormService
 from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.wrapup.service import SummaryService
-from tests.conftest import TESTER, forget_calls, open_database
+from tests.conftest import TESTER, forget_calls, open_database, the_company
 from tests.test_calls import ring
 from tests.test_forms import LATE, SUNITA
 
@@ -68,12 +67,16 @@ def with_filler(settings: Settings, scenario: Scenario) -> None:
         async with asyncio.timeout(20), open_database() as database:
             await forget_calls(database)
             updates, directory, ai = LiveUpdates(), SandboxDirectory(database, TEAM), PretendAi()
-            calls = CallService(TESTER, database, directory, updates, settings)
-            forms = FormService(database, calls, directory, settings)
-            summaries = SummaryService(database, calls, directory, settings)
+            calls = CallService(
+                TESTER, database, directory, the_company(database), updates, settings
+            )
+            forms = FormService(database, calls, directory, the_company(database), settings)
+            summaries = SummaryService(database, calls, directory, the_company(database), settings)
             call = await calls.answer((await calls.ring(SUNITA)).id)
             working = asyncio.create_task(
-                FormFiller(ai, calls, forms, summaries, updates, settings).run()
+                FormFiller(
+                    ai, calls, forms, summaries, updates, the_company(database), settings
+                ).run()
             )
             try:
                 await scenario(calls, forms, ai, call)
@@ -138,12 +141,12 @@ def test_a_form_picked_by_hand_is_filled_from_everything_said_before(settings: S
         await calls.hear(call.id, Speaker.CUSTOMER, "kal call karna")
         await ai.asked()
         ai.answers.put_nowait(NOTHING)
-        await forms.choose(call.id, RequestKind.CALLBACK)
+        await forms.choose(call.id, "callback")
         question = await ai.questions.get()
         assert question.draft is not None
-        assert question.draft.kind is RequestKind.CALLBACK
+        assert question.draft.kind == "callback"
         reason = Change(field="reason", quote="call karna", value="Wants a call")
-        ai.answers.put_nowait(Suggestion(form=RequestKind.CALLBACK, changes=[reason]))
+        ai.answers.put_nowait(Suggestion(form="callback", changes=[reason]))
         await until(calls, lambda c: bool(c.draft and c.draft.fields[0].value == "Wants a call"))
 
         await forms.discard(call.id)
@@ -196,7 +199,7 @@ def test_it_stops_asking_when_the_call_is_over_and_the_ai_stays_away(
     monkeypatch.setattr(filler_module.asyncio, "sleep", lambda _: sleep(0))
 
     async def scenario(calls: CallService, forms: FormService, ai: PretendAi, call: Call) -> None:
-        await forms.choose(call.id, RequestKind.CALLBACK)
+        await forms.choose(call.id, "callback")
         await calls.hear(call.id, Speaker.CUSTOMER, "Hello")
         await calls.end(call.id)
         for _ in range(filler_module.TRIES_AFTER_THE_CALL):
@@ -267,7 +270,9 @@ def test_a_summary_finished_by_hand_no_longer_needs_the_ai(settings: Settings) -
         await ai.summaries.get()
         async with open_database() as database:
             directory = SandboxDirectory(database, TEAM)
-            await SummaryService(database, calls, directory, settings).skip(call.id)
+            await SummaryService(database, calls, directory, the_company(database), settings).skip(
+                call.id
+            )
         ai.written.put_nowait(sentence())  # too late, and that is no problem
         newer = await calls.answer((await calls.ring(SUNITA)).id)
         await calls.hear(newer.id, Speaker.CUSTOMER, "Hello again")

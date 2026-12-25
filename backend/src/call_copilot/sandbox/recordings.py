@@ -13,13 +13,13 @@ import wave
 from array import array
 from itertools import pairwise
 from pathlib import Path
-from typing import NamedTuple
 
 from google import genai
 from google.genai import types
 
 from call_copilot.calls.tables import Speaker
-from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, ScriptLine
+from call_copilot.sandbox.companies import COMPANIES
+from call_copilot.sandbox.samples import Actor, ScriptLine
 
 log = logging.getLogger(__name__)
 
@@ -37,29 +37,17 @@ SLOWEST, FASTEST = 6, 32  # letters per second
 QUIET = 300  # out of 32,767. Anything softer counts as silence
 
 
-class Actor(NamedTuple):
-    voice: str  # one of Gemini's ready-made voices
-    manner: str
-
-
 SUPPORT = Actor(
     "Charon", "warm and helpful Indian call centre agent, natural Hinglish, on the phone"
 )
-# The key is the caller's number, as in SAMPLE_CALLS. The same person keeps the same voice.
-CUSTOMERS: dict[str | None, Actor] = {
-    "+919000000001": Actor("Kore", "polite but tired of waiting, natural Hinglish, on the phone"),
-    "+919000000002": Actor("Puck", "impatient and annoyed, fast casual Hinglish, on the phone"),
-    "+919000000003": Actor("Leda", "cheerful, thinking aloud, natural Hinglish, on the phone"),
-    "+919000000004": Actor("Algenib", "hearty and friendly Punjabi man, Hinglish, on the phone"),
-    "+919000000005": Actor("Vindemiatrix", "calm older Gujarati woman, Hinglish, on the phone"),
-    "+919000000099": Actor("Puck", "a little worried, casual Hinglish, on the phone"),
-    None: Actor("Kore", "in a hurry but polite, natural Hinglish, on the phone"),
-}
 
 
-def recording(caller: str | None, line: ScriptLine) -> bytes | None:
-    """The sound of this line. None if it was never recorded: then it is played silently."""
-    file = _file(caller, line)
+def recording(caller: str | None, line: ScriptLine, actor: Actor) -> bytes | None:
+    """The sound of this line, if `actor` plays the customer.
+
+    None if it was never recorded: then it is played silently.
+    """
+    file = _file(caller, line, actor)
     if not file.exists():
         return None
     with wave.open(str(file)) as sound:
@@ -86,7 +74,12 @@ def like_a_phone(sound: bytes) -> bytes:
 async def record(key: str) -> None:
     """Record every call that has a line without a recording, and remove what nobody says now."""
     FOLDER.mkdir(exist_ok=True)
-    wanted = {_file(caller, line) for caller, lines in SAMPLE_CALLS.items() for line in lines}
+    calls = [
+        (caller, lines, company.voices[caller])
+        for company in COMPANIES.values()
+        for caller, lines in company.calls.items()
+    ]
+    wanted = {_file(caller, line, actor) for caller, lines, actor in calls for line in lines}
     for file in set(FOLDER.glob("*.wav")) - wanted:
         file.unlink()
 
@@ -94,12 +87,12 @@ async def record(key: str) -> None:
     options = types.HttpOptions(api_version="v1beta", timeout=120_000)
     client = genai.Client(api_key=key, http_options=options).aio
     try:
-        for caller, lines in SAMPLE_CALLS.items():
-            if all(_file(caller, line).exists() for line in lines):
+        for caller, lines, actor in calls:
+            if all(_file(caller, line, actor).exists() for line in lines):
                 continue
-            pieces = await _record_call(client, caller, lines)
+            pieces = await _record_call(client, actor, lines)
             for line, sound in zip(lines, pieces, strict=True):
-                _save(_file(caller, line), sound)
+                _save(_file(caller, line, actor), sound)
                 log.info("%.1f s: %s", seconds(sound), line.text)
             await asyncio.sleep(REST)
     finally:
@@ -107,10 +100,10 @@ async def record(key: str) -> None:
 
 
 async def _record_call(
-    client: genai.client.AsyncClient, caller: str | None, lines: list[ScriptLine]
+    client: genai.client.AsyncClient, customer: Actor, lines: list[ScriptLine]
 ) -> list[bytes]:
     """The whole call in one go, because then the two voices react to each other."""
-    actors = {Speaker.SUPPORT: SUPPORT, Speaker.CUSTOMER: CUSTOMERS[caller]}
+    actors = {Speaker.SUPPORT: SUPPORT, Speaker.CUSTOMER: customer}
     parts = [
         types.Part(
             text=f"{line.text} <long pause>",  # that is where we cut
@@ -215,12 +208,12 @@ def _save(file: Path, sound: bytes) -> None:
         out.writeframes(sound)
 
 
-def _file(caller: str | None, line: ScriptLine) -> Path:
+def _file(caller: str | None, line: ScriptLine, customer: Actor) -> Path:
     """The name is a fingerprint of the caller, the voice and the words.
 
     So a recording can never belong to an older version of a line: change one letter, and the name
     no longer fits.
     """
-    actor = SUPPORT if line.speaker is Speaker.SUPPORT else CUSTOMERS[caller]
+    actor = SUPPORT if line.speaker is Speaker.SUPPORT else customer
     fingerprint = hashlib.sha256("|".join((str(caller), *actor, line.text)).encode()).hexdigest()
     return FOLDER / f"{fingerprint[:16]}.wav"

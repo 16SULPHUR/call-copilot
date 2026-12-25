@@ -37,7 +37,10 @@ export function App() {
       }
     }
     void begin();
-    session.onLost = () => setMe(null); // the sign-in page appears, and the address stays the same
+    session.onLost = () => {
+      setMe(null); // the sign-in page appears, and the address stays the same
+      window.scrollTo(0, 0);
+    };
     return () => {
       stopped = true;
       clearTimeout(retry);
@@ -45,9 +48,10 @@ export function App() {
     };
   }, []);
 
-  async function tryDemo() {
-    setMe(await startDemo());
+  async function tryDemo(company: string) {
+    setMe(await startDemo(company));
     navigate("/");
+    window.scrollTo(0, 0); // the address may already be "/", and then nothing moves by itself
   }
 
   if (me === undefined) return null; // for a blink

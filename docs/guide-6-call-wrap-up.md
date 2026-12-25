@@ -104,6 +104,9 @@ claims that must not. Results of 25 December 2026, with `gemini-3.5-flash-lite`,
 
 "By when" also counts the calls in which it has to stay empty.
 
+Later that day, with settings, rules and a second company, for 40 calls: summary 36 of 40, outcome 37 of 40, promise 26
+of 27, by when 40 of 40. The four summaries aren't wrong, but each leaves out a detail that we look for, such as a day.
+
 What we learned:
 
 - **The same question gives different answers.** Runs 2 and 3 used exactly the same instructions. Judge a change
@@ -116,7 +119,7 @@ What we learned:
 - **What it still gets wrong:** a refund or a visit that is still to come is sometimes "Solved". And when a
   customer changes their mind twice, it notes a promise that nobody made in the end. Look at those two fields before you save.
 
-Run it yourself from `backend/`. It takes a few minutes and uses 30 of your free questions:
+Run it yourself from `backend/`. It takes about 6 minutes and uses 40 of your free questions:
 
 ```
 uv run python -m evals --summaries

@@ -16,6 +16,8 @@ export function FieldInput({ field, save: send, evidence, nothingToPick }: Props
   const id = useId();
   const pointAt = useContext(Pointing);
   const { problem, run } = useAction();
+  // Only what the AI wrote is based on something in the conversation.
+  const evidenceFor = field.source === "ai" ? field.name : null;
   // What you typed, for as long as the backend doesn't have it. Without this, an update from the AI
   // would wipe out a half-written sentence. null means: show what the backend has.
   const [typed, setTyped] = useState<string | null>(null);
@@ -38,13 +40,13 @@ export function FieldInput({ field, save: send, evidence, nothingToPick }: Props
 
   // Yellow means: the AI wrote this, and nobody has changed it.
   const byAi = field.source === "ai" && saved !== "" && typed === null;
-  const classes = [(field.type === "text" || field.type === "product") && "wide", byAi && "by-ai"];
+  const classes = [(field.type === "text" || field.type === "item") && "wide", byAi && "by-ai"];
   return (
     <div
       className={classes.filter(Boolean).join(" ")}
-      onMouseEnter={() => pointAt(field)}
+      onMouseEnter={() => pointAt(evidenceFor)}
       onMouseLeave={() => pointAt(null)}
-      onFocus={() => pointAt(field)}
+      onFocus={() => pointAt(evidenceFor)}
       onBlur={() => pointAt(null)}
     >
       <label htmlFor={id}>

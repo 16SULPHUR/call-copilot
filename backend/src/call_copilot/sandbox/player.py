@@ -22,7 +22,7 @@ from call_copilot.database import DATABASE_DOWN
 from call_copilot.errors import ConflictError
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.recordings import recording, seconds
-from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, ScriptLine
+from call_copilot.sandbox.samples import SampleCompany, ScriptLine
 
 log = logging.getLogger(__name__)
 
@@ -33,8 +33,14 @@ RETRY_SECONDS = 2
 
 class CallPlayer:
     def __init__(
-        self, calls: CallService, updates: LiveUpdates, line: PhoneLine, settings: Settings
+        self,
+        company: SampleCompany,
+        calls: CallService,
+        updates: LiveUpdates,
+        line: PhoneLine,
+        settings: Settings,
     ) -> None:
+        self._company = company
         self._calls = calls
         self._phone_line = line
         self._updates = updates
@@ -71,7 +77,8 @@ class CallPlayer:
     async def _say(self, call: Call, line: ScriptLine, news: "asyncio.Queue[Call]") -> Call | None:
         """Play one line and wait until it is over. If they hang up first, return the news."""
         speed = self._settings.play_speed
-        sound = recording(self._caller(call), line)
+        caller = self._caller(call)
+        sound = recording(caller, line, self._company.voices[caller])
         length = seconds(sound) if sound else len(line.text) / LETTERS_PER_SECOND
         if changed := await _hung_up(call, news, PAUSE / speed):
             return changed
@@ -96,7 +103,7 @@ class CallPlayer:
         if call.id == self._phone_line.live_call:
             return None  # a person is talking, see live_customer.py
         # Nothing for a number we didn't write.
-        conversation = SAMPLE_CALLS.get(self._caller(call), [])
+        conversation = self._company.calls.get(self._caller(call), [])
         said = len(call.transcript)
         # After a restart nobody remembers which call was a live one. But then people have said
         # something that isn't in the script.

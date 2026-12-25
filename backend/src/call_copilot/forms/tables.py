@@ -8,7 +8,6 @@ from sqlalchemy import DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, attribute_keyed_dict, mapped_column, relationship
 
 from call_copilot.database import Table, choice
-from call_copilot.directory import RequestKind
 
 
 class DraftStatus(StrEnum):
@@ -43,7 +42,7 @@ class DraftRow(Table):
     call_id: Mapped[UUID] = mapped_column(
         ForeignKey("copilot.calls.id", ondelete="CASCADE"), index=True
     )
-    kind: Mapped[RequestKind] = mapped_column(choice(RequestKind, "kind"))
+    kind: Mapped[str] = mapped_column(String(40))  # one of the forms in the profile
     chosen_by: Mapped[Source] = mapped_column(choice(Source, "chosen_by"))  # who picked the kind
     status: Mapped[DraftStatus] = mapped_column(choice(DraftStatus, "status"))
     # The request it became, such as "RQ3004". None until it is approved.

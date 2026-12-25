@@ -128,7 +128,7 @@ test("the tour always fits what is happening", () => {
 test("a visitor sees the tour once, and can ask for it again", async () => {
   replies.set("/api/session", () => Response.json({ ...tess, role: "visitor", email: null }));
   await openApp("/account");
-  await userEvent.click(await screen.findByRole("button", { name: "Let Sunita call me" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Let Asha call me" }));
   expect(requests).toEqual(['POST /api/sandbox/calls {"phone":"+919000000001","live":false}']);
   await userEvent.click(screen.getByRole("button", { name: "End the tour" }));
   cleanup();

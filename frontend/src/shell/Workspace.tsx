@@ -4,10 +4,22 @@
 // ringing, and the conversation goes on, while you look something up on another page.
 
 import { type ReactNode, useEffect, useState } from "react";
-import { answer, type AppInfo, type Call, end, type Me, session, signOut } from "../api/backend.ts";
+import {
+  answer,
+  type AppInfo,
+  type Call,
+  type Company,
+  end,
+  getCompany,
+  type Me,
+  session,
+  signOut,
+} from "../api/backend.ts";
 import { type Connection, useLiveCall } from "../api/live.ts";
 import { useAction } from "../api/useAction.ts";
+import { useLoaded } from "../api/useLoaded.ts";
 import { callerName, CallScreen } from "../call/CallScreen.tsx";
+import { CompanyContext, useCompany } from "../company.ts";
 import { CustomerPage, CustomersPage } from "../customers/CustomersPage.tsx";
 import { HomePage } from "../home/HomePage.tsx";
 import { PastCallPage, PastCallsPage } from "../past/PastCallsPage.tsx";
@@ -16,6 +28,7 @@ import { TeamPage } from "../people/TeamPage.tsx";
 import { link, navigate, usePath } from "../router.ts";
 import { SimulatedPhone } from "../sandbox/SimulatedPhone.tsx";
 import { usePhoneLine } from "../sandbox/usePhoneLine.ts";
+import { SettingsPage } from "../settings/SettingsPage.tsx";
 import { Icon, type IconName } from "./Icon.tsx";
 import { Logo } from "./Logo.tsx";
 import { Mishap } from "./Mishap.tsx";
@@ -25,19 +38,41 @@ import { applyTheme, savedTheme } from "./theme.ts";
 import { Tour, tourDone } from "./Tour.tsx";
 import { Window } from "./Window.tsx";
 
-const PAGES: { path: string; name: string; icon: IconName; adminOnly?: true }[] = [
+const PAGES: { path: string; name: string; icon: IconName; for?: "admins" | "editors" }[] = [
   { path: "/", name: "Home", icon: "home" },
   { path: "/call", name: "Phone", icon: "phone" },
   { path: "/calls", name: "Past calls", icon: "calls" },
   { path: "/customers", name: "Customers", icon: "customers" },
-  { path: "/team", name: "Team", icon: "team", adminOnly: true },
+  { path: "/settings", name: "Settings", icon: "settings", for: "editors" },
+  { path: "/team", name: "Team", icon: "team", for: "admins" },
 ];
 
 type Props = { me: Me; info: AppInfo; onChanged: (me: Me) => void };
 
-export function Workspace({ me, info, onChanged }: Props) {
-  const path = usePath();
+export function Workspace(props: Props) {
   const { call, connection } = useLiveCall();
+  // Loaded again for every call, because an admin may have changed the forms since the last one.
+  const { data, problem } = useLoaded(getCompany, call?.id ?? "no call");
+  const [saved, setSaved] = useState<Company | null>(null);
+  // Whichever is newer: what was loaded, or what this person has just saved.
+  const company = saved && data && saved.version > data.version ? saved : data;
+  if (!company) return problem && <p role="alert">{problem}</p>;
+  return (
+    <CompanyContext value={company}>
+      <Pages {...props} call={call} connection={connection} onSaved={setSaved} />
+    </CompanyContext>
+  );
+}
+
+type PagesProps = Props & {
+  call: Call | null;
+  connection: Connection;
+  onSaved: (company: Company) => void;
+};
+
+function Pages({ me, info, onChanged, call, connection, onSaved }: PagesProps) {
+  const path = usePath();
+  const { profile, may_change } = useCompany();
   const line = usePhoneLine(call, info.sandbox);
   const [open, setOpen] = useState<"phone" | "search" | "help" | null>(null);
   const [touring, setTouring] = useState(() => me.role === "visitor" && !tourDone(me));
@@ -47,7 +82,9 @@ export function Workspace({ me, info, onChanged }: Props) {
 
   const onCall = call !== null && call.status !== "ended";
   const news = call ? `${NEWS[call.status]}: ${callerName(call)}` : "";
-  const pages = PAGES.filter((page) => !page.adminOnly || me.role === "admin");
+  const pages = PAGES.filter(
+    (page) => !page.for || (page.for === "admins" ? me.role === "admin" : may_change),
+  );
   const here = pages.find((page) => page.path === `/${path.split("/")[1]}`);
 
   // The browser tab shows who is ringing, even while the person is looking at another tab.
@@ -78,7 +115,7 @@ export function Workspace({ me, info, onChanged }: Props) {
           <Logo />
         </a>
         <p className="company">
-          {info.company_name}
+          {profile.name}
           {me.role === "visitor" && <span>Demo with made-up data</span>}
         </p>
         <ul>
@@ -106,7 +143,7 @@ export function Workspace({ me, info, onChanged }: Props) {
         <div className="you">
           <a {...link("/account")} aria-current={path === "/account" ? "page" : undefined}>
             <Icon name="person" />
-            {me.role === "visitor" ? "Settings" : me.name}
+            {me.role === "visitor" ? "Your demo" : me.name}
           </a>
           <button type="button" onClick={() => void leave()}>
             {me.role === "visitor" ? "Leave the demo" : "Sign out"}
@@ -150,6 +187,8 @@ export function Workspace({ me, info, onChanged }: Props) {
             <CustomersPage />
           ) : path.startsWith("/customers/") ? (
             <CustomerPage key={path} id={Number(path.slice("/customers/".length))} />
+          ) : path === "/settings" && may_change ? (
+            <SettingsPage onSaved={onSaved} />
           ) : path === "/team" && me.role === "admin" ? (
             <TeamPage me={me} />
           ) : path === "/account" ? (

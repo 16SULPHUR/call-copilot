@@ -18,6 +18,7 @@ from call_copilot.forms.reader import AiError, FormReader, Reading
 from call_copilot.forms.shared import SharedAi
 from call_copilot.people.sessions import Person, Sessions
 from call_copilot.people.tables import DemoDayRow, PersonRow, Role, WorkspaceRow
+from call_copilot.sandbox.companies.appliances.profile import PROFILE
 from call_copilot.sandbox.tables import CustomerRow, OrderRow
 from call_copilot.sandbox.visitors import Visitors
 from tests.conftest import open_database
@@ -34,7 +35,9 @@ def visitor(client: TestClient) -> TestClient:
 
 def start_demo(client: TestClient) -> TestClient:
     theirs = browser(client)
-    assert theirs.post("/api/session/demo").json()["role"] == "visitor"
+    assert (
+        theirs.post("/api/session/demo", json={"company": "appliances"}).json()["role"] == "visitor"
+    )
     return theirs
 
 
@@ -110,17 +113,22 @@ def test_a_visitor_only_gets_recorded_calls(settings: Settings, cookies: dict[st
 def test_nobody_starts_demos_all_day(settings: Settings, cookies: dict[str, str]) -> None:
     few = settings.model_copy(update={"demo_per_hour": 2})
     with TestClient(create_app(few)) as client:
-        assert [client.post("/api/session/demo").status_code for _ in range(3)] == [200, 200, 429]
+        assert [
+            client.post("/api/session/demo", json={"company": "appliances"}).status_code
+            for _ in range(3)
+        ] == [200, 200, 429]
     full = settings.model_copy(update={"demo_visitors": 1})  # and one is here already
     with TestClient(create_app(full)) as client:
-        assert client.post("/api/session/demo").status_code == 409
+        assert client.post("/api/session/demo", json={"company": "appliances"}).status_code == 409
 
 
 def test_the_demo_can_be_switched_off(settings: Settings) -> None:
     for changes in ({"open_demo": False}, {"environment": "production"}):
         with TestClient(create_app(settings.model_copy(update=changes))) as client:
             assert not client.get("/api/info").json()["demo"]
-            assert client.post("/api/session/demo").status_code == 404
+            assert (
+                client.post("/api/session/demo", json={"company": "appliances"}).status_code == 404
+            )
 
 
 def test_old_demos_disappear_with_everything_in_them(
@@ -185,7 +193,7 @@ class CountingAi:
 
 def reading(day: int) -> Reading:
     """A different day makes a different question."""
-    return Reading(date(2026, 1, day), None, [], None)
+    return Reading(date(2026, 1, day), None, [], None, PROFILE)
 
 
 def with_visitors(

@@ -1,24 +1,27 @@
 # Call Copilot plan
 
-_Version 10, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+_Version 11, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
 ([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)), voices
 ([guide 4](guide-4-voices.md)), a real store ([guide 5](guide-5-shopify.md)), call wrap-up
-([guide 6](guide-6-call-wrap-up.md)), and login with the new screens ([guide 7](guide-7-login-and-screens.md)).
-Next: we choose between hosting on AWS and functionality 6, help articles._
+([guide 6](guide-6-call-wrap-up.md)), login with the new screens ([guide 7](guide-7-login-and-screens.md)), a help desk
+([guide 8](guide-8-help-desk.md)), settings and a second company ([guide 9](guide-9-a-company-is-data.md)), and rules
+and actions ([guide 10](guide-10-rules-and-actions.md)).
+Next: connect a real HubSpot account. Then we choose between a side panel inside the help desk, hosting on AWS and
+a real phone line._
 
 ## Goal
 
 Help a human support person during a phone call. The AI never talks to the customer. It finds
 information and fills in forms, and the person approves everything.
 
-This is a learning project, built the way a production system would be. It runs in a sandbox: a made-up
-home appliance company whose customers, orders and policies are the data the backend really works on.
+This is a learning project, built the way a production system would be. It runs in a sandbox: made-up
+companies whose customers, orders and policies are the data the backend really works on.
 
 ## What we agreed
 
 | Topic | Decision |
 |---|---|
-| Demo company | Sells home appliances through its own website and stores |
+| Demo companies | One sells home appliances through its own website and stores. The other is an internet provider |
 | Code layout | One repository, with a backend and a frontend that can be hosted separately |
 | Backend | Python |
 | Frontend | TypeScript and React |
@@ -35,6 +38,7 @@ home appliance company whose customers, orders and policies are the data the bac
 3. **Empty beats wrong.** If the AI is unsure, the field stays empty.
 4. **The person's edit wins.** Once someone changes a field, the AI leaves it alone.
 5. **No AI where a database lookup works.**
+6. **The AI never changes anything in the company's systems.** Only a person's click does, after a warning.
 
 ## An example
 
@@ -61,7 +65,7 @@ customer's own words.
 | 3 | Form filling | The right form opens and fills in as people talk | Structured AI output, evidence, measuring accuracy |
 | 4 | Call wrap-up | Summary, outcome and follow-up, ready to approve | Summarising, approval steps |
 | 5 | Login and new screens | A sign-in page, an open demo, and pages around the call | Security: passwords, sessions, who may do what |
-| 6 | Help articles | The right policy appears without searching | Searching documents with AI (RAG) |
+| 6 | Rules and actions | The right policy appears without searching, and one click cancels an order | Where an AI may decide and where it must not |
 | 7 | Real voices (built before 4) | Sample calls you can hear, and calls you answer yourself | Streaming sound, speech to text, interruptions |
 | 8 | Checklist and feedback | Required steps tick themselves; staff rate the help | Improving quality over time |
 
@@ -79,12 +83,16 @@ call-copilot/
       calls/               the life of a call, and who is calling
       forms/               the forms, and how the AI fills them in
       wrapup/              the summary after a call
+      company/             how a company works: its forms, rules and words, as data
+      policies/            the right rule at the right moment
+      actions/             what one click may do in the company's system
       people/              accounts, passwords and who is signed in
       desk.py              everything one person needs to take calls
       overview.py          the numbers on the home page
       directory.py         the boundary to the company's data
       shopify/             the same company's data, from a Shopify store
-      sandbox/             the made-up company, its help desk, the sample calls and the open demo
+      hubspot/             requests and earlier contact, in a HubSpot help desk
+      sandbox/             the made-up companies, their help desk, the sample calls and the open demo
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
     tests/
@@ -98,6 +106,7 @@ call-copilot/
       home/ past/ customers/   the pages beside the call
       call/                the call screen
       form/                the form that fills itself in
+      settings/            where an admin changes how the company works
       wrapup/              the summary after a call
       sandbox/             the simulated phone
     tests/
@@ -174,7 +183,7 @@ When a form is approved, it becomes a real request in the company's data. Call a
 customer and it is there. That is what makes the demo work on real backend data and not a script.
 
 **Company data:** customers, orders, items with warranty dates, requests (return, repair, complaint,
-callback), earlier contacts, and later the policy articles.
+callback), earlier contacts and policies.
 **Our data:** calls, transcript lines, form drafts and summaries until they are saved.
 
 ## Functionality 1: caller lookup
@@ -349,6 +358,24 @@ still runs without an account.
 
 **Left for later:** reading orders created more than 60 days ago, which needs an extra permission from Shopify.
 
+## One platform for many companies
+
+Real companies already have systems, and each works differently.
+[The research](RESEARCH-existing-systems.md) led to four steps:
+
+| Step | What it means | State on 25 December 2026 |
+|---|---|---|
+| 1. A real help desk | Approved forms become HubSpot tickets | Built and tested against a pretend HubSpot. A real account is next |
+| 2. Settings instead of code | An admin changes forms, outcomes, rules and the notes for the AI | Done |
+| 3. A second company | An internet provider, only by describing it | Done |
+| 4. Rules and actions | The right policy with the answer worked out, and one click to cancel an order | Done, and tried in the Shopify test store |
+
+**What changed while building it:**
+
+- The AI only points at a rule. The company writes the text, and our code works out whether it holds.
+- No search with AI over documents. A company's rules fit into the question itself, so that would only add a step.
+- Shopify cancels an order without a word when it can't give the money back. So we look whether it did.
+
 ## How the code will explain itself
 
 - **Every file starts with** what it does and where it fits.
@@ -364,7 +391,9 @@ logs without personal data, and clear errors on screen.
 **Since functionality 5:** login, roles and limits on use. The app still only accepts connections from your
 laptop, until we host it.
 
-**Not planned:** several support teams or companies, and more than one backend server at a time.
+**Since rules and actions:** everything done with a click in the company's system is written down, with the time.
+
+**Not planned:** signing up a new company on the website, and more than one backend server at a time.
 
 ## Known risks
 

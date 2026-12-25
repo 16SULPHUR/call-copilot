@@ -6,6 +6,7 @@ uv run python -m evals                               the model from your setting
 uv run python -m evals --model gemini-3.8-flash      another one
 uv run python -m evals --quick                       one question per call, for a first impression
 uv run python -m evals --summaries                   the summaries instead of the forms
+uv run python -m evals --company internet            only the calls to one sample company
 
 How: each call in calls.py goes through the same code as a real one. After every line of the
 customer the AI is asked, and its answer goes through our checks into a form. So this measures what
@@ -13,7 +14,7 @@ the support person would see, not what the AI says. It uses the tests' database,
 stay as they are. Don't run it together with the tests.
 
 The AI doesn't answer the same way every time. So one run is an impression, not a proof: before you
-decide that a change helped, repeat it. Without --quick this takes about 100 questions and 10
+decide that a change helped, repeat it. Without --quick this takes about 130 questions and 13
 minutes. A free account allows about 15 questions per minute, and also has a limit per day.
 """
 
@@ -29,14 +30,17 @@ from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
+from call_copilot.company.profile import Profile
+from call_copilot.company.store import Company
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
-from call_copilot.directory import Contact, Customer, CustomerMatch, NewRequest
+from call_copilot.directory import Contact, Customer, CustomerMatch, Effect, NewRequest
 from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import AiError, FormReader, Reading
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus
-from call_copilot.people.tables import BEFORE_LOGIN
+from call_copilot.people.tables import BEFORE_LOGIN, TEAM
+from call_copilot.sandbox.companies import COMPANIES, standard_profile
 from call_copilot.wrapup.service import SummaryService
 from evals.calls import CASES, TODAY, Case
 from evals.score import Result, compare, report
@@ -49,6 +53,17 @@ TRIES = 6
 class ExamSettings(Settings):
     def today(self) -> date:
         return TODAY
+
+
+class StandardCompany(Company):
+    """One of the sample companies, the way it is before an admin changes anything."""
+
+    def __init__(self, database: Database, key: str) -> None:
+        super().__init__(database, TEAM, standard_profile)
+        self._profile = COMPANIES[key].profile
+
+    async def profile(self) -> Profile:
+        return self._profile
 
 
 class OneCustomer:
@@ -72,6 +87,17 @@ class OneCustomer:
     async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
         raise NotImplementedError("Nothing is saved during an exam.")
 
+    @property
+    def effects(self) -> frozenset[Effect]:
+        return frozenset()
+
+    def forget(self, customer_id: int) -> None: ...
+
+    async def change_order(
+        self, customer_id: int, number: str, effect: Effect, new_facts: dict[str, str | None]
+    ) -> str | None:
+        raise NotImplementedError("Nothing is changed during an exam.")
+
 
 class Examiner:
     def __init__(self, reader: FormReader, settings: Settings, quick: bool) -> None:
@@ -83,41 +109,47 @@ class Examiner:
     async def take(self, database: Database, case: Case) -> Result:
         """Play one call, and compare the form at the end with the right one."""
         await forget_calls(database)
-        directory = OneCustomer(case.customer)
-        calls = CallService(BEFORE_LOGIN, database, directory, LiveUpdates(), self._settings)
-        forms = FormService(database, calls, directory, self._settings)
+        directory, company = OneCustomer(case.customer), StandardCompany(database, case.company)
+        calls = CallService(
+            BEFORE_LOGIN, database, directory, company, LiveUpdates(), self._settings
+        )
+        profile = await company.profile()
+        forms = FormService(database, calls, directory, company, self._settings)
         call = await calls.answer((await calls.ring("9000000000")).id)
         last = max(n for n, line in enumerate(case.said) if line.speaker is Speaker.CUSTOMER)
         for number, line in enumerate(case.said):
             call = await calls.hear(call.id, line.speaker, line.text)
             if line.speaker is Speaker.CUSTOMER and (not self._quick or number == last):
-                await self._ask(forms, call)
+                await self._ask(forms, call, profile)
         final = await calls.end(call.id)
         assert final.draft is None or final.draft.status is DraftStatus.OPEN  # noqa: S101
-        return compare(case, final.draft)
+        return compare(case, final.draft, final.policies)
 
     async def take_summary(self, database: Database, case: Case) -> SummaryResult:
         """Play the call to its end, let the AI sum it up, and compare."""
         await forget_calls(database)
-        directory = OneCustomer(case.customer)
-        calls = CallService(BEFORE_LOGIN, database, directory, LiveUpdates(), self._settings)
-        summaries = SummaryService(database, calls, directory, self._settings)
+        directory, company = OneCustomer(case.customer), StandardCompany(database, case.company)
+        calls = CallService(
+            BEFORE_LOGIN, database, directory, company, LiveUpdates(), self._settings
+        )
+        profile = await company.profile()
+        summaries = SummaryService(database, calls, directory, company, self._settings)
         call = await calls.answer((await calls.ring("9000000000")).id)
         for line in case.said:
             await calls.hear(call.id, line.speaker, line.text)
         call = await calls.end(call.id)
-        await summaries.write(call.id, await self._patiently(self._reader.sum_up, call))
+        await summaries.write(call.id, await self._patiently(self._reader.sum_up, call, profile))
         final = await calls.current()
         return compare_summary(case.name, final.summary if final else None)
 
-    async def _ask(self, forms: FormService, call: Call) -> None:
-        await forms.suggest(call.id, await self._patiently(self._reader.read, call))
+    async def _ask(self, forms: FormService, call: Call, profile: Profile) -> None:
+        await forms.suggest(call.id, await self._patiently(self._reader.read, call, profile))
 
     async def _patiently[Reply](
-        self, ask: Callable[[Reading], Awaitable[Reply]], call: Call
+        self, ask: Callable[[Reading], Awaitable[Reply]], call: Call, profile: Profile
     ) -> Reply:
         """Ask the AI, and ask again if it is too busy to answer."""
-        reading = Reading(TODAY, call.customer, call.transcript, call.draft)
+        reading = Reading(TODAY, call.customer, call.transcript, call.draft, profile)
         for attempt in range(TRIES):
             started = time.perf_counter()
             try:
@@ -180,13 +212,18 @@ def main() -> None:
     parser.add_argument("--quick", action="store_true", help="ask only once, after the last line")
     parser.add_argument("--summaries", action="store_true", help="test the call summaries")
     parser.add_argument("--only", default="", help="only calls with this text in their name")
+    parser.add_argument("--company", choices=COMPANIES, help="only calls to this sample company")
     chosen = parser.parse_args()
 
     settings = ExamSettings()
     if not settings.gemini_api_key:
         raise SystemExit("There is no Gemini key yet. The README explains how to add one.")
     model = chosen.model or settings.ai_model
-    cases = [case for case in CASES if chosen.only.lower() in case.name.lower()]
+    cases = [
+        case
+        for case in CASES
+        if chosen.only.lower() in case.name.lower() and chosen.company in (None, case.company)
+    ]
     migrate(TEST_DATABASE_URL)
     # Also show what our own checks drop. That's how we found out that the AI had named the right
     # product, but without its order number, and that we were throwing the answer away.

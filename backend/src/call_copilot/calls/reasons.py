@@ -4,37 +4,22 @@ Why no AI: "the order was promised on the 18th and today is the 22nd" is arithme
 instant, free, right every time, and can be tested. AI is for what rules can't do, such as
 understanding speech.
 
-How: each small function below looks at one kind of fact and returns the reasons it finds. Then
-`likely_reasons` puts the most urgent first.
+How: what every company has, such as promises and open requests, is looked at by the small functions
+below. What only this company has, such as deliveries, is looked at by the rules in its profile.
+Then `likely_reasons` puts the most urgent first.
 """
 
-from datetime import date, timedelta
-from enum import StrEnum
+from datetime import date
 
 from pydantic import BaseModel
 
-from call_copilot.directory import (
-    Contact,
-    Customer,
-    Order,
-    OrderStatus,
-    Outcome,
-    RequestStatus,
-    ServiceRequest,
-)
+from call_copilot.company.profile import Ending, Profile, Urgency
+from call_copilot.company.rules import Facts, in_days, when
+from call_copilot.directory import Contact, Customer, Order, RequestStatus, ServiceRequest
 
-RECENT_DAYS = 7  # how long a delivery or an earlier contact counts as recent
-WARRANTY_NOTICE_DAYS = 30
+RECENT_DAYS = 7  # how long an earlier contact counts as recent
 PROMISE_DAYS = 30  # after this, an old promise is no longer why somebody calls
 SHOW_AT_MOST = 4  # staff in the research said that too much on screen hides what matters
-
-
-class Urgency(StrEnum):
-    """Listed from most to least urgent. The sorting below relies on this order."""
-
-    PROBLEM = "problem"  # we are late, or the customer had to ask again
-    OPEN = "open"  # something is being worked on
-    INFO = "info"  # good to know
 
 
 MOST_URGENT_FIRST = list(Urgency)
@@ -46,21 +31,21 @@ class Reason(BaseModel):
     detail: str
 
 
-def likely_reasons(customer: Customer, today: date) -> list[Reason]:
+def likely_reasons(customer: Customer, profile: Profile, today: date) -> list[Reason]:
     reasons = [
-        *_open_promise(customer.contacts, today),
+        *_open_promise(customer.contacts, profile, today),
         *_late_or_open_requests(customer.requests, today),
-        *_late_orders(customer.orders, today),
+        *_by_rule(customer.orders, profile, Urgency.PROBLEM, today),
         *_repeated_contact(customer, today),
-        *_recent_deliveries(customer.orders, today),
-        *_ending_warranties(customer.orders, today),
+        *_by_rule(customer.orders, profile, Urgency.OPEN, today),
+        *_by_rule(customer.orders, profile, Urgency.INFO, today),
     ]
     # Reasons that are equally urgent keep the order they have above.
     reasons.sort(key=lambda reason: MOST_URGENT_FIRST.index(reason.urgency))
     return reasons[:SHOW_AT_MOST]
 
 
-def open_promise(contacts: list[Contact], today: date) -> Contact | None:
+def open_promise(contacts: list[Contact], profile: Profile, today: date) -> Contact | None:
     """The contact with the promise we still have to keep to this customer, if there is one.
 
     The newest promise counts. It is done once somebody ticks it off on the home page. People forget
@@ -71,24 +56,25 @@ def open_promise(contacts: list[Contact], today: date) -> Contact | None:
             return None
         if contact.promise:
             return None if contact.promise_kept_on else contact
-        if contact.outcome is Outcome.SOLVED:
+        outcome = profile.outcome(contact.outcome)
+        if outcome and outcome.ending is Ending.DONE:
             return None
     return None
 
 
-def _open_promise(contacts: list[Contact], today: date) -> list[Reason]:
-    contact = open_promise(contacts, today)
+def _open_promise(contacts: list[Contact], profile: Profile, today: date) -> list[Reason]:
+    contact = open_promise(contacts, profile, today)
     if contact is None or contact.promise is None:
         return []
     due, urgency = contact.promise_on, Urgency.OPEN
     if due is None:
         age = today - contact.happened_on
-        title = "We made a promise " + ("today" if age.days == 0 else f"{_days(age)} ago")
+        title = "We made a promise " + ("today" if age.days == 0 else f"{in_days(age.days)} ago")
     elif due < today:
         urgency = Urgency.PROBLEM
-        title = f"Our promise is {_days(today - due)} overdue"
+        title = f"Our promise is {in_days((today - due).days)} overdue"
     else:
-        title = f"Our promise is due {_when(due, today)}"
+        title = f"Our promise is due {when(due, today)}"
     return [Reason(urgency=urgency, title=title, detail=contact.promise)]
 
 
@@ -102,25 +88,29 @@ def _late_or_open_requests(requests: list[ServiceRequest], today: date) -> list[
             title = f"{request.subject} is open"
         elif request.due_on < today:
             urgency = Urgency.PROBLEM
-            title = f"{request.subject} is {_days(today - request.due_on)} overdue"
+            title = f"{request.subject} is {in_days((today - request.due_on).days)} overdue"
         else:
-            title = f"{request.subject} is due {_when(request.due_on, today)}"
+            title = f"{request.subject} is due {when(request.due_on, today)}"
         reasons.append(Reason(urgency=urgency, title=title, detail=request.notes))
     return reasons
 
 
-def _late_orders(orders: list[Order], today: date) -> list[Reason]:
-    return [
-        Reason(
-            urgency=Urgency.PROBLEM,
-            title=f"Delivery is {_days(today - order.promised_on)} late",
-            detail=_describe(order),
-        )
-        for order in orders
-        if order.status in (OrderStatus.PLACED, OrderStatus.SHIPPED)
-        and order.promised_on
-        and order.promised_on < today
-    ]
+def _by_rule(orders: list[Order], profile: Profile, urgency: Urgency, today: date) -> list[Reason]:
+    """What the company's own rules find. They are explained in company/rules.py."""
+    of_items = {fact.name for fact in profile.things.facts if fact.of_item}
+    reasons = []
+    for rule in profile.reasons:
+        if rule.urgency is not urgency:
+            continue
+        # A late delivery is about the whole order, and a warranty about one of its items.
+        about_items = any(test.fact in of_items for test in rule.when)
+        for order in orders:
+            for item in order.items if about_items else [None]:
+                facts = Facts(order, item, today, profile.things.labels)
+                if facts.fit(rule.when):
+                    title, detail = facts.write(rule.title), facts.write(rule.detail)
+                    reasons.append(Reason(urgency=urgency, title=title, detail=detail))
+    return reasons
 
 
 def _repeated_contact(customer: Customer, today: date) -> list[Reason]:
@@ -135,46 +125,3 @@ def _repeated_contact(customer: Customer, today: date) -> list[Reason]:
             detail=f"Last time: {recent[0].summary}",  # contacts arrive newest first
         )
     ]
-
-
-def _recent_deliveries(orders: list[Order], today: date) -> list[Reason]:
-    reasons = []
-    for order in orders:
-        if order.status is not OrderStatus.DELIVERED or order.delivered_on is None:
-            continue
-        age = today - order.delivered_on
-        if age.days <= RECENT_DAYS:
-            title = "Delivered today" if age.days == 0 else f"Delivered {_days(age)} ago"
-            reasons.append(Reason(urgency=Urgency.INFO, title=title, detail=_describe(order)))
-    return reasons
-
-
-def _ending_warranties(orders: list[Order], today: date) -> list[Reason]:
-    return [
-        Reason(
-            urgency=Urgency.INFO,
-            title=f"Warranty ends {_when(item.warranty_until, today)}",
-            detail=f"{item.title} · {order.number}",
-        )
-        for order in orders
-        if order.status is OrderStatus.DELIVERED
-        for item in order.items
-        if item.warranty_until and 0 <= (item.warranty_until - today).days <= WARRANTY_NOTICE_DAYS
-    ]
-
-
-# ---------- Wording ----------
-
-
-def _describe(order: Order) -> str:
-    return f"{', '.join(item.title for item in order.items)} · {order.number}"
-
-
-def _days(length: timedelta) -> str:
-    return "1 day" if length.days == 1 else f"{length.days} days"
-
-
-def _when(day: date, today: date) -> str:
-    """For a day that isn't in the past."""
-    length = day - today
-    return {0: "today", 1: "tomorrow"}.get(length.days, f"in {_days(length)}")

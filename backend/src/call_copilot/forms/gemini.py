@@ -13,10 +13,10 @@ from google.genai.interactions import Interaction
 
 from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.reader import (
-    ANSWER_SHAPE,
-    INSTRUCTIONS,
     AiError,
     Reading,
+    answer_shape,
+    instructions,
     question,
     understand,
 )
@@ -44,11 +44,19 @@ class GeminiReader:
         ).aio
 
     async def read(self, reading: Reading) -> Suggestion:
-        return await self._ask(INSTRUCTIONS, question(reading), ANSWER_SHAPE, understand)
+        return await self._ask(
+            instructions(reading.profile),
+            question(reading),
+            answer_shape(reading.profile),
+            lambda answer: understand(answer, reading.profile),
+        )
 
     async def sum_up(self, reading: Reading) -> list[Change]:
         return await self._ask(
-            writer.INSTRUCTIONS, writer.question(reading), writer.ANSWER_SHAPE, writer.understand
+            writer.instructions(reading.profile),
+            writer.question(reading),
+            writer.answer_shape(reading.profile),
+            writer.understand,
         )
 
     async def _ask[Answer](

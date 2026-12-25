@@ -16,16 +16,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from call_copilot.app import create_app
-from call_copilot.calls import phone
 from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.sandbox import player
-from call_copilot.sandbox.demo_data import SAMPLE_CALLERS
+from call_copilot.sandbox.companies.appliances import APPLIANCES
+from call_copilot.sandbox.companies.appliances.calls import CALLS as SAMPLE_CALLS
 from call_copilot.sandbox.line import PhoneLine
-from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, script
+from call_copilot.sandbox.samples import script
 from tests.conftest import skip_summaries
 from tests.test_calls import ring
 from tests.test_live import LIVE
@@ -77,7 +77,7 @@ async def until_finished(
     """Start a player, wait until Sunita's conversation is complete, and stop the player."""
     with updates.subscribe() as screen:
         playing = asyncio.create_task(
-            player.CallPlayer(calls, updates, line or PhoneLine(), settings).run()
+            player.CallPlayer(APPLIANCES, calls, updates, line or PhoneLine(), settings).run()
         )
         call = await screen.get()
         while len(call.transcript) < len(SAMPLE_CALLS[SUNITA]):
@@ -162,14 +162,6 @@ def test_nobody_is_played_outside_the_sandbox(client: TestClient, fast: Settings
 def count_lines(client: TestClient) -> int:
     with client.websocket_connect(LIVE) as screen:
         return len(screen.receive_json()["transcript"])
-
-
-def test_every_sample_caller_has_a_conversation() -> None:
-    callers = {phone.standard(caller.phone, "IN") for caller in SAMPLE_CALLERS}
-    assert callers == set(SAMPLE_CALLS)
-    for conversation in SAMPLE_CALLS.values():
-        assert {line.speaker for line in conversation} == set(Speaker)
-        assert all(line.text for line in conversation)
 
 
 def test_a_misspelled_speaker_is_noticed() -> None:

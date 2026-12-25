@@ -16,8 +16,6 @@ from call_copilot.directory import (
     Contact,
     Identity,
     NewRequest,
-    Outcome,
-    RequestKind,
     RequestStatus,
 )
 from call_copilot.hubspot import client as client_module
@@ -30,7 +28,7 @@ SUNITA = Identity(
 )
 REKHA = Identity(customer_id=6, name="Rekha Mehta", phone="+919000000005", email=None)
 VISIT = NewRequest(
-    kind=RequestKind.REPAIR,
+    kind="repair",
     order_number="HA1001",
     subject="Repair visit for Mixer grinder",
     notes="Problem: Doesn't turn",
@@ -79,9 +77,38 @@ async def test_a_form_becomes_a_ticket_of_a_new_contact(
     (request,), _ = await desk.history(SUNITA)
     assert request.reference == reference
     assert request.model_dump(exclude={"reference", "status", "opened_on"}) == VISIT.model_dump(
-        exclude={"opened_on"}
+        exclude={"opened_on", "extra"}
     )
     assert request.status is RequestStatus.OPEN
+
+
+async def test_a_ticket_also_gets_the_companys_own_fields(
+    hub: PretendHub, desk: HubSpotHelpDesk
+) -> None:
+    hub.describe("city_office", "City office", "enumeration", "select", pune="Pune", goa="Goa")
+    hub.describe("weight", "Weight", "number", "number")
+    hub.describe("hs_num_times_contacted", "Times contacted", "string", "text")
+    hub.describe("hs_ticket_priority", "Priority", "enumeration", "select", HIGH="High")
+    fields = await desk.ticket_fields()
+    assert [(field.name, field.type) for field in fields] == [
+        ("city_office", "choice"),
+        ("hs_ticket_priority", "choice"),
+    ]
+    assert fields[0].options == {"pune": "Pune", "goa": "Goa"}
+
+    # An extra field can't replace one of ours.
+    extra = {"city_office": "pune", "subject": "Something else"}
+    await desk.file_request(SUNITA, VISIT.model_copy(update={"extra": extra}), uuid4())
+    assert hub.only("tickets")["city_office"] == "pune"
+    assert hub.only("tickets")["subject"] == VISIT.subject
+
+
+async def test_a_linked_field_that_is_gone_does_not_stop_a_ticket(
+    hub: PretendHub, desk: HubSpotHelpDesk, caplog: pytest.LogCaptureFixture
+) -> None:
+    await desk.file_request(SUNITA, VISIT.model_copy(update={"extra": {"gone": "x"}}), uuid4())
+    assert hub.only("tickets")["subject"] == VISIT.subject
+    assert "refused the linked fields gone" in caplog.text
 
 
 async def test_nothing_is_filed_twice(hub: PretendHub, desk: HubSpotHelpDesk) -> None:
@@ -142,7 +169,7 @@ async def test_a_summary_becomes_a_call(hub: PretendHub, desk: HubSpotHelpDesk) 
         channel="Phone",
         summary="Heard <noise> & hung up",
         happened_on=today,
-        outcome=Outcome.FOLLOW_UP,
+        outcome="follow_up",
         promise="Call back",
         promise_on=today + timedelta(days=1),
     )
@@ -243,3 +270,13 @@ def test_the_call_goes_on_without_hubspot(
         call = client.post("/api/sandbox/calls", json={"phone": "9000000001"}).json()
     assert call["customer"]["orders"]
     assert "HubSpot isn't responding" in call["customer"]["problem"]
+
+
+async def test_a_missing_permission_is_named_and_nothing_else(
+    hub: PretendHub, desk: HubSpotHelpDesk, caplog: pytest.LogCaptureFixture
+) -> None:
+    hub.missing = "crm.objects.tickets.write"
+    with pytest.raises(CompanyDownError, match="may not do this"):
+        await desk.file_request(SUNITA, VISIT, uuid4())
+    assert "also needs one of: crm.objects.tickets.write" in caplog.text
+    assert "9000000001" not in caplog.text

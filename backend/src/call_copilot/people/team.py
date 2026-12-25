@@ -13,7 +13,7 @@ from call_copilot.database import Database
 from call_copilot.errors import BadValueError, ConflictError, NotFoundError
 from call_copilot.people.passwords import hash_password, temporary_password
 from call_copilot.people.sessions import Person, Sessions, check_new
-from call_copilot.people.tables import TEAM, PersonRow, Role, SessionRow
+from call_copilot.people.tables import PersonRow, Role, SessionRow, WorkspaceRow
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class Team:
         self._database = database
         self._sessions = sessions
 
-    async def everyone(self) -> list[Colleague]:
+    async def everyone(self, admin: Person) -> list[Colleague]:
         answered = (
             select(func.count())
             .where(CallRow.person_id == PersonRow.id, CallRow.answered_at.is_not(None))
@@ -51,7 +51,7 @@ class Team:
         )
         query = (
             select(PersonRow, answered)
-            .where(PersonRow.workspace_id == TEAM, PersonRow.email.is_not(None))
+            .where(PersonRow.workspace_id == admin.workspace_id, PersonRow.email.is_not(None))
             .order_by(PersonRow.active.desc(), PersonRow.name)
         )
         async with self._database.session() as session:
@@ -65,11 +65,14 @@ class Team:
         async with self._database.session() as session:
             return await session.scalar(admin) is not None
 
-    async def invite(self, name: str, email: str, role: Role) -> NewPassword:
+    async def invite(self, admin: Person, name: str, email: str, role: Role) -> NewPassword:
         """There is no invitation by email. The admin passes the temporary password on."""
-        return await self._new_password(await self.add(name, email, role))
+        person_id = await self.add(admin.workspace_id, name, email, role)
+        return await self._new_password(admin.workspace_id, person_id)
 
-    async def add(self, name: str, email: str, role: Role, password: str | None = None) -> int:
+    async def add(
+        self, workspace_id: int, name: str, email: str, role: Role, password: str | None = None
+    ) -> int:
         name, email = " ".join(name.split()), email.strip().lower()
         if not name:
             raise BadValueError("Fill in a name.")
@@ -79,7 +82,7 @@ class Team:
         if role is Role.VISITOR:
             raise BadValueError("Choose admin or support person.")
         row = PersonRow(
-            workspace_id=TEAM,
+            workspace_id=workspace_id,
             name=name,
             email=email,
             password_hash=await hash_password(password) if password else None,
@@ -90,19 +93,32 @@ class Team:
             async with self._database.begin() as session:
                 session.add(row)
         except IntegrityError:
-            raise ConflictError("Someone with this email is already in the team.") from None
+            raise ConflictError("Someone with this email already has an account.") from None
         log.info("person %s was added as %s", row.id, role)
         return row.id
 
-    async def make_admin(self, name: str, email: str, password: str) -> None:
+    async def workspace_of(self, company: str) -> int | None:
+        """The id of the team that looks after this company, if there is one."""
+        first = (
+            select(WorkspaceRow.id)
+            .where(WorkspaceRow.company == company, WorkspaceRow.expires_at.is_(None))
+            .order_by(WorkspaceRow.id)
+            .limit(1)
+        )
+        async with self._database.session() as session:
+            return await session.scalar(first)
+
+    async def make_admin(self, workspace_id: int, name: str, email: str, password: str) -> None:
         """For the command `add-admin`. It also helps an admin who forgot their password."""
         check_new(password)
         with_email = select(PersonRow).where(PersonRow.email == email.strip().lower())
         async with self._database.session() as session:
             known = await session.scalar(with_email)
         if known is None:
-            await self.add(name, email, Role.ADMIN, password)
+            await self.add(workspace_id, name, email, Role.ADMIN, password)
             return
+        if known.workspace_id != workspace_id:
+            raise ConflictError("This email already belongs to an account at another company.")
         await self._sessions.set_password(known.id, password, temporary=False)
         async with self._database.begin() as session:
             row = await session.get_one(PersonRow, known.id)
@@ -112,10 +128,10 @@ class Team:
         """Also ends the person's sessions. They choose their own password at the next sign-in."""
         if person_id == admin.id:
             raise ConflictError("Change your own password on the account page.")
-        return await self._new_password(person_id)
+        return await self._new_password(admin.workspace_id, person_id)
 
-    async def _new_password(self, person_id: int) -> NewPassword:
-        await self._find(person_id)
+    async def _new_password(self, workspace_id: int, person_id: int) -> NewPassword:
+        await self._find(workspace_id, person_id)
         password = temporary_password()
         await self._sessions.set_password(person_id, password, temporary=True)
         log.info("person %s got a temporary password", person_id)
@@ -127,7 +143,7 @@ class Team:
             raise ConflictError("You can't change your own role or switch yourself off.")
         if role is Role.VISITOR:
             raise BadValueError("Choose admin or support person.")
-        await self._find(person_id)
+        await self._find(admin.workspace_id, person_id)
         async with self._database.begin() as session:
             row = await session.get_one(PersonRow, person_id)
             row.role, row.active = role, active
@@ -141,8 +157,8 @@ class Team:
                     call.status, call.ended_at = CallStatus.ENDED, datetime.now(UTC)
         log.info("person %s is now %s, active: %s", person_id, role, active)
 
-    async def _find(self, person_id: int) -> None:
+    async def _find(self, workspace_id: int, person_id: int) -> None:
         async with self._database.session() as session:
             row = await session.get(PersonRow, person_id)
-        if row is None or row.workspace_id != TEAM:
+        if row is None or row.workspace_id != workspace_id:
             raise NotFoundError("There is no such person in the team.")

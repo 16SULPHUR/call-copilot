@@ -91,7 +91,7 @@ export function Palette({ pages, commands, onClose }: Props) {
           aria-expanded="true"
           aria-controls="choices"
           aria-activedescendant={choices[current] && `choice-${current}`}
-          placeholder="A name, an order number, or what somebody said"
+          placeholder="A name, a number, or what somebody said"
           autoComplete="off"
           value={text}
           onChange={(event) => {

@@ -7,15 +7,26 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
+from call_copilot.actions.tables import ActionRow
+from call_copilot.actions.view import (
+    DoneAction,
+    PossibleAction,
+    describe_done,
+    possible_actions,
+)
 from call_copilot.calls import phone
 from call_copilot.calls.reasons import Reason, likely_reasons
 from call_copilot.calls.tables import CallRow, CallStatus, LineRow, Speaker
+from call_copilot.company.profile import Profile
+from call_copilot.company.words import present
 from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.directory import Customer, CustomerDirectory, CustomerMatch
 from call_copilot.forms.drafts import Draft, describe, newest_draft
+from call_copilot.policies.tables import PolicyRow
+from call_copilot.policies.view import PolicyNote, chosen_item, describe_policies
 from call_copilot.wrapup.summary import Summary, describe_summary
-from call_copilot.wrapup.tables import SummaryRow
+from call_copilot.wrapup.tables import SummaryRow, SummaryStatus
 
 
 class Caller(StrEnum):
@@ -61,6 +72,9 @@ class Call(BaseModel):
     likely_reasons: list[Reason]
     transcript: list[Line]  # in the order it was said
     draft: Draft | None  # the newest form of this call: being filled in, approved or discarded
+    policies: list[PolicyNote]  # all of the company, each with whether the AI pointed at it
+    actions: list[PossibleAction]  # what one click could do now
+    done: list[DoneAction]  # what was done with one click during this call
     summary: Summary | None  # only after an answered call
     ai_problem: str | None  # why the AI isn't filling anything in, if it isn't
 
@@ -69,6 +83,7 @@ async def describe_call(
     row: CallRow,
     database: Database,
     directory: CustomerDirectory,
+    profile: Profile,
     settings: Settings,
     ai_problem: str | None = None,
 ) -> Call:
@@ -80,8 +95,13 @@ async def describe_call(
         transcript = [Line.model_validate(line) for line in await session.scalars(said)]
         draft = await newest_draft(session, row.id)
         summary = await session.get(SummaryRow, row.id)
+        pointed_at = select(PolicyRow).where(PolicyRow.call_id == row.id)
+        policies = list(await session.scalars(pointed_at))
+        clicked = select(ActionRow).where(ActionRow.call_id == row.id).order_by(ActionRow.done_at)
+        done = list(await session.scalars(clicked))
     today = settings.today()
     if customer:
+        customer = present(customer, profile, today)
         caller = Caller.KNOWN
     elif row.phone is None:
         caller = Caller.HIDDEN
@@ -89,6 +109,9 @@ async def describe_call(
         caller = Caller.SHARED
     else:
         caller = Caller.UNKNOWN
+    working_on_it = row.answered_at and (
+        row.status is not CallStatus.ENDED or (summary and summary.status is SummaryStatus.OPEN)
+    )
     return Call(
         id=row.id,
         status=row.status,
@@ -99,9 +122,14 @@ async def describe_call(
         caller=caller,
         same_number=same_number,
         customer=customer,
-        likely_reasons=likely_reasons(customer, today) if customer else [],
+        likely_reasons=likely_reasons(customer, profile, today) if customer else [],
         transcript=transcript,
-        draft=describe(draft, customer, today) if draft else None,
-        summary=describe_summary(summary) if summary else None,
+        draft=describe(draft, customer, profile, today) if draft else None,
+        policies=describe_policies(profile, policies, customer, chosen_item(profile, draft), today),
+        actions=possible_actions(profile, customer, directory.effects, done, today)
+        if working_on_it
+        else [],
+        done=describe_done(done),
+        summary=describe_summary(summary, profile) if summary else None,
         ai_problem=ai_problem,
     )

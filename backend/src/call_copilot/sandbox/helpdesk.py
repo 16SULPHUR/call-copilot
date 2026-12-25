@@ -19,6 +19,7 @@ from call_copilot.directory import (
     OpenWork,
     RequestStatus,
     ServiceRequest,
+    TicketField,
 )
 from call_copilot.sandbox.tables import ContactRow, RequestRow
 
@@ -26,10 +27,15 @@ from call_copilot.sandbox.tables import ContactRow, RequestRow
 class SandboxHelpDesk:
     """Has every method of `HelpDesk`, so it can be used wherever one is expected."""
 
+    name = "the built-in help desk"
+
     def __init__(self, database: Database, workspace_id: int) -> None:
         self._database = database
         # Every query below must filter by this. It keeps the visitors of the demo apart.
         self._workspace = workspace_id
+
+    async def ticket_fields(self) -> list[TicketField]:
+        return []  # it was made for our forms, so there is nothing else to fill in
 
     async def history(self, who: Identity) -> tuple[list[ServiceRequest], list[Contact]]:
         """The customer's requests and earlier contact, both with the newest first."""
@@ -89,7 +95,7 @@ class SandboxHelpDesk:
                 customer_id=who.customer_id,
                 status=RequestStatus.OPEN,
                 submission=submission,
-                **request.model_dump(),
+                **request.model_dump(exclude={"extra"}),  # our own help desk has no extra fields,
             )
             session.add(row)
             return row.reference

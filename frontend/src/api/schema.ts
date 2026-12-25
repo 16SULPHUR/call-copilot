@@ -165,6 +165,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_company_get"];
+        put?: never;
+        /** Change */
+        post: operations["change_api_company_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/company/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset */
+        post: operations["reset_api_company_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/company/ticket-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ticket Fields
+         * @description The fields that the company's own help desk has, so a form can fill them in as well.
+         */
+        get: operations["ticket_fields_api_company_ticket_fields_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -471,6 +526,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calls/{call_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Do */
+        post: operations["do_api_calls__call_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/callers": {
         parameters: {
             query?: never;
@@ -509,10 +581,32 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Action
+         * @description Something the support person can do with one click, and a second one to confirm.
+         */
+        Action: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Allowed If */
+            allowed_if: components["schemas"]["Condition"][];
+            /** Warning */
+            warning: string;
+            /** Done */
+            done: string;
+            effect: components["schemas"]["Effect"];
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["FactChange"][];
+        };
         /** AppInfo */
         AppInfo: {
-            /** Company Name */
-            company_name: string;
+            /** Samples */
+            samples: components["schemas"]["SampleChoice"][];
             /** Sandbox */
             sandbox: boolean;
             /** Demo */
@@ -522,7 +616,8 @@ export interface components {
         };
         /** ApprovedForm */
         ApprovedForm: {
-            kind: components["schemas"]["RequestKind"];
+            /** Kind */
+            kind: string;
             /** Values */
             values: {
                 [key: string]: string;
@@ -566,6 +661,12 @@ export interface components {
             /** Transcript */
             transcript: components["schemas"]["Line"][];
             draft: components["schemas"]["Draft"] | null;
+            /** Policies */
+            policies: components["schemas"]["PolicyNote"][];
+            /** Actions */
+            actions: components["schemas"]["PossibleAction"][];
+            /** Done */
+            done: components["schemas"]["DoneAction"][];
             summary: components["schemas"]["Summary"] | null;
             /** Ai Problem */
             ai_problem: string | null;
@@ -587,6 +688,25 @@ export interface components {
             /** Active */
             active: boolean;
         };
+        /**
+         * Check
+         * @description What the policy says about one thing the customer has.
+         */
+        Check: {
+            /** Title */
+            title: string;
+            /** Number */
+            number: string;
+            /** Holds */
+            holds: boolean;
+            /** Because */
+            because: string;
+        };
+        /** ChosenCompany */
+        ChosenCompany: {
+            /** Company */
+            company: string;
+        };
         /** ChosenCustomer */
         ChosenCustomer: {
             /** Customer Id */
@@ -594,7 +714,8 @@ export interface components {
         };
         /** ChosenForm */
         ChosenForm: {
-            kind: components["schemas"]["RequestKind"];
+            /** Kind */
+            kind: string;
         };
         /** Colleague */
         Colleague: {
@@ -620,6 +741,41 @@ export interface components {
              */
             calls: number;
         };
+        /** CompanyPage */
+        CompanyPage: {
+            profile: components["schemas"]["Profile"];
+            /** Version */
+            version: number;
+            /** Own */
+            own: boolean;
+            /** May Change */
+            may_change: boolean;
+            /** Help Desk */
+            help_desk: string;
+        };
+        /** Condition */
+        Condition: {
+            /** Fact */
+            fact: string;
+            how: components["schemas"]["How"];
+            /**
+             * Values
+             * @default []
+             */
+            values: string[];
+            /** Days */
+            days?: number | null;
+        };
+        /**
+         * ConfirmedAction
+         * @description Sent after the second click. What it does is in the company's settings, not in here.
+         */
+        ConfirmedAction: {
+            /** Name */
+            name: string;
+            /** Order Number */
+            order_number: string;
+        };
         /**
          * Contact
          * @description An earlier call, email or message. The last three are known for calls summed up here.
@@ -634,7 +790,8 @@ export interface components {
              * Format: date
              */
             happened_on: string;
-            outcome?: components["schemas"]["Outcome"] | null;
+            /** Outcome */
+            outcome?: string | null;
             /** Promise */
             promise?: string | null;
             /** Promise On */
@@ -716,6 +873,20 @@ export interface components {
             /** Done */
             done: boolean;
         };
+        /** DoneAction */
+        DoneAction: {
+            /** Label */
+            label: string;
+            /** Order Number */
+            order_number: string;
+            /** Result */
+            result: string;
+            /**
+             * Done At
+             * Format: date-time
+             */
+            done_at: string;
+        };
         /** Draft */
         Draft: {
             /**
@@ -723,7 +894,10 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            kind: components["schemas"]["RequestKind"];
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
             chosen_by: components["schemas"]["Source"];
             status: components["schemas"]["DraftStatus"];
             /** Fields */
@@ -768,16 +942,124 @@ export interface components {
             value: string | null;
         };
         /**
+         * Effect
+         * @description What an action does in the company's system. The company chooses the words and the rules, but
+         *     each kind of change has to be programmed once for every system.
+         * @enum {string}
+         */
+        Effect: "cancel" | "update";
+        /**
+         * Ending
+         * @description What an outcome means for us. A company words its own outcomes, but each is one of these.
+         * @enum {string}
+         */
+        Ending: "done" | "ours" | "theirs" | "open";
+        /**
+         * Fact
+         * @description One more thing we know about an order, or about each item of it.
+         */
+        Fact: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** @default date */
+            type: components["schemas"]["FactType"];
+            /**
+             * Of Item
+             * @default false
+             */
+            of_item: boolean;
+            /**
+             * Show
+             * @default true
+             */
+            show: boolean;
+        };
+        /**
+         * FactChange
+         * @description What is known afterwards: a text, or a day counted from today. Neither: it is forgotten.
+         */
+        FactChange: {
+            /** Fact */
+            fact: string;
+            /** Value */
+            value?: string | null;
+            /** Days */
+            days?: number | null;
+        };
+        /**
+         * FactType
+         * @enum {string}
+         */
+        FactType: "date" | "text";
+        /** Field */
+        Field: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            type: components["schemas"]["FieldType"];
+            /** Meaning */
+            meaning: string;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["Option"][];
+            /**
+             * Due
+             * @default false
+             */
+            due: boolean;
+            /** Ticket Field */
+            ticket_field?: string | null;
+            /**
+             * Needs Quote
+             * @default true
+             */
+            needs_quote: boolean;
+            said_by?: components["schemas"]["Speaker"] | null;
+        };
+        /**
          * FieldType
          * @enum {string}
          */
-        FieldType: "product" | "choice" | "date" | "time" | "text";
+        FieldType: "item" | "choice" | "date" | "time" | "text";
         /** FinishedSummary */
         FinishedSummary: {
             /** Values */
             values: {
                 [key: string]: string;
             };
+        };
+        /** Form */
+        Form: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Use When */
+            use_when: string;
+            /** Fields */
+            fields: components["schemas"]["Field"][];
+            /** Subject */
+            subject: string;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+            /**
+             * Show Facts
+             * @default []
+             */
+            show_facts: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -789,6 +1071,11 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * How
+         * @enum {string}
+         */
+        How: "is" | "is_not" | "passed" | "last_days" | "longer_ago" | "next_days" | "ahead" | "known";
         /** IncomingCall */
         IncomingCall: {
             /** Phone */
@@ -855,6 +1142,15 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** NewProfile */
+        NewProfile: {
+            /** Version */
+            version: number;
+            /** Profile */
+            profile: {
+                [key: string]: unknown;
+            };
+        };
         /** OpenedCall */
         OpenedCall: {
             /** Handled By */
@@ -868,24 +1164,39 @@ export interface components {
             /** Label */
             label: string;
         };
-        /** Order */
+        /**
+         * Order
+         * @description Something the customer has from the company: an order, a connection, a booking.
+         *
+         *     What exactly, and which facts are known about it, differs from company to company. The company's
+         *     profile names them. A day is written as 2026-01-31. A fact that nobody knows is left out.
+         */
         Order: {
             /** Number */
             number: string;
-            /** Bought Through */
-            bought_through: string;
-            status: components["schemas"]["OrderStatus"];
+            /** Status */
+            status: string;
             /**
-             * Placed On
+             * Started On
              * Format: date
              */
-            placed_on: string;
-            /** Promised On */
-            promised_on: string | null;
-            /** Delivered On */
-            delivered_on: string | null;
+            started_on: string;
+            /** Facts */
+            facts: {
+                [key: string]: string;
+            };
             /** Items */
             items: components["schemas"]["OrderItem"][];
+            /**
+             * Line
+             * @default
+             */
+            line: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
         };
         /** OrderItem */
         OrderItem: {
@@ -895,23 +1206,32 @@ export interface components {
             quantity: number;
             /** Price Paise */
             price_paise: number;
-            /** Warranty Until */
-            warranty_until: string | null;
+            /** Facts */
+            facts: {
+                [key: string]: string;
+            };
+            /**
+             * Details
+             * @default
+             */
+            details: string;
         };
-        /**
-         * OrderStatus
-         * @enum {string}
-         */
-        OrderStatus: "placed" | "shipped" | "delivered" | "returned" | "cancelled";
-        /**
-         * Outcome
-         * @description How a call ended.
-         * @enum {string}
-         */
-        Outcome: "solved" | "follow_up" | "customer" | "unsolved";
+        /** Outcome */
+        Outcome: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Meaning */
+            meaning: string;
+            ending: components["schemas"]["Ending"];
+        };
         /** OutcomeCount */
         OutcomeCount: {
-            outcome: components["schemas"]["Outcome"];
+            /** Outcome */
+            outcome: string;
+            /** Label */
+            label: string;
             /** Calls */
             calls: number;
         };
@@ -962,8 +1282,10 @@ export interface components {
             handled_by: string;
             /** Summary */
             summary: string | null;
-            outcome: components["schemas"]["Outcome"] | null;
-            request_kind: components["schemas"]["RequestKind"] | null;
+            /** Outcome */
+            outcome: string | null;
+            /** Request Kind */
+            request_kind: string | null;
             /** Reference */
             reference: string | null;
         };
@@ -981,6 +1303,95 @@ export interface components {
             /** Calls */
             calls: number;
         };
+        /**
+         * Policy
+         * @description A rule of the company, shown word for word. See policies/view.py for who decides what.
+         */
+        Policy: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Use When */
+            use_when: string;
+            /** Text */
+            text: string;
+            /**
+             * Holds If
+             * @default []
+             */
+            holds_if: components["schemas"]["Condition"][];
+            /**
+             * Yes
+             * @default Allowed
+             */
+            yes: string;
+            /**
+             * No
+             * @default Not allowed
+             */
+            no: string;
+        };
+        /**
+         * PolicyNote
+         * @description The text itself isn't in here. The screen already has it, as part of the company.
+         */
+        PolicyNote: {
+            /** Name */
+            name: string;
+            /** Quote */
+            quote: string | null;
+            /** Line */
+            line: number | null;
+            /** Checks */
+            checks: components["schemas"]["Check"][];
+        };
+        /**
+         * PossibleAction
+         * @description A button. The warning is shown before it really happens.
+         */
+        PossibleAction: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Order Number */
+            order_number: string;
+            /** Warning */
+            warning: string;
+        };
+        /** Profile */
+        Profile: {
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            things: components["schemas"]["Things"];
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: components["schemas"]["ReasonRule"][];
+            /** Forms */
+            forms: components["schemas"]["Form"][];
+            /** Outcomes */
+            outcomes: components["schemas"]["Outcome"][];
+            /**
+             * Ai Notes
+             * @default []
+             */
+            ai_notes: string[];
+            /**
+             * Policies
+             * @default []
+             */
+            policies: components["schemas"]["Policy"][];
+            /**
+             * Actions
+             * @default []
+             */
+            actions: components["schemas"]["Action"][];
+        };
         /** Reason */
         Reason: {
             urgency: components["schemas"]["Urgency"];
@@ -990,15 +1401,28 @@ export interface components {
             detail: string;
         };
         /**
-         * RequestKind
-         * @enum {string}
+         * ReasonRule
+         * @description If all conditions are true, this is a likely reason for the call.
          */
-        RequestKind: "return" | "repair" | "complaint" | "callback";
+        ReasonRule: {
+            urgency: components["schemas"]["Urgency"];
+            /** When */
+            when: components["schemas"]["Condition"][];
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+        };
         /**
          * RequestStatus
          * @enum {string}
          */
         RequestStatus: "open" | "in_progress" | "closed";
+        /** Reset */
+        Reset: {
+            /** Version */
+            version: number;
+        };
         /**
          * Role
          * @enum {string}
@@ -1024,13 +1448,26 @@ export interface components {
             can_talk: boolean;
         };
         /**
+         * SampleChoice
+         * @description A made-up company that a visitor can try.
+         */
+        SampleChoice: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+        };
+        /**
          * ServiceRequest
          * @description Something the company has to do for the customer, such as a repair visit.
          */
         ServiceRequest: {
             /** Reference */
             reference: string;
-            kind: components["schemas"]["RequestKind"] | null;
+            /** Kind */
+            kind: string | null;
             status: components["schemas"]["RequestStatus"];
             /** Subject */
             subject: string;
@@ -1069,6 +1506,18 @@ export interface components {
             /** Order Number */
             order_number: string;
         };
+        /**
+         * State
+         * @description What can be the matter with an order.
+         */
+        State: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+            /** Line */
+            line: string;
+        };
         /** Summary */
         Summary: {
             status: components["schemas"]["SummaryStatus"];
@@ -1082,6 +1531,53 @@ export interface components {
          * @enum {string}
          */
         SummaryStatus: "open" | "saved" | "skipped";
+        /**
+         * Things
+         * @description What the company's customers have from it. The code calls them orders and items.
+         */
+        Things: {
+            /** One */
+            one: string;
+            /** Many */
+            many: string;
+            /** Item */
+            item: string;
+            /** Started */
+            started: string;
+            /**
+             * Price Note
+             * @default
+             */
+            price_note: string;
+            /** Example */
+            example: string;
+            /** States */
+            states: components["schemas"]["State"][];
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+        };
+        /**
+         * TicketField
+         * @description A field that the company's help desk has on its tickets, which one of our forms can fill.
+         */
+        TicketField: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "choice" | "date" | "text";
+            /**
+             * Options
+             * @default {}
+             */
+            options: {
+                [key: string]: string;
+            };
+        };
         /**
          * Todo
          * @description Something we owe a customer: a promise from a call, or an open request.
@@ -1106,7 +1602,7 @@ export interface components {
         };
         /**
          * Urgency
-         * @description Listed from most to least urgent. The sorting below relies on this order.
+         * @description Listed from most to least urgent. calls/reasons.py relies on this order.
          * @enum {string}
          */
         Urgency: "problem" | "open" | "info";
@@ -1232,7 +1728,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChosenCompany"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1241,6 +1741,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1413,6 +1922,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_company_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyPage"];
+                };
+            };
+        };
+    };
+    change_api_company_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProfile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_api_company_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reset"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticket_fields_api_company_ticket_fields_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketField"][];
                 };
             };
         };
@@ -1980,6 +2595,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    do_api_calls__call_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmedAction"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

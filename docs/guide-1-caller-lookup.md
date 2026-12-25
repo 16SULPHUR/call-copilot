@@ -46,7 +46,7 @@ then open the others when `ring` uses them.
 | [calls/phone.py](../backend/src/call_copilot/calls/phone.py) | Put data into one standard form **before** comparing it |
 | [directory.py](../backend/src/call_copilot/directory.py) | A `Protocol` is a list of questions we may ask the company. `service.py` knows only this list, not where the answers come from |
 | [sandbox/directory.py](../backend/src/call_copilot/sandbox/directory.py) | The made-up company's answers. For a real company, you would write another file like this one. [Guide 5](guide-5-shopify.md) does that for Shopify |
-| [calls/reasons.py](../backend/src/call_copilot/calls/reasons.py) | "4 days late" is arithmetic, so it needs no AI. Each rule is a small function |
+| [calls/reasons.py](../backend/src/call_copilot/calls/reasons.py) | "4 days late" is arithmetic, so it needs no AI. Rules that every company needs are small functions. The rest are in its profile, see [guide 9](guide-9-a-company-is-data.md) |
 | [calls/tables.py](../backend/src/call_copilot/calls/tables.py) | Why the "one call at a time" rule is in the database and not in Python |
 
 Two details in `service.py` are worth a second look:
@@ -59,7 +59,7 @@ Two details in `service.py` are worth a second look:
 
 | Read | The idea to take away |
 |---|---|
-| `_announce` in [calls/service.py](../backend/src/call_copilot/calls/service.py) | Two changes close together must not arrive in the wrong order |
+| `announce` in [calls/service.py](../backend/src/call_copilot/calls/service.py) | Two changes close together must not arrive in the wrong order |
 | [calls/updates.py](../backend/src/call_copilot/calls/updates.py) | Each open screen has its own waiting line |
 | `live` in [api/calls.py](../backend/src/call_copilot/api/calls.py) | A connection that stays open, so the backend can speak first |
 

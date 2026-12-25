@@ -3,7 +3,7 @@
 import { act, render, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { vi } from "vitest";
-import type { Call, Customer, Draft, DraftField, Line, Me, Overview, PastCall, Summary } from "../src/api/backend.ts";
+import type { Call, Company, Customer, Draft, DraftField, FormField, Line, Me, Overview, PastCall, Summary } from "../src/api/backend.ts";
 import { App } from "../src/App.tsx";
 import { navigate } from "../src/router.ts";
 
@@ -119,6 +119,91 @@ export const tess: Me = {
   must_change_password: false,
 };
 
+const shop = { key: "appliances", name: "Test Shop", about: "a shop" };
+
+function makeForm(kind: string, label: string): Company["profile"]["forms"][number] {
+  const notes = { ...plainField, name: "notes", label: "Notes", meaning: "Anything else" };
+  return { kind, label, use_when: "Sometimes", fields: [notes], subject: label, fallback: false, show_facts: [] };
+}
+
+const plainField: Omit<FormField, "name" | "label" | "meaning"> = {
+  type: "text",
+  required: false,
+  options: [],
+  due: false,
+  ticket_field: null,
+  needs_quote: true,
+  said_by: null,
+};
+
+/** How the test shop works. Every form has only a field for notes. */
+export const company: Company = {
+  version: 3,
+  own: false,
+  may_change: true,
+  help_desk: "HubSpot",
+  profile: {
+    name: "Test Shop",
+    about: "a shop",
+    things: {
+      one: "order",
+      many: "orders",
+      item: "product",
+      started: "Ordered",
+      price_note: "",
+      example: "HA1002",
+      states: [
+        { value: "placed", label: "Placed", line: "Placed" },
+        { value: "delivered", label: "Delivered", line: "Delivered" },
+      ],
+      facts: [{ name: "delivered_on", label: "Delivered", type: "date", of_item: false, show: false }],
+    },
+    reasons: [],
+    forms: [
+      makeForm("return", "Return"),
+      makeForm("repair", "Technician visit"),
+      makeForm("complaint", "Complaint"),
+      makeForm("callback", "Call back"),
+    ],
+    outcomes: [
+      { value: "solved", label: "Solved", meaning: "Done", ending: "done" },
+      { value: "follow_up", label: "We follow up", meaning: "Not done", ending: "ours" },
+    ],
+    ai_notes: [],
+    policies: [
+      {
+        name: "returns",
+        title: "Returns within 10 days",
+        use_when: "They want to send it back",
+        text: "It can go back within 10 days.",
+        holds_if: [{ fact: "status", how: "is", values: ["delivered"], days: null }],
+        yes: "Can go back",
+        no: "Can't go back",
+      },
+      {
+        name: "refunds",
+        title: "How long a refund takes",
+        use_when: "They ask for their money",
+        text: "Up to 7 working days.",
+        holds_if: [],
+        yes: "Allowed",
+        no: "Not allowed",
+      },
+    ],
+    actions: [
+      {
+        name: "cancel",
+        label: "Cancel order",
+        allowed_if: [{ fact: "status", how: "is", values: ["placed"], days: null }],
+        warning: "Order {number} will be cancelled.",
+        done: "Order {number} is cancelled.",
+        effect: "cancel",
+        changes: [],
+      },
+    ],
+  },
+};
+
 /** Replies by address, or by "POST /address". A test can add or replace one. Anything else gets an empty success. */
 export const replies = new Map<string, () => Response>();
 
@@ -136,6 +221,8 @@ export function resetBackend() {
   replies.clear();
   setInfo({});
   replies.set("/api/session", () => Response.json(tess));
+  replies.set("/api/company", () => Response.json(company));
+  replies.set("/api/company/ticket-fields", () => Response.json([]));
   replies.set("/api/overview", () => Response.json(overview));
   replies.set("/api/sandbox/callers", () =>
     Response.json({
@@ -149,7 +236,7 @@ export function resetBackend() {
 }
 
 export function setInfo(changes: object) {
-  const info = { company_name: "Test Shop", sandbox: true, demo: true, needs_admin: false, ...changes };
+  const info = { samples: [shop], sandbox: true, demo: true, needs_admin: false, ...changes };
   replies.set("/api/info", () => Response.json(info));
 }
 
@@ -194,12 +281,12 @@ export const asha: Customer = {
   orders: [
     {
       number: "HA1",
-      bought_through: "Website",
       status: "shipped",
-      placed_on: "2026-06-01",
-      promised_on: "2026-06-10",
-      delivered_on: null,
-      items: [{ title: "Kettle", quantity: 2, price_paise: 174950, warranty_until: null }],
+      started_on: "2026-06-01",
+      facts: { promised_on: "2026-06-10" },
+      line: "Shipped, promised by 10 Jun 2026",
+      details: "HA1 · Ordered 1 Jun 2026 · Bought through Website",
+      items: [{ title: "Kettle", quantity: 2, price_paise: 174950, facts: {}, details: "" }],
     },
   ],
   requests: [
@@ -259,7 +346,7 @@ export const overview: Overview = {
     missed: day === "12" ? 1 : 0,
   })),
   talk_seconds: 4000,
-  outcomes: [{ outcome: "solved", calls: 7 }],
+  outcomes: [{ outcome: "solved", label: "Solved", calls: 7 }],
   people: [],
   fields_saved: 40,
   fields_by_ai: 38,
@@ -297,6 +384,9 @@ export function makeCall(changes: Partial<Call> = {}): Call {
     transcript: [],
     draft: null,
     summary: null,
+    policies: [],
+    actions: [],
+    done: [],
     ai_problem: null,
     ...changes,
   };
@@ -340,11 +430,12 @@ export function makeDraft(
   return {
     id: "draft-1",
     kind: "complaint",
+    label: "Complaint",
     chosen_by: "ai",
     status: "open",
     fields: [
       makeField("topic", "Topic", { type: "choice", required: true, options: topics, ...fields.topic }),
-      makeField("product", "Product", { type: "product", options: [kettle], ...fields.product }),
+      makeField("product", "Product", { type: "item", options: [kettle], ...fields.product }),
       makeField("wish", "Customer wants", { required: true, ...fields.wish }),
       makeField("call_on", "Call back on", { type: "date", ...fields.call_on }),
     ],

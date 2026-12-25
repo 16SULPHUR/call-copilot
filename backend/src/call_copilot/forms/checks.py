@@ -14,10 +14,10 @@ from datetime import date, time, timedelta
 from pydantic import BaseModel
 
 from call_copilot.calls.tables import LineRow, Speaker
-from call_copilot.directory import Customer, RequestKind
+from call_copilot.directory import Customer
 from call_copilot.errors import BadValueError
 from call_copilot.forms.days import names_day
-from call_copilot.forms.definitions import Field, FieldType, field_named, options_for, products
+from call_copilot.forms.definitions import Field, FieldType, field_named, items, options_for
 from call_copilot.forms.words import words_of
 
 LONGEST_TEXT = 500
@@ -32,11 +32,19 @@ class Change(BaseModel):
     value: str | None  # None: the customer took it back, so empty the field
 
 
+class Mention(BaseModel):
+    """The AI points at a policy of the company."""
+
+    policy: str
+    quote: str
+
+
 class Suggestion(BaseModel):
     """The AI's answer after reading the conversation."""
 
-    form: RequestKind | None  # None: nothing to fill in yet
+    form: str | None  # None: nothing to fill in yet
     changes: list[Change]
+    policies: list[Mention] = []
 
 
 @dataclass(frozen=True)
@@ -51,7 +59,7 @@ def tidy(field: Field, value: str, customer: Customer | None, today: date) -> st
     """The value in the form we store, or an error that says what is wrong with it."""
     value = " ".join(value.split())
     match field.type:
-        case FieldType.PRODUCT | FieldType.CHOICE:
+        case FieldType.ITEM | FieldType.CHOICE:
             if value not in [option.value for option in options_for(field, customer)]:
                 raise BadValueError(f"{field.label}: pick one from the list.")
         case FieldType.DATE:
@@ -92,8 +100,8 @@ def check_changes(
             dropped.append(f"{field.name}: nobody said that")
             continue
         proposed = change.value
-        if proposed and field.type is FieldType.PRODUCT:
-            proposed = _full_product(proposed, customer)
+        if proposed and field.type is FieldType.ITEM:
+            proposed = _full_item(proposed, customer)
         if proposed and field.type is FieldType.TEXT:
             proposed = with_dates(proposed, today)
         try:
@@ -131,14 +139,14 @@ def with_dates(text: str, today: date) -> str:
     return re.sub(maybe + r"\b(?P<word>yesterday|today|tomorrow)\b", replace, text, flags=re.I)
 
 
-def _full_product(value: str, customer: Customer | None) -> str:
+def _full_item(value: str, customer: Customer | None) -> str:
     """Adds the order number if the AI left it out: "Iron" becomes "HA0990 Iron".
 
     Only when a single product has that name. With two, we would be guessing.
     """
     matches = [
         full
-        for full, (_, item) in products(customer).items()
+        for full, (_, item) in items(customer).items()
         if words_of(item.title) == words_of(value)
     ]
     return matches[0] if len(matches) == 1 else value

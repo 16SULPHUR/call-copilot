@@ -7,18 +7,18 @@ from datetime import date, timedelta
 
 import pytest
 
-from call_copilot.calls.reasons import SHOW_AT_MOST, Urgency, likely_reasons
+from call_copilot.calls.reasons import SHOW_AT_MOST, likely_reasons
+from call_copilot.company.profile import Urgency
 from call_copilot.directory import (
     Contact,
     Customer,
     Order,
     OrderItem,
-    OrderStatus,
-    Outcome,
-    RequestKind,
     RequestStatus,
     ServiceRequest,
+    facts,
 )
+from call_copilot.sandbox.companies.appliances.profile import PROFILE
 
 TODAY = date(2026, 6, 15)
 
@@ -46,24 +46,24 @@ def customer(
 
 
 def order(
-    status: OrderStatus,
+    status: str,
     promised: int = 0,
     delivered: int | None = None,
     warranty: int | None = None,
 ) -> Order:
     return Order(
         number="HA1",
-        bought_through="Website",
         status=status,
-        placed_on=day(-400),
-        promised_on=day(promised),
-        delivered_on=None if delivered is None else day(delivered),
+        started_on=day(-400),
+        facts=facts(
+            promised_on=day(promised), delivered_on=None if delivered is None else day(delivered)
+        ),
         items=[
             OrderItem(
                 title="Kettle",
                 quantity=1,
                 price_paise=100,
-                warranty_until=None if warranty is None else day(warranty),
+                facts=facts(warranty_until=None if warranty is None else day(warranty)),
             )
         ],
     )
@@ -72,7 +72,7 @@ def order(
 def refund(due: int | None, status: RequestStatus = RequestStatus.OPEN) -> ServiceRequest:
     return ServiceRequest(
         reference="RQ1",
-        kind=RequestKind.RETURN,
+        kind="return",
         status=status,
         subject="Refund for kettle",
         notes="It leaked.",
@@ -88,7 +88,7 @@ def contact(days_ago: int) -> Contact:
     )
 
 
-def call(days_ago: int, outcome: Outcome, promise: str | None, due: int | None = None) -> Contact:
+def call(days_ago: int, outcome: str, promise: str | None, due: int | None = None) -> Contact:
     return contact(days_ago).model_copy(
         update={
             "outcome": outcome,
@@ -99,7 +99,7 @@ def call(days_ago: int, outcome: Outcome, promise: str | None, due: int | None =
 
 
 def titles(person: Customer) -> list[str]:
-    return [reason.title for reason in likely_reasons(person, TODAY)]
+    return [reason.title for reason in likely_reasons(person, PROFILE, TODAY)]
 
 
 @pytest.mark.parametrize(
@@ -107,16 +107,16 @@ def titles(person: Customer) -> list[str]:
     [(1, []), (0, []), (-1, ["Delivery is 1 day late"]), (-4, ["Delivery is 4 days late"])],
 )
 def test_an_order_is_late_only_after_the_promised_day(promised: int, expected: list[str]) -> None:
-    assert titles(customer(orders=[order(OrderStatus.SHIPPED, promised)])) == expected
+    assert titles(customer(orders=[order("shipped", promised)])) == expected
 
 
 def test_an_order_without_a_promised_day_is_never_late() -> None:
-    unknown = order(OrderStatus.SHIPPED).model_copy(update={"promised_on": None})
+    unknown = order("shipped").model_copy(update={"facts": {}})
     assert titles(customer(orders=[unknown])) == []
 
 
-@pytest.mark.parametrize("status", [OrderStatus.CANCELLED, OrderStatus.RETURNED])
-def test_a_cancelled_or_returned_order_is_never_late(status: OrderStatus) -> None:
+@pytest.mark.parametrize("status", ["cancelled", "returned"])
+def test_a_cancelled_or_returned_order_is_never_late(status: str) -> None:
     assert titles(customer(orders=[order(status, promised=-50)])) == []
 
 
@@ -144,7 +144,7 @@ def test_repeated_contact_needs_two_recent_ones() -> None:
     assert titles(customer(contacts=[contact(1), contact(7)])) == [
         "Contacted us twice in the last 7 days"
     ]
-    three = likely_reasons(customer(contacts=[contact(1), contact(2), contact(3)]), TODAY)
+    three = likely_reasons(customer(contacts=[contact(1), contact(2), contact(3)]), PROFILE, TODAY)
     assert three[0].title == "Contacted us 3 times in the last 7 days"
     assert three[0].detail == "Last time: Called 1 days ago"
 
@@ -154,7 +154,7 @@ def test_repeated_contact_needs_two_recent_ones() -> None:
     [(0, ["Delivered today"]), (-7, ["Delivered 7 days ago"]), (-8, [])],
 )
 def test_only_a_recent_delivery_is_mentioned(delivered: int, expected: list[str]) -> None:
-    arrived = order(OrderStatus.DELIVERED, promised=-20, delivered=delivered)
+    arrived = order("delivered", promised=-20, delivered=delivered)
     assert titles(customer(orders=[arrived])) == expected
 
 
@@ -168,20 +168,20 @@ def test_only_a_recent_delivery_is_mentioned(delivered: int, expected: list[str]
     ],
 )
 def test_warranty_is_mentioned_only_near_its_end(warranty: int, expected: list[str]) -> None:
-    old = order(OrderStatus.DELIVERED, promised=-300, delivered=-300, warranty=warranty)
+    old = order("delivered", promised=-300, delivered=-300, warranty=warranty)
     assert titles(customer(orders=[old])) == expected
 
 
 def test_problems_come_first_and_the_list_stays_short() -> None:
     busy = customer(
         orders=[
-            order(OrderStatus.DELIVERED, promised=-2, delivered=-2),
-            order(OrderStatus.SHIPPED, promised=-2),
+            order("delivered", promised=-2, delivered=-2),
+            order("shipped", promised=-2),
         ],
         requests=[refund(3), refund(4), refund(-1)],
         contacts=[contact(1), contact(2)],
     )
-    reasons = likely_reasons(busy, TODAY)
+    reasons = likely_reasons(busy, PROFILE, TODAY)
     assert len(reasons) == SHOW_AT_MOST
     assert [reason.urgency for reason in reasons] == [
         Urgency.PROBLEM,
@@ -205,13 +205,13 @@ def test_problems_come_first_and_the_list_stays_short() -> None:
 def test_an_open_promise_is_a_reason_to_call(
     days_ago: int, due: int | None, expected: list[str]
 ) -> None:
-    promise = call(days_ago, Outcome.FOLLOW_UP, "Call with a delivery date", due)
+    promise = call(days_ago, "follow_up", "Call with a delivery date", due)
     assert titles(customer(contacts=[promise])) == expected
 
 
 def test_a_promise_is_done_with_once_a_later_call_was_solved() -> None:
-    old, new = call(9, Outcome.FOLLOW_UP, "Send a new lid"), call(8, Outcome.FOLLOW_UP, "Call back")
-    later = call(3, Outcome.CUSTOMER, None)
-    reasons = likely_reasons(customer(contacts=[later, new, old]), TODAY)
+    old, new = call(9, "follow_up", "Send a new lid"), call(8, "follow_up", "Call back")
+    later = call(3, "customer", None)
+    reasons = likely_reasons(customer(contacts=[later, new, old]), PROFILE, TODAY)
     assert [reason.detail for reason in reasons] == ["Call back"]  # only the newest
-    assert titles(customer(contacts=[call(3, Outcome.SOLVED, None), new, old])) == []
+    assert titles(customer(contacts=[call(3, "solved", None), new, old])) == []

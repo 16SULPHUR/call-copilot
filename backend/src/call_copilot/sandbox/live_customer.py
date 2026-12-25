@@ -28,8 +28,9 @@ from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN
 from call_copilot.errors import ConflictError
 from call_copilot.sandbox.line import PhoneLine
-from call_copilot.sandbox.recordings import CUSTOMERS, like_a_phone, seconds
+from call_copilot.sandbox.recordings import like_a_phone, seconds
 from call_copilot.sandbox.roles import role
+from call_copilot.sandbox.samples import SampleCompany
 
 log = logging.getLogger(__name__)
 
@@ -76,12 +77,14 @@ class LiveCustomer:
     def __init__(
         self,
         dial: Dial,
+        company: SampleCompany,
         calls: CallService,
         updates: LiveUpdates,
         line: PhoneLine,
         settings: Settings,
     ) -> None:
         self._dial = dial
+        self._company = company
         self._calls = calls
         self._updates = updates
         self._line = line
@@ -118,11 +121,11 @@ class LiveCustomer:
 
     async def _talk(self, call: Call) -> None:
         caller = phone.standard(call.phone, self._settings.phone_country)
-        instructions = role(caller)
+        instructions = role(self._company, caller)
         if instructions is None:
             return
         try:
-            async with self._dial(instructions, CUSTOMERS[caller].voice) as gemini:
+            async with self._dial(instructions, self._company.voices[caller].voice) as gemini:
                 # Three things at once. If one of them fails, the others are stopped as well.
                 async with asyncio.TaskGroup() as group:
                     lines = asyncio.Queue[tuple[float, Speaker, str]]()

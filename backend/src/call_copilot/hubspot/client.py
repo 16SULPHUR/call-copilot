@@ -6,6 +6,7 @@ has its own address, and the method says what to do. GET reads, POST adds, PATCH
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import httpx2
@@ -87,7 +88,15 @@ class HubSpotClient:
             case 401:
                 raise CompanyDownError(KEY_REFUSED)
             case 403:
+                if missing := _missing_permissions(reply):
+                    log.error("The HubSpot key also needs one of: %s", ", ".join(missing))
                 raise CompanyDownError(NOT_ALLOWED)
             case 400 | 409:
                 raise RefusedError(NO_ANSWER)
         raise CompanyDownError(NO_ANSWER)
+
+
+def _missing_permissions(reply: httpx2.Response) -> list[str]:
+    """HubSpot says which permission it wants. Only things that look like the name of one are used,
+    because the rest of the answer may repeat what we sent."""
+    return sorted(set(re.findall(r'"((?:crm|tickets|sales)[a-z_.-]*)"', reply.text)))

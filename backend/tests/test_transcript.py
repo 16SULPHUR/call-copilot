@@ -16,7 +16,14 @@ from call_copilot.config import Settings
 from call_copilot.errors import ConflictError, NotFoundError
 from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import TESTER, add_tester, forget_calls, open_database, skip_summaries
+from tests.conftest import (
+    TESTER,
+    add_tester,
+    forget_calls,
+    open_database,
+    skip_summaries,
+    the_company,
+)
 
 SUNITA = "9000000001"
 
@@ -29,7 +36,14 @@ async def call_service(settings: Settings) -> AsyncIterator[tuple[CallService, L
         await add_tester(database)
         updates = LiveUpdates()
         yield (
-            CallService(TESTER, database, SandboxDirectory(database, TEAM), updates, settings),
+            CallService(
+                TESTER,
+                database,
+                SandboxDirectory(database, TEAM),
+                the_company(database),
+                updates,
+                settings,
+            ),
             updates,
         )
 

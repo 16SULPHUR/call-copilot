@@ -5,6 +5,7 @@
 
 import { useState } from "react";
 import type { Call, Customer } from "../api/backend.ts";
+import { useCompany } from "../company.ts";
 import { FormPanel } from "../form/FormPanel.tsx";
 import type { PhoneLine } from "../sandbox/usePhoneLine.ts";
 import { SummaryPanel } from "../wrapup/SummaryPanel.tsx";
@@ -12,6 +13,7 @@ import { CallHeader } from "./CallHeader.tsx";
 import { canPointAt, Pointing } from "./evidence.ts";
 import { FindByOrder } from "./FindByOrder.tsx";
 import { History } from "./History.tsx";
+import { AllRules, NeededRules } from "./Policies.tsx";
 import { Reasons } from "./Reasons.tsx";
 import { SharedNumber } from "./SharedNumber.tsx";
 import { Transcript } from "./Transcript.tsx";
@@ -23,7 +25,7 @@ type Props = {
 };
 
 export function CallScreen({ call, line, onNext }: Props) {
-  // The field you are pointing at. The conversation then shows which words it is based on.
+  // The field or rule you are pointing at. The conversation then shows which words it is based on.
   const [pointed, setPointed] = useState<string | null>(null);
   // A form you are working on stays on top when the call ends. In every other case the summary goes
   // first, and then it never gives up that place. The AI may open a form just after the call, and
@@ -31,7 +33,7 @@ export function CallScreen({ call, line, onNext }: Props) {
   const [summaryFirst, setSummaryFirst] = useState(false);
   if (!summaryFirst && call.summary && !formOpen(call)) setSummaryFirst(true);
   return (
-    <Pointing value={(field) => setPointed(field?.source === "ai" ? field.name : null)}>
+    <Pointing value={setPointed}>
       <CallHeader call={call} line={line} onNext={onNext} />
       <div className="columns">
         <div className="left">
@@ -48,7 +50,10 @@ export function CallScreen({ call, line, onNext }: Props) {
             )}
           </div>
         </div>
-        <Transcript call={call} pointed={pointed && canPointAt(call, pointed) ? pointed : null} />
+        <div className="right">
+          <Transcript call={call} pointed={pointed && canPointAt(call, pointed) ? pointed : null} />
+          <NeededRules call={call} />
+        </div>
       </div>
     </Pointing>
   );
@@ -61,11 +66,13 @@ const canPickCustomer = (call: Call) =>
   call.status !== "ended" || formOpen(call) || call.summary?.status === "open";
 
 function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
+  const { things } = useCompany().profile;
   const others = call.same_number.filter((person) => person.id !== customer.id);
   return (
     <>
       <Reasons reasons={call.likely_reasons} />
-      <History customer={customer} />
+      <AllRules call={call} />
+      <History customer={customer} call={call} />
       {canPickCustomer(call) && (
         // Closed by default: rarely needed, but someone may be calling from another person's phone.
         // The key makes it a new, closed section again once a different customer is picked.
@@ -74,7 +81,7 @@ function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
           {others.length > 0 && (
             <SharedNumber callId={call.id} people={others} title="Also on this number" />
           )}
-          <h2>Find someone else by order number</h2>
+          <h2>Find someone else by {things.one} number</h2>
           <FindByOrder callId={call.id} />
         </details>
       )}
@@ -83,6 +90,7 @@ function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
 }
 
 function NotKnownYet({ call }: { call: Call }) {
+  const { things } = useCompany().profile;
   if (!canPickCustomer(call)) return null;
   return (
     <>
@@ -92,9 +100,10 @@ function NotKnownYet({ call }: { call: Call }) {
         </SharedNumber>
       )}
       <section className="panel">
-        <h2>Find the customer by order number</h2>
+        <h2>Find the customer by {things.one} number</h2>
         <FindByOrder callId={call.id} />
       </section>
+      <AllRules call={call} />
     </>
   );
 }

@@ -41,6 +41,7 @@ class PretendHub:
         self.fields = {kind: set(names) for kind, names in KNOWN.items()}
         self.unique: dict[str, set[str]] = {kind: set() for kind in PLURAL}
         self.groups: set[str] = set()
+        self.described: dict[str, dict[str, Any]] = {}  # of tickets, by name
         self.requests: list[str] = []
         self.pipelines = [
             {
@@ -58,6 +59,7 @@ class PretendHub:
         # Things a test can change:
         self.down = False
         self.key_is_good = True
+        self.missing = ""  # a permission that the key doesn't have
         self.too_many = 0  # refuse this many requests, as if there had been too many
         self.search_is_behind = False  # new records and changes don't show up in a search
         self.lose_answer_of = ""  # do what was asked at this address, but the answer never arrives
@@ -94,6 +96,9 @@ class PretendHub:
             raise httpx2.ConnectTimeout("no answer")
         if not self.key_is_good or request.headers["Authorization"] != f"Bearer {KEY}":
             return httpx2.Response(401, json={"message": "+919000000001"})
+        if self.missing:
+            explained = {"message": "+919000000001", "requiredGranularScopes": [self.missing]}
+            return httpx2.Response(403, json={"category": "MISSING_SCOPES", "errors": [explained]})
         if self.too_many:
             self.too_many -= 1
             return httpx2.Response(429, json={"policyName": "TEN_SECONDLY_ROLLING"})
@@ -123,11 +128,29 @@ class PretendHub:
         assert found, path
         return self._one(method, found[1], found[2], query, body)
 
+    def describe(self, name: str, label: str, kind: str, input_kind: str, **options: str) -> None:
+        """A field that the company has added to its tickets."""
+        choices = [{"value": value, "label": text} for value, text in options.items()]
+        self.fields["tickets"].add(name)
+        self.described[name] = {
+            "name": name,
+            "label": label,
+            "type": kind,
+            "fieldType": input_kind,
+            "options": choices,
+        }
+
     def _property(
         self, method: str, kind: str, is_group: bool, body: dict[str, Any]
     ) -> tuple[int, Any]:
         if method == "GET":
-            return 200, {"results": [{"name": name} for name in sorted(self.fields[kind])]}
+            plain = {"label": "Text", "type": "string", "fieldType": "text", "hidden": True}
+            return 200, {
+                "results": [
+                    self.described.get(name) or {"name": name, **plain}
+                    for name in sorted(self.fields[kind])
+                ]
+            }
         if is_group:
             if kind in self.groups:
                 return 409, {"message": "exists"}

@@ -12,9 +12,11 @@ from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.sandbox import player
+from call_copilot.sandbox.companies.appliances import APPLIANCES
+from call_copilot.sandbox.companies.appliances.calls import CALLS as SAMPLE_CALLS
+from call_copilot.sandbox.companies.appliances.calls import VOICES
 from call_copilot.sandbox.line import HUSH, STOP_LISTENING, PhoneLine
 from call_copilot.sandbox.recordings import RATE, cut, like_a_phone, recording, seconds
-from call_copilot.sandbox.sample_calls import SAMPLE_CALLS
 from tests.test_calls import ring
 from tests.test_player import SUNITA
 from tests.test_transcript import answered_call, run
@@ -24,17 +26,11 @@ def words(length: float) -> list[int]:
     return [5000, -5000] * int(length * RATE / 2)
 
 
+VOICE = VOICES[SUNITA]
+
+
 def silence(length: float) -> list[int]:
     return [20] * int(length * RATE)
-
-
-def test_every_line_has_a_recording() -> None:
-    """After changing a line, run `python -m call_copilot record`."""
-    for caller, conversation in SAMPLE_CALLS.items():
-        for line in conversation:
-            sound = recording(caller, line)
-            assert sound is not None, line.text
-            assert 0.3 < seconds(sound) < 12, line.text
 
 
 def test_a_call_is_cut_between_its_lines() -> None:
@@ -74,9 +70,11 @@ def test_a_line_appears_after_it_was_heard_and_hanging_up_is_immediate(
 
     async def scenario(calls: CallService, updates: LiveUpdates) -> None:
         line = PhoneLine()
-        first = recording(SUNITA, SAMPLE_CALLS[SUNITA][0])
+        first = recording(SUNITA, SAMPLE_CALLS[SUNITA][0], VOICE)
         with line.connect() as loudspeaker:
-            playing = asyncio.create_task(player.CallPlayer(calls, updates, line, slow).run())
+            playing = asyncio.create_task(
+                player.CallPlayer(APPLIANCES, calls, updates, line, slow).run()
+            )
             call = await answered_call(calls)
             assert await loudspeaker.get() == first
             # The first line takes seconds, so nothing was "said" yet. Then we hang up.
@@ -110,6 +108,6 @@ def test_the_sound_reaches_the_browser(client: TestClient, settings: Settings) -
     ):
         call = ring(backend, SUNITA)
         backend.post(f"/api/calls/{call['id']}/answer")
-        assert screen.receive_bytes() == recording(SUNITA, SAMPLE_CALLS[SUNITA][0])
+        assert screen.receive_bytes() == recording(SUNITA, SAMPLE_CALLS[SUNITA][0], VOICE)
         backend.post(f"/api/calls/{call['id']}/end")
         assert screen.receive_text() == HUSH

@@ -26,6 +26,9 @@ class PretendShop:
         self.pass_number = 1  # raise it, and earlier passes stop working
         self.next_problem: list[str] = []  # refuse the next questions with these codes
         self.orders_until_too_fast: int | None = None
+        self.refuses_to_cancel = False
+        self.keeps_the_money = False
+        self.looks_until_cancelled: int | None = 1  # None: it never gets done
         self._last_id = 31713621278890  # as long as real ones: they don't fit in a small number
 
     def client(self) -> ShopifyClient:
@@ -84,6 +87,33 @@ class PretendShop:
         assert re.fullmatch(r'name:"([A-Z0-9]+)" OR name:"#\1"', search)
         orders = [{**o, "customer": p} for p in self.people.values() for o in p["orders"]["nodes"]]
         return {"orders": {"nodes": orders}}
+
+    def _GetOrder(self, search: str) -> Any:
+        assert re.fullmatch(r'name:"([A-Za-z0-9]+)" OR name:"#\1"', search)
+        orders = [{**o, "customer": p} for p in self.people.values() for o in p["orders"]["nodes"]]
+        return {"orders": {"nodes": orders}}  # far too generous, like the other searches
+
+    def _the_order(self, id: str) -> dict[str, Any]:
+        everyone = self.people.values()
+        found: dict[str, Any] = next(
+            order for person in everyone for order in person["orders"]["nodes"] if order["id"] == id
+        )
+        return found
+
+    def _CancelOrder(self, id: str, note: str) -> Any:
+        assert len(note) <= 255
+        refused = self.refuses_to_cancel or self._the_order(id)["cancelledAt"]
+        return {"orderCancel": {"orderCancelUserErrors": [{"code": "INVALID"}] if refused else []}}
+
+    def _IsCancelled(self, id: str) -> Any:
+        order = self._the_order(id)
+        if self.looks_until_cancelled is not None:
+            self.looks_until_cancelled -= 1
+            if self.looks_until_cancelled < 0:
+                order["cancelledAt"] = "2026-07-02T06:00:00Z"
+        kept = order["paid"] if self.keeps_the_money or not order["cancelledAt"] else "0.0"
+        money = {"shopMoney": {"amount": kept}}
+        return {"order": {"cancelledAt": order["cancelledAt"], "netPaymentSet": money}}
 
     def _GetCustomer(self, id: str, fields: str) -> Any:
         person = self.people.get(id)
@@ -172,6 +202,7 @@ class PretendShop:
             processedAt=order["processedAt"],
             displayFulfillmentStatus=order.get("fulfillmentStatus", "UNFULFILLED"),
             customAttributes=order["customAttributes"],
+            paid=order["transactions"][0]["amountSet"]["shopMoney"]["amount"],
             lineItems={"nodes": items},
         )
         return _done()
@@ -183,6 +214,7 @@ class PretendShop:
             "sourceName": "web",
             "processedAt": "2026-06-30T20:00:00Z",
             "cancelledAt": None,
+            "paid": "0.0",
             "returnStatus": "NO_RETURN",
             "displayFulfillmentStatus": "UNFULFILLED",
             "customAttributes": [],

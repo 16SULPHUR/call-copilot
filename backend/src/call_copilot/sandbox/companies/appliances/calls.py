@@ -1,34 +1,15 @@
 """What people say in the sample calls. Written by us; nobody here is real.
 
 They are in Hinglish, the way support calls in India often sound: Hindi written in English letters,
-mixed with English words. Each one fits the caller's orders and requests in demo_data.py.
+mixed with English words. Each one fits the caller's orders and requests in people.py.
 
 They are also untidy on purpose. People correct themselves, answer half a question or bring up a
 second topic. Later functionalities have to cope with that, so our samples should contain it.
 """
 
-from typing import NamedTuple
+from call_copilot.sandbox.samples import Actor, ScriptLine, script
 
-from call_copilot.calls.tables import Speaker
-
-
-class ScriptLine(NamedTuple):
-    speaker: Speaker
-    text: str
-
-
-def script(written: str) -> list[ScriptLine]:
-    """Turns a conversation written as "Customer: Hello?" into a list of lines."""
-    lines = []
-    for line in written.strip().splitlines():
-        speaker, _, text = line.partition(":")
-        # Speaker(...) stops the backend with an error when a name is misspelled.
-        lines.append(ScriptLine(Speaker(speaker.strip().lower()), text.strip()))
-    return lines
-
-
-# The key is the caller's number in standard form. None is the caller who hides it.
-SAMPLE_CALLS: dict[str | None, list[ScriptLine]] = {
+CALLS: dict[str | None, list[ScriptLine]] = {
     # Sunita Rao: a late order. She wants it delivered, not refunded.
     "+919000000001": script("""
         Support: Namaste, Sandbox Home Appliances. Hum aapki kya madad kar sakte hain?
@@ -136,4 +117,15 @@ SAMPLE_CALLS: dict[str | None, list[ScriptLine]] = {
         Support: Zaroor. Kis number pe?
         Customer: Jo order mein hai, usi pe.
     """),
+}
+
+# The same person keeps the same voice.
+VOICES: dict[str | None, Actor] = {
+    "+919000000001": Actor("Kore", "polite but tired of waiting, natural Hinglish, on the phone"),
+    "+919000000002": Actor("Puck", "impatient and annoyed, fast casual Hinglish, on the phone"),
+    "+919000000003": Actor("Leda", "cheerful, thinking aloud, natural Hinglish, on the phone"),
+    "+919000000004": Actor("Algenib", "hearty and friendly Punjabi man, Hinglish, on the phone"),
+    "+919000000005": Actor("Vindemiatrix", "calm older Gujarati woman, Hinglish, on the phone"),
+    "+919000000099": Actor("Puck", "a little worried, casual Hinglish, on the phone"),
+    None: Actor("Kore", "in a hurry but polite, natural Hinglish, on the phone"),
 }

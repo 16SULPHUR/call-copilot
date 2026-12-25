@@ -1,15 +1,19 @@
 // The customer's orders, requests and earlier contact.
 
 import type { ReactNode } from "react";
-import type { Contact, Customer, Order, ServiceRequest } from "../api/backend.ts";
+import type { Call, Contact, Customer, Order, ServiceRequest } from "../api/backend.ts";
+import { outcomeName, useCompany } from "../company.ts";
 import { day, rupees, words } from "../format.ts";
+import { OrderActions } from "./OrderActions.tsx";
 
-export function History({ customer }: { customer: Customer }) {
+/** With a call, there are also buttons for what can be done now. */
+export function History({ customer, call }: { customer: Customer; call?: Call }) {
+  const { things } = useCompany().profile;
   return (
     <>
-      <Panel title="Orders" empty="No orders yet.">
+      <Panel title={words(things.many)} empty={`No ${things.many} yet.`}>
         {customer.orders.map((order) => (
-          <OrderItem key={order.number} order={order} />
+          <OrderItem key={order.number} order={order} call={call} />
         ))}
       </Panel>
       {/* The help desk is another system than the shop, so it can be down on its own. */}
@@ -38,7 +42,8 @@ export function Panel({ title, empty, children }: { title: string; empty: string
   );
 }
 
-function OrderItem({ order }: { order: Order }) {
+function OrderItem({ order, call }: { order: Order; call: Call | undefined }) {
+  const { things } = useCompany().profile;
   const total = order.items.reduce((sum, item) => sum + item.price_paise * item.quantity, 0);
   return (
     <li>
@@ -48,23 +53,26 @@ function OrderItem({ order }: { order: Order }) {
             .map((item) => (item.quantity > 1 ? `${item.title} × ${item.quantity}` : item.title))
             .join(", ")}
         </strong>
-        <span>{rupees(total)}</span>
+        <span>
+          {rupees(total)}
+          {things.price_note}
+        </span>
       </p>
-      <p>{orderState(order)}</p>
-      <p className="small">
-        {order.number} · {order.bought_through} · Ordered {day(order.placed_on)}
-      </p>
+      {/* The backend writes these sentences, because it knows which facts this company keeps. */}
+      <p>{order.line}</p>
+      <p className="small">{order.details}</p>
+      {order.items.map(
+        (item) =>
+          item.details && (
+            <p key={item.title} className="small">
+              {order.items.length > 1 && `${item.title}: `}
+              {item.details}
+            </p>
+          ),
+      )}
+      {call && <OrderActions call={call} number={order.number} />}
     </li>
   );
-}
-
-function orderState(order: Order): string {
-  if (order.delivered_on && order.status === "delivered") return `Delivered ${day(order.delivered_on)}`;
-  if (order.status === "placed" || order.status === "shipped") {
-    const promise = order.promised_on && `, promised by ${day(order.promised_on)}`;
-    return words(order.status) + (promise || "");
-  }
-  return words(order.status);
 }
 
 function RequestItem({ request }: { request: ServiceRequest }) {
@@ -86,16 +94,10 @@ function RequestItem({ request }: { request: ServiceRequest }) {
   );
 }
 
-export const OUTCOMES: Record<NonNullable<Contact["outcome"]>, string> = {
-  solved: "Solved",
-  follow_up: "We follow up",
-  customer: "Customer gets back to us",
-  unsolved: "Not solved",
-};
-
 function ContactItem({ contact }: { contact: Contact }) {
+  const { profile } = useCompany();
   const { promise, promise_on, outcome } = contact;
-  const details = [contact.channel, day(contact.happened_on), outcome && OUTCOMES[outcome]];
+  const details = [contact.channel, day(contact.happened_on), outcome && outcomeName(profile, outcome)];
   return (
     <li>
       <p>{contact.summary}</p>

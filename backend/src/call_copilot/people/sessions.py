@@ -39,6 +39,7 @@ class Person(BaseModel):
     email: str | None
     role: Role
     must_change_password: bool
+    company: str = "appliances"  # which sample company their workspace started as
 
     @property
     def is_visitor(self) -> bool:
@@ -99,7 +100,7 @@ class Sessions:
     async def who(self, secret: str | None) -> Person:
         """Runs for every request, so an account that is switched off stops working at once."""
         query = (
-            select(PersonRow)
+            select(PersonRow, WorkspaceRow.company)
             .join(SessionRow, SessionRow.person_id == PersonRow.id)
             .join(WorkspaceRow, WorkspaceRow.id == PersonRow.workspace_id)
             .where(
@@ -110,10 +111,11 @@ class Sessions:
             )
         )
         async with self._database.session() as session:
-            row = await session.scalar(query) if secret else None
-        if row is None:
+            found = (await session.execute(query)).first() if secret else None
+        if found is None:
             raise NotSignedInError
-        return Person.model_validate(row)
+        row, company = found
+        return Person.model_validate(row).model_copy(update={"company": company})
 
     async def close(self, secret: str) -> None:
         async with self._database.begin() as session:

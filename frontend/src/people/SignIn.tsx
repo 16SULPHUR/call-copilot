@@ -3,6 +3,7 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { type AppInfo, type Me, signIn } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
+import { DemoButtons } from "../landing/DemoButtons.tsx";
 import { link, navigate } from "../router.ts";
 import { Logo } from "../shell/Logo.tsx";
 
@@ -10,7 +11,7 @@ type Props = {
   info: AppInfo | null;
   problem: string | null; // the backend can't be reached
   onSignedIn: (me: Me) => void;
-  tryDemo: () => Promise<void>;
+  tryDemo: (company: string) => Promise<void>;
 };
 
 export function SignIn({ info, problem: noBackend, onSignedIn, tryDemo }: Props) {
@@ -70,9 +71,7 @@ export function SignIn({ info, problem: noBackend, onSignedIn, tryDemo }: Props)
       {info?.demo && (
         <div className="or">
           <p>No account? Look around with made-up customers.</p>
-          <button type="button" disabled={busy} onClick={() => run(tryDemo)}>
-            Try the demo
-          </button>
+          <DemoButtons samples={info.samples} busy={busy} onStart={(key) => run(() => tryDemo(key))} />
         </div>
       )}
     </Door>

@@ -8,7 +8,6 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from call_copilot.api.signed_in import TheirDesk
 from call_copilot.calls.view import Call
-from call_copilot.directory import RequestKind
 from call_copilot.forms.service import FormService
 
 router = APIRouter(prefix="/api/calls/{call_id}/form")
@@ -24,7 +23,7 @@ Value = Annotated[str, StringConstraints(max_length=2000)]
 
 
 class ChosenForm(BaseModel):
-    kind: RequestKind
+    kind: str = Field(max_length=40)
 
 
 class EditedField(BaseModel):
@@ -33,7 +32,7 @@ class EditedField(BaseModel):
 
 
 class ApprovedForm(BaseModel):
-    kind: RequestKind
+    kind: str = Field(max_length=40)
     values: dict[str, Value] = Field(max_length=20)
 
 

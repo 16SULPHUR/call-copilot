@@ -16,27 +16,12 @@ import re
 from abc import ABC, abstractmethod
 from datetime import date
 from enum import StrEnum
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
 from call_copilot.errors import NotFoundError
-
-
-class OrderStatus(StrEnum):
-    PLACED = "placed"
-    SHIPPED = "shipped"
-    DELIVERED = "delivered"
-    RETURNED = "returned"
-    CANCELLED = "cancelled"
-
-
-class RequestKind(StrEnum):
-    RETURN = "return"
-    REPAIR = "repair"  # any visit by a technician, also to install something
-    COMPLAINT = "complaint"
-    CALLBACK = "callback"
 
 
 class RequestStatus(StrEnum):
@@ -45,13 +30,12 @@ class RequestStatus(StrEnum):
     CLOSED = "closed"
 
 
-class Outcome(StrEnum):
-    """How a call ended."""
+class Effect(StrEnum):
+    """What an action does in the company's system. The company chooses the words and the rules, but
+    each kind of change has to be programmed once for every system."""
 
-    SOLVED = "solved"
-    FOLLOW_UP = "follow_up"  # we still have to do something
-    CUSTOMER = "customer"  # the customer still has to do something, and will get back to us
-    UNSOLVED = "unsolved"  # and nobody will do anything about it for now
+    CANCEL = "cancel"  # cancel the order, and give the money back
+    UPDATE = "update"  # only change what is known about it
 
 
 class CompanyDownError(ConnectionError):
@@ -80,24 +64,31 @@ class OrderItem(Record):
     title: str
     quantity: int
     price_paise: int  # for one item; 100 paise = 1 rupee
-    warranty_until: date | None
+    facts: dict[str, str]  # what else is known, such as the end of the warranty
+    details: str = ""  # the same in a sentence for the screen, see company/words.py
 
 
 class Order(Record):
+    """Something the customer has from the company: an order, a connection, a booking.
+
+    What exactly, and which facts are known about it, differs from company to company. The company's
+    profile names them. A day is written as 2026-01-31. A fact that nobody knows is left out.
+    """
+
     number: str
-    bought_through: str
-    status: OrderStatus
-    placed_on: date
-    promised_on: date | None
-    delivered_on: date | None
+    status: str
+    started_on: date
+    facts: dict[str, str]
     items: list[OrderItem]
+    line: str = ""  # the status in a sentence for the screen, see company/words.py
+    details: str = ""
 
 
 class ServiceRequest(Record):
     """Something the company has to do for the customer, such as a repair visit."""
 
     reference: str
-    kind: RequestKind | None  # None: somebody made it in the help desk itself, without a form
+    kind: str | None  # None: somebody made it in the help desk itself, without a form
     status: RequestStatus
     subject: str
     notes: str
@@ -109,12 +100,14 @@ class ServiceRequest(Record):
 class NewRequest(BaseModel):
     """What we send when the support person approves a form."""
 
-    kind: RequestKind
+    kind: str
     order_number: str | None
     subject: str
     notes: str
     opened_on: date
     due_on: date | None
+    # Values for fields that the company added to its own help desk, by the name of the field there.
+    extra: dict[str, str] = {}
 
 
 class Contact(Record):
@@ -123,7 +116,7 @@ class Contact(Record):
     channel: str
     summary: str
     happened_on: date
-    outcome: Outcome | None = None
+    outcome: str | None = None  # how the call ended. The profile lists the possible values
     promise: str | None = None  # what we said we would do
     promise_on: date | None = None  # the day we promised it for, if we named one
     id: int | None = None  # None until it is saved
@@ -165,8 +158,24 @@ class OpenWork(BaseModel):
     contacts: list[tuple[int, Contact]]  # recent ones, newest first. Promises are found in here
 
 
+class TicketField(Record):
+    """A field that the company's help desk has on its tickets, which one of our forms can fill."""
+
+    name: str
+    label: str
+    type: Literal["choice", "date", "text"]
+    options: dict[str, str] = {}  # what is stored, and what people read
+
+
 class HelpDesk(Protocol):
     """Where requests and earlier contact are kept. Many companies buy this from someone else."""
+
+    @property
+    def name(self) -> str:
+        """What people call it."""
+        ...
+
+    async def ticket_fields(self) -> list[TicketField]: ...
 
     async def history(self, who: Identity) -> tuple[list[ServiceRequest], list[Contact]]:
         """The customer's requests and earlier contact, both with the newest first."""
@@ -212,6 +221,25 @@ class CustomerDirectory(Protocol):
 
     async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None: ...
 
+    @property
+    def effects(self) -> frozenset[Effect]:
+        """What `change_order` can do here."""
+        ...
+
+    def forget(self, customer_id: int) -> None:
+        """Make sure that the next `get` asks the system itself, and doesn't use its memory."""
+        ...
+
+    async def change_order(
+        self, customer_id: int, number: str, effect: Effect, new_facts: dict[str, str | None]
+    ) -> str | None:
+        """Change one order of this customer. A fact that becomes None is forgotten.
+
+        Returns when it has happened, and raises an error if it hasn't. If something is left to do
+        by hand, it returns what.
+        """
+        ...
+
 
 class CompanyDirectory(CustomerDirectory, Protocol):
     """Everything above, and what the other pages need: looking around when nobody is calling."""
@@ -226,6 +254,11 @@ class CompanyDirectory(CustomerDirectory, Protocol):
 
     # The rest is about the help desk. See `HelpDesk`.
 
+    @property
+    def help_desk_name(self) -> str: ...
+
+    async def ticket_fields(self) -> list[TicketField]: ...
+
     async def open_work(self, since: date) -> OpenWork: ...
 
     async def close_request(self, reference: str, closed: bool) -> bool: ...
@@ -238,6 +271,13 @@ class WithHelpDesk(ABC):
 
     def __init__(self, help_desk: HelpDesk) -> None:
         self._help_desk = help_desk
+
+    @property
+    def help_desk_name(self) -> str:
+        return self._help_desk.name
+
+    async def ticket_fields(self) -> list[TicketField]:
+        return await self._help_desk.ticket_fields()
 
     @abstractmethod
     async def who(self, customer_id: int) -> Identity | None:
@@ -286,3 +326,12 @@ def email_hint(email: str | None) -> str | None:
 def tidy_order_number(number: str) -> str:
     """People read numbers out in groups, so "ha 1002", "HA-1002" and "#HA1002" are all the same."""
     return re.sub(r"[\s#-]", "", number).upper()
+
+
+def facts(**known: date | str | None) -> dict[str, str]:
+    """The way facts are kept: as text, and without the unknown ones."""
+    return {
+        name: value.isoformat() if isinstance(value, date) else value
+        for name, value in known.items()
+        if value is not None
+    }

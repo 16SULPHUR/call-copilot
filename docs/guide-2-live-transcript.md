@@ -21,7 +21,7 @@ Try it once before reading: ring as **Sunita Rao**, click **Answer** and watch t
 
 | Read | The idea to take away |
 |---|---|
-| [sample_calls.py](../backend/src/call_copilot/sandbox/sample_calls.py) | The seven conversations. They are untidy on purpose, because real people are |
+| [calls.py](../backend/src/call_copilot/sandbox/companies/appliances/calls.py) | The seven conversations. They are untidy on purpose, because real people are |
 | [player.py](../backend/src/call_copilot/sandbox/player.py) | A task that runs beside the web server and speaks the lines |
 | `lifespan` and `running` in [app.py](../backend/src/call_copilot/app.py) | How such a task is started, and stopped properly |
 

@@ -40,7 +40,6 @@ class Settings(BaseSettings):
     # The websites allowed to use this backend: the address of our own frontend.
     allowed_origins: list[str] = ["http://localhost:5173"]
 
-    company_name: str = "Sandbox Home Appliances"
     timezone: str = "Asia/Kolkata"
     # The country assumed for phone numbers that arrive without a country code.
     phone_country: str = "IN"

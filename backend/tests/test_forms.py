@@ -15,14 +15,14 @@ from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
 from call_copilot.config import Settings
-from call_copilot.directory import NewRequest, RequestKind
+from call_copilot.directory import NewRequest
 from call_copilot.errors import ConflictError
 from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus, Source
 from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import TESTER, forget_calls, open_database, skip_summaries
+from tests.conftest import TESTER, forget_calls, open_database, skip_summaries, the_company
 from tests.test_calls import ring
 from tests.test_live import LIVE
 
@@ -147,7 +147,7 @@ def test_facts_about_the_product_are_looked_up(client: TestClient) -> None:
     client.post(f"{call}/form", json={"kind": "repair"})
     fan = {"name": "product", "value": "HA0612 Ceiling fan 1200 mm"}
     remarks = client.post(f"{call}/form/field", json=fan).json()["draft"]["remarks"]
-    assert remarks[0].startswith("In warranty until")
+    assert remarks[0].startswith("Warranty until")
     assert remarks[1] == "RQ2002 is already open for this order: Repair visit for ceiling fan."
 
 
@@ -168,7 +168,7 @@ def test_the_company_never_files_the_same_form_twice(settings: Settings, today: 
             await forget_calls(database)
             directory, form = SandboxDirectory(database, TEAM), uuid4()
             request = NewRequest(
-                kind=RequestKind.CALLBACK,
+                kind="callback",
                 order_number=None,
                 subject="Call back",
                 notes="",
@@ -185,7 +185,7 @@ def test_the_company_never_files_the_same_form_twice(settings: Settings, today: 
 # ---------- The AI ----------
 
 
-def suggest(form: RequestKind | None, **changes: tuple[str, str | None]) -> Suggestion:
+def suggest(form: str | None, **changes: tuple[str, str | None]) -> Suggestion:
     """suggest(kind, topic=("the quote", "the value"))"""
     proposed = [Change(field=f, quote=quote, value=value) for f, (quote, value) in changes.items()]
     return Suggestion(form=form, changes=proposed)
@@ -200,11 +200,17 @@ def with_ai(
         async with asyncio.timeout(20), open_database() as database:
             await forget_calls(database)
             directory = SandboxDirectory(database, TEAM)
-            calls = CallService(TESTER, database, directory, LiveUpdates(), settings)
+            calls = CallService(
+                TESTER, database, directory, the_company(database), LiveUpdates(), settings
+            )
             call = await calls.answer((await calls.ring(SUNITA)).id)
             for text in ("Mixer abhi tak nahi aaya", "Refund nahi, bas jaldi bhej dijiye"):
                 await calls.hear(call.id, Speaker.CUSTOMER, text)
-            await scenario(calls, FormService(database, calls, directory, settings), call)
+            await scenario(
+                calls,
+                FormService(database, calls, directory, the_company(database), settings),
+                call,
+            )
 
     asyncio.run(start())
 
@@ -216,13 +222,13 @@ async def filled(calls: CallService) -> dict[str, tuple[str | None, Source]]:
     return {f.name: (f.value, f.source) for f in call.draft.fields if f.source}
 
 
-LATE = suggest(RequestKind.COMPLAINT, topic=("abhi tak nahi aaya", "late_delivery"))
+LATE = suggest("complaint", topic=("abhi tak nahi aaya", "late_delivery"))
 
 
 def test_the_ai_opens_a_form_and_shows_its_evidence(settings: Settings) -> None:
     async def scenario(calls: CallService, forms: FormService, call: Call) -> None:
         nothing_yet = suggest(None)
-        without_evidence = suggest(RequestKind.REPAIR, work=("nobody said this", "repair"))
+        without_evidence = suggest("repair", work=("nobody said this", "repair"))
         for answer in (nothing_yet, without_evidence):
             await forms.suggest(call.id, answer)
             current = await calls.current()
@@ -233,7 +239,7 @@ def test_the_ai_opens_a_form_and_shows_its_evidence(settings: Settings) -> None:
         current = await calls.current()
         assert current is not None
         assert current.draft is not None
-        assert (current.draft.kind, current.draft.chosen_by) == (RequestKind.COMPLAINT, Source.AI)
+        assert (current.draft.kind, current.draft.chosen_by) == ("complaint", Source.AI)
         topic = current.draft.fields[0]
         assert (topic.value, topic.source) == ("late_delivery", Source.AI)
         assert (topic.quote, topic.line) == ("abhi tak nahi aaya", 1)
@@ -249,7 +255,7 @@ def test_the_persons_edit_wins(settings: Settings) -> None:
         await forms.suggest(
             call.id,
             suggest(
-                RequestKind.RETURN,  # and it would like another form, too
+                "return",  # and it would like another form, too
                 topic=("nahi aaya", "late_delivery"),
                 notes=("jaldi bhej dijiye", "In a hurry"),
                 wish=("jaldi bhej dijiye", "Fast delivery"),
@@ -270,13 +276,13 @@ def test_the_ai_may_change_its_mind_until_a_person_takes_over(settings: Settings
             call.id,
             suggest(LATE.form, topic=("nahi aaya", "late_delivery"), product=("Mixer", MIXER)),
         )
-        await forms.suggest(call.id, suggest(RequestKind.RETURN, solution=("Refund", "refund")))
+        await forms.suggest(call.id, suggest("return", solution=("Refund", "refund")))
         # The product fits both forms, so it stays. The topic doesn't.
         assert await filled(calls) == {
             "product": (MIXER, Source.AI),
             "solution": ("refund", Source.AI),
         }
-        taken_back = suggest(RequestKind.RETURN, solution=("Refund nahi", None))
+        taken_back = suggest("return", solution=("Refund nahi", None))
         await forms.suggest(call.id, taken_back)
         assert await filled(calls) == {"product": (MIXER, Source.AI)}
 
@@ -289,7 +295,7 @@ def test_a_call_back_never_replaces_a_form_that_already_fits(settings: Settings)
         await forms.suggest(
             call.id,
             suggest(
-                RequestKind.CALLBACK,
+                "callback",
                 reason=("jaldi bhej dijiye", "Wants to know more"),
                 notes=("Refund nahi", "Doesn't want a refund"),
             ),
@@ -308,7 +314,7 @@ def test_what_was_on_the_screen_is_what_gets_saved(settings: Settings) -> None:
         await forms.suggest(call.id, LATE)
         # The person sees "late_delivery" and clicks. Just before that, the AI changes its mind.
         await forms.suggest(call.id, suggest(LATE.form, topic=("nahi aaya", "other")))
-        done = await forms.approve(call.id, RequestKind.COMPLAINT, COMPLAINT)
+        done = await forms.approve(call.id, "complaint", COMPLAINT)
         assert done.customer is not None
         assert done.customer.requests[0].subject == "Complaint: Late delivery"
 
@@ -320,16 +326,16 @@ def test_a_finished_form_stays_finished(settings: Settings, finish: str) -> None
     async def scenario(calls: CallService, forms: FormService, call: Call) -> None:
         await forms.suggest(call.id, LATE)
         if finish == "approve":
-            await forms.approve(call.id, RequestKind.COMPLAINT, COMPLAINT)
+            await forms.approve(call.id, "complaint", COMPLAINT)
         else:
             await forms.discard(call.id)
-        await forms.suggest(call.id, suggest(RequestKind.RETURN, notes=("Refund", "Refund?")))
+        await forms.suggest(call.id, suggest("return", notes=("Refund", "Refund?")))
         ended = await calls.end(call.id)
         assert ended.draft is not None
         assert ended.draft.status is not DraftStatus.OPEN
 
         # The person can still start another one.
-        another = await forms.choose(call.id, RequestKind.CALLBACK)
+        another = await forms.choose(call.id, "callback")
         assert another.draft is not None
         assert another.draft.id != ended.draft.id
 

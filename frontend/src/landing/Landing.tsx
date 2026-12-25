@@ -6,15 +6,15 @@ import { type ReactNode, useEffect } from "react";
 import type { AppInfo, Me } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 import { link, navigate } from "../router.ts";
-import { Icon } from "../shell/Icon.tsx";
 import { Logo } from "../shell/Logo.tsx";
+import { DemoButtons } from "./DemoButtons.tsx";
 import { MiniCall } from "./MiniCall.tsx";
 
 type Props = {
   info: AppInfo | null;
   me: Me | null;
   problem: string | null; // the backend can't be reached
-  tryDemo: () => Promise<void>;
+  tryDemo: (company: string) => Promise<void>;
 };
 
 export function Landing({ info, me, problem, tryDemo }: Props) {
@@ -104,7 +104,7 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
       </main>
       <footer>
         <p>
-          A learning project. The company, its customers and their orders are made up. The voices are
+          A learning project. The companies and their customers are made up. The voices are
           computer voices.
         </p>
       </footer>
@@ -128,10 +128,7 @@ function Start({ info, me, noBackend, tryDemo }: StartProps) {
   return (
     <div className="start">
       {info?.demo && (
-        <button type="button" className="main" disabled={busy} onClick={() => run(tryDemo)}>
-          Try the demo
-          <Icon name="arrow" />
-        </button>
+        <DemoButtons samples={info.samples} busy={busy} onStart={(key) => run(() => tryDemo(key))} />
       )}
       {info && !info.demo && (
         <button type="button" className="main" onClick={() => navigate("/sign-in")}>

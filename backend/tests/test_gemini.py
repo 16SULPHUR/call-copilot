@@ -13,10 +13,11 @@ import pytest
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.view import Line
 from call_copilot.config import Settings
-from call_copilot.directory import Customer, RequestKind
+from call_copilot.directory import Customer
 from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.gemini import GeminiReader
-from call_copilot.forms.reader import INSTRUCTIONS, AiError, Reading, question
+from call_copilot.forms.reader import AiError, Reading, instructions, question
+from call_copilot.sandbox.companies.appliances.profile import PROFILE
 from call_copilot.wrapup import writer
 from tests.test_sandbox import ask
 
@@ -71,7 +72,7 @@ def read(address: str) -> Suggestion:
     async def start() -> Suggestion:
         reader = GeminiReader("a-key", "a-model", address)
         try:
-            return await reader.read(Reading(TODAY, None, SAID, None))
+            return await reader.read(Reading(TODAY, None, SAID, None, PROFILE))
         finally:
             await reader.close()
 
@@ -80,16 +81,16 @@ def read(address: str) -> Suggestion:
 
 def test_asks_for_a_fixed_shape_and_understands_the_answer(google: PretendGoogle) -> None:
     change = {"field": "visit_on", "quote": "Saturday", "value": "2026-12-26"}
-    google.answer_with(json.dumps({"form": "repair", "changes": [change]}))
+    google.answer_with(json.dumps({"form": "repair", "changes": [change], "policies": []}))
     suggestion = read(google.address)
-    assert suggestion.form is RequestKind.REPAIR
+    assert suggestion.form == "repair"
     assert suggestion.changes[0].value == "2026-12-26"
 
     sent = google.received
     assert sent["model"] == "a-model"
     assert sent["store"] is False  # Google must not keep the conversation
-    assert sent["system_instruction"] == INSTRUCTIONS
-    assert sent["response_format"]["schema"]["required"] == ["form", "changes"]
+    assert sent["system_instruction"] == instructions(PROFILE)
+    assert sent["response_format"]["schema"]["required"] == ["form", "changes", "policies"]
 
     google.answer_with('{"form": "none", "changes": []}')
     assert read(google.address).form is None
@@ -140,21 +141,21 @@ def sunita(settings: Settings) -> Customer:
 
 
 def test_private_details_are_not_sent(settings: Settings) -> None:
-    text = question(Reading(TODAY, sunita(settings), SAID, None))
+    text = question(Reading(TODAY, sunita(settings), SAID, None, PROFILE))
     assert "HA1001 Mixer grinder 750 W (shipped" in text
     for private in ("Sunita", "Rao", "9000", "Pune", "example.com"):
         assert private not in text
 
 
 def test_the_question_has_what_the_ai_needs(settings: Settings) -> None:
-    text = question(Reading(TODAY, sunita(settings), SAID, None))
+    text = question(Reading(TODAY, sunita(settings), SAID, None, PROFILE))
     assert "Wednesday 2026-12-23 (today)" in text
     assert "Saturday 2026-12-26" in text  # so the AI can look it up
     assert "Support person: Kaunsa din?\nCustomer: Saturday" in text
-    assert "leave the product out" in question(Reading(TODAY, None, SAID, None))
+    assert "leave the product out" in question(Reading(TODAY, None, SAID, None, PROFILE))
     # Every field and every choice is explained.
     assert "  - solution: What the customer wants for it (one of: refund, replacement)" in (
-        INSTRUCTIONS
+        instructions(PROFILE)
     )
 
 
@@ -165,14 +166,14 @@ def test_sums_up_a_call_without_sending_private_details(google: PretendGoogle) -
     async def start() -> list[Change]:
         reader = GeminiReader("a-key", "a-model", google.address)
         try:
-            return await reader.sum_up(Reading(TODAY, None, SAID, None))
+            return await reader.sum_up(Reading(TODAY, None, SAID, None, PROFILE))
         finally:
             await reader.close()
 
     assert asyncio.run(start())[0].value == "She wants a visit."
     sent = google.received
     assert sent["store"] is False
-    assert sent["system_instruction"] == writer.INSTRUCTIONS
+    assert sent["system_instruction"] == writer.instructions(PROFILE)
     assert "Customer: Saturday" in sent["input"]
     google.answer_with('{"something": "else"}')
     with pytest.raises(AiError):

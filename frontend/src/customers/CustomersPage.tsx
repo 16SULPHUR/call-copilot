@@ -5,12 +5,14 @@ import { getCustomer, searchCustomers } from "../api/backend.ts";
 import { useLoaded } from "../api/useLoaded.ts";
 import { History } from "../call/History.tsx";
 import { Reasons } from "../call/Reasons.tsx";
+import { useCompany } from "../company.ts";
 import { day } from "../format.ts";
 import { PastCallList, Problem } from "../past/PastCallsPage.tsx";
 import { link } from "../router.ts";
 import { SearchField } from "./SearchField.tsx";
 
 export function CustomersPage() {
+  const { things } = useCompany().profile;
   const [search, setSearch] = useState("");
   const { data, problem } = useLoaded(() => searchCustomers(search), search, 200);
   return (
@@ -18,7 +20,7 @@ export function CustomersPage() {
       <h1>Customers</h1>
       <SearchField
         label="Search customers"
-        placeholder="A name, a city, a phone number or an order number"
+        placeholder={`A name, a city, a phone number or a number like ${things.example}`}
         value={search}
         onChange={setSearch}
       />

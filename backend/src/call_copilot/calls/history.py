@@ -11,9 +11,10 @@ from sqlalchemy.orm import aliased
 from call_copilot.calls import phone
 from call_copilot.calls.tables import CallRow, CallStatus, LineRow
 from call_copilot.calls.view import Call, describe_call
+from call_copilot.company.profile import Profile
 from call_copilot.config import Settings
 from call_copilot.database import Database
-from call_copilot.directory import CustomerDirectory, Outcome, RequestKind
+from call_copilot.directory import CustomerDirectory
 from call_copilot.errors import NotFoundError
 from call_copilot.forms.tables import DraftRow, DraftStatus
 from call_copilot.people.sessions import Person
@@ -33,8 +34,8 @@ class PastCall(BaseModel):
     phone: str | None
     handled_by: str
     summary: str | None
-    outcome: Outcome | None
-    request_kind: RequestKind | None  # the last form that was approved during the call
+    outcome: str | None
+    request_kind: str | None  # the last form that was approved during the call
     reference: str | None
 
 
@@ -129,7 +130,7 @@ class History:
                     phone=phone.readable(call.phone) if call.phone else None,
                     handled_by=name,
                     summary=summary,
-                    outcome=Outcome(outcome) if outcome else None,
+                    outcome=outcome,
                     request_kind=kind,
                     reference=reference,
                 )
@@ -138,7 +139,9 @@ class History:
             more=len(rows) > PAGE,
         )
 
-    async def open(self, person: Person, directory: CustomerDirectory, call_id: UUID) -> OpenedCall:
+    async def open(
+        self, person: Person, directory: CustomerDirectory, profile: Profile, call_id: UUID
+    ) -> OpenedCall:
         query = (
             select(CallRow, PersonRow.name)
             .join(PersonRow, PersonRow.id == CallRow.person_id)
@@ -149,7 +152,7 @@ class History:
         if found is None:
             raise NotFoundError("This call doesn't exist, or it was somebody else's.")
         row, name = found
-        call = await describe_call(row, self._database, directory, self._settings)
+        call = await describe_call(row, self._database, directory, profile, self._settings)
         return OpenedCall(handled_by=name, call=call)
 
 

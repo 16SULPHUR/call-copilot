@@ -15,12 +15,10 @@ from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
 from call_copilot.config import Settings
+from call_copilot.sandbox.companies.appliances import APPLIANCES
 from call_copilot.sandbox.line import HUSH, LISTEN, STOP_LISTENING, PhoneLine
 from call_copilot.sandbox.live_customer import CUT_OFF, LiveCustomer
 from call_copilot.sandbox.player import CallPlayer
-from call_copilot.sandbox.recordings import CUSTOMERS
-from call_copilot.sandbox.roles import ROLES
-from call_copilot.sandbox.sample_calls import SAMPLE_CALLS
 from tests.test_calls import ring
 from tests.test_player import SUNITA
 from tests.test_transcript import run
@@ -82,12 +80,12 @@ Scenario = Callable[
 def on_a_live_call(settings: Settings, scenario: Scenario) -> None:
     async def start(calls: CallService, updates: LiveUpdates) -> None:
         line, ai = PhoneLine(), PretendGemini()
-        customer = LiveCustomer(ai.dial, calls, updates, line, settings)
+        customer = LiveCustomer(ai.dial, APPLIANCES, calls, updates, line, settings)
         # The player of recordings runs as well, and must stay out of it.
         fast = settings.model_copy(update={"play_speed": 1_000_000})
         jobs = [
             asyncio.create_task(customer.run()),
-            asyncio.create_task(CallPlayer(calls, updates, line, fast).run()),
+            asyncio.create_task(CallPlayer(APPLIANCES, calls, updates, line, fast).run()),
         ]
         with line.connect() as loudspeaker:
             async with asyncio.timeout(20):
@@ -120,7 +118,7 @@ def test_a_conversation_becomes_lines_in_the_right_order(settings: Settings) -> 
         call: Call,
     ) -> None:
         assert "Sunita Rao" in ai.role
-        assert ai.voice == CUSTOMERS[SUNITA].voice
+        assert ai.voice == APPLIANCES.voices[SUNITA].voice
         line.hear(b"my voice")
         assert await ai.heard.get() == b"my voice"
 
@@ -204,7 +202,9 @@ def test_after_a_restart_no_recording_mixes_into_a_live_call(settings: Settings)
     async def scenario(calls: CallService, updates: LiveUpdates) -> None:
         call = await calls.answer((await calls.ring(SUNITA)).id)
         await calls.hear(call.id, Speaker.SUPPORT, "Not in the script")
-        playing = asyncio.create_task(CallPlayer(calls, updates, PhoneLine(), fast).run())
+        playing = asyncio.create_task(
+            CallPlayer(APPLIANCES, calls, updates, PhoneLine(), fast).run()
+        )
         await asyncio.sleep(0.2)
         assert len(await transcript(calls, 1)) == 1
         playing.cancel()
@@ -251,7 +251,3 @@ def test_without_a_key_you_cannot_talk(client: TestClient) -> None:
     assert refused.status_code == 409
     assert "Gemini key" in refused.json()["detail"]
     ring(client, SUNITA)  # recorded calls still work
-
-
-def test_every_sample_caller_has_a_role() -> None:
-    assert set(ROLES) == set(SAMPLE_CALLS) == set(CUSTOMERS)

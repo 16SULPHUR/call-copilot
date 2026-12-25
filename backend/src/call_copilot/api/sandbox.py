@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field
 from call_copilot.api.signed_in import SignedIn, TheirDesk, desk_for
 from call_copilot.calls.view import Call
 from call_copilot.errors import ConflictError
-from call_copilot.sandbox.demo_data import SAMPLE_CALLERS, SampleCaller
+from call_copilot.sandbox.companies import COMPANIES
+from call_copilot.sandbox.samples import SampleCaller
 
 router = APIRouter(prefix="/api/sandbox")
 
@@ -29,8 +30,8 @@ class IncomingCall(BaseModel):
 
 
 @router.get("/callers")
-async def sample_callers(_: SignedIn, desk: TheirDesk) -> SampleCallers:
-    return SampleCallers(callers=SAMPLE_CALLERS, can_talk=desk.can_talk)
+async def sample_callers(person: SignedIn, desk: TheirDesk) -> SampleCallers:
+    return SampleCallers(callers=COMPANIES[person.company].callers, can_talk=desk.can_talk)
 
 
 @router.post("/calls")

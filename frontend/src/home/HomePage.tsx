@@ -4,7 +4,6 @@ import { useState } from "react";
 import { getOverview, type Me, type Overview, tickOff, type Todo } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 import { useLoaded } from "../api/useLoaded.ts";
-import { OUTCOMES } from "../call/History.tsx";
 import { Problem } from "../past/PastCallsPage.tsx";
 import { dueIn, hours } from "../format.ts";
 import { link } from "../router.ts";
@@ -137,9 +136,9 @@ function Week({ overview }: { overview: Overview }) {
           <dt>Time on the phone</dt>
           <dd>{hours(talk_seconds)}</dd>
         </div>
-        {outcomes.map(({ outcome, calls }) => (
+        {outcomes.map(({ outcome, label, calls }) => (
           <div key={outcome}>
-            <dt>{OUTCOMES[outcome]}</dt>
+            <dt>{label}</dt>
             <dd>{calls}</dd>
           </div>
         ))}

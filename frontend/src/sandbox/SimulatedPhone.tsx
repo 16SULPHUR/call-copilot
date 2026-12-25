@@ -26,7 +26,7 @@ export function SimulatedPhone({ call, onRinging }: Props) {
 
   return (
     <section className="simulated" aria-label="Simulated phone">
-      <p>{wait ?? "Pick somebody. They are made up, and so are their orders."}</p>
+      <p>{wait ?? "Pick somebody. They are all made up."}</p>
       {(loadProblem ?? problem) && <p role="alert">{loadProblem ?? problem}</p>}
       {data?.can_talk && (
         <fieldset className="switch" disabled={wait !== null}>

@@ -7,7 +7,7 @@ HubSpot you find them in a group called "Call Copilot".
 
 from typing import Any
 
-from call_copilot.directory import CompanyDownError
+from call_copilot.directory import CompanyDownError, TicketField
 from call_copilot.hubspot.client import HubSpotClient, RefusedError
 
 GROUP = {"name": "call_copilot", "label": "Call Copilot"}
@@ -72,3 +72,39 @@ async def prepare(hub: HubSpotClient) -> int:
             await hub.post(f"/crm/v3/properties/{kind}", {**field, "groupName": GROUP["name"]})
             added += 1
     return added
+
+
+# HubSpot fills these in itself, or our ticket already does.
+TAKEN = {"subject", "content", "createdate", "closed_date", "source_type"}
+
+
+def ticket_field(its: dict[str, Any]) -> TicketField | None:
+    """One of HubSpot's fields in our words. None if a form can't fill it in.
+
+    `its` is how HubSpot describes the field.
+    """
+    name = str(its["name"])
+    limits = its.get("modificationMetadata") or {}
+    if (
+        name in TAKEN
+        or name.startswith(("copilot_", "hs_"))
+        or its.get("hidden")
+        or its.get("calculated")
+        or limits.get("readOnlyValue")
+    ):
+        # Fields with "hs_" are HubSpot's own. The one that people do fill in is the priority.
+        if name != "hs_ticket_priority":
+            return None
+    match its["type"], its.get("fieldType"):
+        case "enumeration" | "bool", "select" | "radio" | "booleancheckbox":
+            options = {
+                str(option["value"]): str(option["label"])
+                for option in its.get("options", [])
+                if not option.get("hidden")
+            }
+            return TicketField(name=name, label=its["label"], type="choice", options=options)
+        case "date", _:
+            return TicketField(name=name, label=its["label"], type="date")
+        case "string", "text" | "textarea":
+            return TicketField(name=name, label=its["label"], type="text")
+    return None  # numbers, people, files: no field of ours has such a value

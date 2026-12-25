@@ -15,9 +15,10 @@ from sqlalchemy import func, select
 from call_copilot.calls.history import visible_to
 from call_copilot.calls.reasons import PROMISE_DAYS, open_promise
 from call_copilot.calls.tables import CallRow, CallStatus
+from call_copilot.company.profile import Profile
 from call_copilot.config import Settings
 from call_copilot.database import Database
-from call_copilot.directory import CompanyDirectory, CompanyDownError, Outcome
+from call_copilot.directory import CompanyDirectory, CompanyDownError
 from call_copilot.forms.tables import DraftFieldRow, DraftRow, DraftStatus, Source
 from call_copilot.people.sessions import Person
 from call_copilot.people.tables import PersonRow
@@ -48,7 +49,8 @@ class DayCount(BaseModel):
 
 
 class OutcomeCount(BaseModel):
-    outcome: Outcome
+    outcome: str
+    label: str
     calls: int
 
 
@@ -70,7 +72,11 @@ class Overview(BaseModel):
 
 
 async def overview(
-    person: Person, database: Database, directory: CompanyDirectory, settings: Settings
+    person: Person,
+    database: Database,
+    directory: CompanyDirectory,
+    profile: Profile,
+    settings: Settings,
 ) -> Overview:
     today = settings.today()
     zone = ZoneInfo(settings.timezone)
@@ -119,22 +125,20 @@ async def overview(
                 talked += (call.ended_at or call.answered_at) - call.answered_at
             else:
                 missed[day] += 1
-        ended_as = {
-            Outcome(value): count for value, count in await session.execute(outcomes) if value
-        }
+        ended_as = {value: count for value, count in await session.execute(outcomes) if value}
         for query in (in_forms, in_summaries):
             for source, count in await session.execute(query):
                 fields[source] += count
     week = [first + timedelta(days=n) for n in range(WEEK)]
     return Overview(
         today=today,
-        todos=await _todos(directory, today),
+        todos=await _todos(directory, profile, today),
         days=[DayCount(day=day, answered=answered[day], missed=missed[day]) for day in week],
         talk_seconds=round(talked.total_seconds()),
         outcomes=[
-            OutcomeCount(outcome=outcome, calls=ended_as[outcome])
-            for outcome in Outcome
-            if outcome in ended_as
+            OutcomeCount(outcome=outcome.value, label=outcome.label, calls=ended_as[outcome.value])
+            for outcome in profile.outcomes
+            if outcome.value in ended_as
         ],
         people=[PersonCount(name=name, calls=count) for name, count in people.most_common()]
         if person.sees_everyone
@@ -144,7 +148,7 @@ async def overview(
     )
 
 
-async def _todos(directory: CompanyDirectory, today: date) -> list[Todo]:
+async def _todos(directory: CompanyDirectory, profile: Profile, today: date) -> list[Todo]:
     """For the whole team. Whoever has a minute can keep a promise that a colleague made."""
     work = await directory.open_work(today - timedelta(days=PROMISE_DAYS))
     todos = [
@@ -163,7 +167,7 @@ async def _todos(directory: CompanyDirectory, today: date) -> list[Todo]:
     # equal ones, so within a customer the newest is still first.
     by_customer = groupby(sorted(work.contacts, key=lambda c: c[0]), key=lambda c: c[0])
     for customer_id, theirs in by_customer:
-        contact = open_promise([contact for _, contact in theirs], today)
+        contact = open_promise([contact for _, contact in theirs], profile, today)
         if contact and contact.promise:
             due = contact.promise_on
             todos.append(

@@ -15,7 +15,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from call_copilot.actions.service import ActionService
+from call_copilot.api import actions as actions_api
 from call_copilot.api import calls as calls_api
+from call_copilot.api import company as company_api
 from call_copilot.api import forms as forms_api
 from call_copilot.api import info, pages, sandbox, session, summary, team
 from call_copilot.api.security import OriginGuard
@@ -23,6 +26,7 @@ from call_copilot.api.signed_in import NotAllowedError
 from call_copilot.calls.history import History
 from call_copilot.calls.service import CallService
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.company.store import Companies
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN, Database
 from call_copilot.desk import Desk, Desks, Job, start, stop
@@ -40,6 +44,7 @@ from call_copilot.people.sessions import NotSignedInError, Person, Sessions
 from call_copilot.people.tables import TEAM
 from call_copilot.people.team import Team
 from call_copilot.people.throttle import TooOftenError
+from call_copilot.sandbox.companies import COMPANIES, standard_profile
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.sandbox.line import PhoneLine
@@ -74,42 +79,58 @@ def create_app(
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
 
     # ---------- What everybody shares ----------
-    # The one place that decides which systems the team works with. Another shop or help desk would
-    # go here. Any help desk works together with any shop.
+    # The one place that decides which systems the first team works with. Another shop or help
+    # desk would go here. Any help desk works together with any shop.
     shop, hub = shop or shopify.connect(settings), hub or hubspot.connect(settings)
     help_desk: HelpDesk = SandboxHelpDesk(database, TEAM)
     if hub:
         help_desk = HubSpotHelpDesk(hub, settings)
-    company: CompanyDirectory = SandboxDirectory(database, TEAM, help_desk)
+    first_team: CompanyDirectory = SandboxDirectory(database, TEAM, help_desk)
     if shop:
-        company = ShopifyDirectory(shop, help_desk, settings)
+        first_team = ShopifyDirectory(shop, help_desk, settings)
     if reader is None and key:
         reader = GeminiReader(key, settings.ai_model)
     ai = SharedAi(reader, database, settings) if reader else None
     if dial is None and key:
         dial = gemini(key, settings.live_model)
     sessions = Sessions(database)
+    companies = Companies(database, standard_profile)
 
     # ---------- What each person gets for themselves ----------
     def set_up(person: Person) -> Desk:
         updates, phone_line = LiveUpdates(), PhoneLine()
-        # Visitors never see the real store, only their own copy of the made-up company.
-        theirs = SandboxDirectory(database, person.workspace_id) if person.is_visitor else company
-        calls = CallService(person.id, database, theirs, updates, settings, None if ai else NO_KEY)
-        forms = FormService(database, calls, theirs, settings)
-        summaries = SummaryService(database, calls, theirs, settings)
+        company, sample = companies.of(person.workspace_id), COMPANIES[person.company]
+        # The keys in our settings are for the first team's store and help desk. Everybody else,
+        # such as a visitor of the demo, only sees their own copy of a made-up company.
+        is_first = person.workspace_id == TEAM
+        theirs = first_team if is_first else SandboxDirectory(database, person.workspace_id)
+        problem = None if ai else NO_KEY
+        calls = CallService(person.id, database, theirs, company, updates, settings, problem)
+        forms = FormService(database, calls, theirs, company, settings)
+        summaries = SummaryService(database, calls, theirs, company, settings)
+        actions = ActionService(database, calls, theirs, company, settings)
         jobs: list[Job] = []
         # A live conversation costs much more of the free AI account than a recorded one.
         can_talk = settings.is_sandbox and dial is not None and not person.is_visitor
         if settings.is_sandbox:
-            jobs.append(CallPlayer(calls, updates, phone_line, settings))
+            jobs.append(CallPlayer(sample, calls, updates, phone_line, settings))
         if dial and can_talk:
-            jobs.append(LiveCustomer(dial, calls, updates, phone_line, settings))
+            jobs.append(LiveCustomer(dial, sample, calls, updates, phone_line, settings))
         if ai:
-            jobs.append(
-                FormFiller(ai.for_person(person), calls, forms, summaries, updates, settings)
-            )
-        return Desk(updates, calls, forms, summaries, phone_line, theirs, can_talk, jobs)
+            listener = ai.for_person(person)
+            jobs.append(FormFiller(listener, calls, forms, summaries, updates, company, settings))
+        return Desk(
+            updates,
+            calls,
+            forms,
+            summaries,
+            actions,
+            phone_line,
+            theirs,
+            company,
+            can_talk,
+            jobs,
+        )
 
     desks = Desks(set_up)
     visitors = Visitors(database, sessions, settings) if settings.has_demo else None
@@ -165,10 +186,12 @@ def create_app(
     app.include_router(info.router)
     app.include_router(session.router)
     app.include_router(team.router)
+    app.include_router(company_api.router)
     app.include_router(pages.router)
     app.include_router(calls_api.router)
     app.include_router(forms_api.router)
     app.include_router(summary.router)
+    app.include_router(actions_api.router)
     if settings.is_sandbox:
         app.include_router(sandbox.router)
     return app

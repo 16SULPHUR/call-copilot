@@ -2,6 +2,7 @@
 
 import type { Call, DraftField } from "../api/backend.ts";
 import { SPEAKERS } from "../call/Transcript.tsx";
+import { useCompany } from "../company.ts";
 import { duration } from "../format.ts";
 import { FieldInput } from "./FieldInput.tsx";
 
@@ -13,18 +14,19 @@ type Props = {
 };
 
 export function Fields({ call, fields, save }: Props) {
+  const { things } = useCompany().profile;
   return (
     <div className="fields">
       {fields.map((field) => (
         <FieldInput
           // React keeps an input, and what is typed in it, for as long as its key stays the same.
-          // So notes survive a change to another form. The product must not survive a change to
-          // another customer, because they never bought it.
-          key={field.type === "product" ? `product of ${call.customer?.id}` : field.name}
+          // So notes survive a change to another form. What they have from us must not survive a change to
+          // another customer.
+          key={field.type === "item" ? `item of ${call.customer?.id}` : field.name}
           field={field}
           save={(value) => save(field.name, value)}
           evidence={evidence(call, field)}
-          nothingToPick={call.customer ? "No products" : "Pick the customer first"}
+          nothingToPick={call.customer ? `No ${things.many}` : "Pick the customer first"}
         />
       ))}
     </div>

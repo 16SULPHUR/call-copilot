@@ -111,7 +111,7 @@ it to improve its products. The page says so before you choose it.
 3. In your own call, interrupt the customer.
 4. Refuse to help, or be very friendly, and listen to how the customer reacts.
 5. Ring as **Harpreet Gill**, talk him into another day, and see whether the form follows.
-6. Change a sentence in [sample_calls.py](../backend/src/call_copilot/sandbox/sample_calls.py) and restart the
+6. Change a sentence in [calls.py](../backend/src/call_copilot/sandbox/companies/appliances/calls.py) and restart the
    backend. That line is now silent, until you run the `record` command from the [README](../README.md).
 
 ## What it doesn't do yet

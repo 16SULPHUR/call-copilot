@@ -3,9 +3,9 @@
 Helps a human support person during a phone call. The AI never talks to the customer. It finds
 information and fills in forms, and the person approves everything.
 
-This is a learning project. It runs in a sandbox: a made-up home appliance company, so no real customer
-data or phone line is needed. Form filling and talking yourself need a key, and it is free. So is a Shopify
-test store, which is optional.
+This is a learning project. It runs in a sandbox with two made-up companies, a home appliance shop and an internet
+provider, so no real customer data or phone line is needed. Form filling and talking yourself need a key, and it is
+free. A Shopify test store and a HubSpot help desk are optional.
 
 **What works now:**
 
@@ -23,6 +23,11 @@ test store, which is optional.
    everything without an account, in a small company of their own, with a guided tour.
 8. **The pages around it.** A home page with what is still to do, past calls, customers, a quick search (Ctrl+K),
    shortcuts and dark mode.
+9. **A real help desk.** Approved forms become tickets in HubSpot, if you connect it. Not tried with a real account yet.
+10. **Settings.** Forms, rules and outcomes belong to the company, not to the code. An admin adds a field, describes it
+    for the AI in one sentence, and the next call uses it.
+11. **Rules and actions.** The right policy appears when the customer asks about it, with the answer worked out. One
+    click and one confirmation cancels an order, or switches an internet line back on.
 
 To understand the code, read these in order:
 
@@ -33,6 +38,9 @@ To understand the code, read these in order:
 - [Reading guide 5: a real store](docs/guide-5-shopify.md)
 - [Reading guide 6: call wrap-up](docs/guide-6-call-wrap-up.md)
 - [Reading guide 7: login, the open demo and the new screens](docs/guide-7-login-and-screens.md)
+- [Reading guide 8: a real help desk](docs/guide-8-help-desk.md)
+- [Reading guide 9: a company is data](docs/guide-9-a-company-is-data.md)
+- [Reading guide 10: rules and actions](docs/guide-10-rules-and-actions.md)
 
 More background:
 
@@ -83,7 +91,8 @@ helps when you have forgotten your password:
 uv run --directory backend python -m call_copilot add-admin
 ```
 
-You add everybody else on the Team page.
+You add everybody else on the Team page. To work for the internet provider, add `--company internet` at the end and use
+another email address. Each account belongs to one company.
 
 ### Add a Gemini key, for form filling and talking yourself
 
@@ -124,6 +133,29 @@ To go back to our own tables, put a `#` in front of the three lines, run `reset`
 test store:** `reset` deletes the demo customers it made and their orders. It refuses a store that isn't a
 development store.
 
+With a store connected, the button **Cancel order** really cancels the order there and gives the money back. In a test
+store, both are pretend.
+
+### Connect a HubSpot help desk, if you want one
+
+Without it, requests and earlier contact stay in our own database.
+
+1. Create a free HubSpot account. In it, open **Development**, then **Keys** and **Service keys**, and create a key.
+   Give it these permissions: `crm.objects.contacts.read`, `crm.objects.contacts.write`, `crm.objects.tickets.read`,
+   `crm.objects.tickets.write`, `crm.schemas.contacts.read` and `crm.schemas.contacts.write`. HubSpot's list doesn't say
+   which one calls and extra ticket fields need. If one is missing, the backend's window shows its name.
+2. In `backend/.env`, find the line `# COPILOT_HUBSPOT_KEY=`, remove the `# ` in front, and paste the key after the `=`.
+3. Add the extra fields that we need. This is safe to run again:
+
+   ```powershell
+   uv run --directory backend python -m call_copilot connect-hubspot
+   ```
+
+4. Restart the backend.
+
+Shopify and HubSpot belong to the appliance shop's team. The internet provider and visitors of the demo always work
+with our own tables.
+
 ## Run
 
 PostgreSQL must be running (the first command above). Then use two windows, because these are two
@@ -161,7 +193,7 @@ uv run --directory backend python -m call_copilot record
 | `uv run ruff check .` | `npm run lint` | Common mistakes |
 
 Those checks never contact Gemini or Shopify. To measure how often the AI is right, run this in `backend/`. It needs a
-key, takes about 4 minutes, and asks 30 questions:
+key, takes about 8 minutes, and asks 40 questions. With `--company internet` it only takes the calls to that company:
 
 ```powershell
 uv run python -m evals --quick

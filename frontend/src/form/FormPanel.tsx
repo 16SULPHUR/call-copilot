@@ -8,18 +8,10 @@ import {
   type Draft,
   discardForm,
   editField,
-  type RequestKind,
 } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
+import { useCompany } from "../company.ts";
 import { Fields, onScreen } from "./Fields.tsx";
-
-export const TITLES: Record<RequestKind, string> = {
-  return: "Return",
-  repair: "Technician visit", // to repair or to install something
-  complaint: "Complaint",
-  callback: "Call back",
-};
-const KINDS = Object.keys(TITLES) as RequestKind[];
 
 export function FormPanel({ call }: { call: Call }) {
   if (!call.answered_at) return null; // still ringing, or nobody answered
@@ -29,13 +21,14 @@ export function FormPanel({ call }: { call: Call }) {
 
 function NoForm({ call }: { call: Call }) {
   const { busy, problem, run } = useAction();
+  const { forms } = useCompany().profile;
   const { draft } = call;
   return (
     <section className="panel form">
       <h2>Form</h2>
       {draft?.status === "approved" && (
         <p className="saved">
-          {TITLES[draft.kind]} saved as {draft.reference}.
+          {draft.label} saved as {draft.reference}.
         </p>
       )}
       {draft?.status === "discarded" && <p>Discarded. Nothing was saved.</p>}
@@ -48,14 +41,14 @@ function NoForm({ call }: { call: Call }) {
             : "Opens by itself once it is clear what the customer needs. Or start one yourself:"}
       </p>
       <div className="choices">
-        {KINDS.map((kind) => (
+        {forms.map(({ kind, label }) => (
           <button
             key={kind}
             type="button"
             disabled={busy}
             onClick={() => run(() => chooseForm(call.id, kind))}
           >
-            {TITLES[kind]}
+            {label}
           </button>
         ))}
       </div>
@@ -65,6 +58,7 @@ function NoForm({ call }: { call: Call }) {
 }
 
 function OpenForm({ call, draft }: { call: Call; draft: Draft }) {
+  const { forms } = useCompany().profile;
   const { busy, problem, run } = useAction();
 
   function approve(event: MouseEvent<HTMLButtonElement>) {
@@ -83,13 +77,16 @@ function OpenForm({ call, draft }: { call: Call; draft: Draft }) {
           value={draft.kind}
           disabled={busy}
           onChange={(event) => {
-            const kind = event.target.value as RequestKind;
-            void run(() => chooseForm(call.id, kind));
+            void run(() => chooseForm(call.id, event.target.value));
           }}
         >
-          {KINDS.map((kind) => (
+          {/* An admin may have removed this kind just now. */}
+          {!forms.some(({ kind }) => kind === draft.kind) && (
+            <option value={draft.kind}>{draft.label}</option>
+          )}
+          {forms.map(({ kind, label }) => (
             <option key={kind} value={kind}>
-              {TITLES[kind]}
+              {label}
             </option>
           ))}
         </select>

@@ -9,11 +9,13 @@ from sqlalchemy.ext.asyncio import create_async_engine
 # The "tables" imports look unused, but keep them: importing a tables file is what adds its
 # tables to Table.metadata. Without them Alembic would believe we want no tables at all, and would
 # write a migration that deletes everything.
+from call_copilot.actions import tables as actions_tables  # noqa: F401
 from call_copilot.calls import tables as calls_tables  # noqa: F401
 from call_copilot.config import Settings
 from call_copilot.database import Table
 from call_copilot.forms import tables as forms_tables  # noqa: F401
 from call_copilot.people import tables as people_tables  # noqa: F401
+from call_copilot.policies import tables as policies_tables  # noqa: F401
 from call_copilot.sandbox import tables as company_tables  # noqa: F401
 from call_copilot.wrapup import tables as summary_tables  # noqa: F401
 

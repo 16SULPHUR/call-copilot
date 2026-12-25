@@ -24,6 +24,10 @@ class NewOwnPassword(BaseModel):
     new: str = Field(max_length=200)
 
 
+class ChosenCompany(BaseModel):
+    company: str = Field(max_length=40)  # one of the `samples` in api/info.py
+
+
 class Me(BaseModel):
     """Whoever is signed in, for the screen."""
 
@@ -51,11 +55,11 @@ async def sign_in(body: SignIn, request: Request, response: Response) -> Me:
 
 
 @router.post("/demo")
-async def try_the_demo(request: Request, response: Response) -> Me:
+async def try_the_demo(body: ChosenCompany, request: Request, response: Response) -> Me:
     visitors = cast(Visitors | None, request.app.state.visitors)
     if visitors is None:
         raise NotFoundError("There is no demo here.")
-    return await _start(request, response, await visitors.welcome(_address(request)))
+    return await _start(request, response, await visitors.welcome(_address(request), body.company))
 
 
 @router.post("/password")

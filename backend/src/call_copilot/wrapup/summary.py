@@ -7,8 +7,9 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from call_copilot.calls.tables import CallRow, LineRow, Speaker
+from call_copilot.company.profile import Profile
 from call_copilot.forms.drafts import DraftField, describe_fields
-from call_copilot.wrapup.definitions import FIELDS
+from call_copilot.wrapup.definitions import fields_of
 from call_copilot.wrapup.tables import SummaryRow, SummaryStatus
 
 
@@ -32,9 +33,11 @@ async def open_summary(session: AsyncSession, call_id: UUID) -> SummaryRow | Non
     return summary if summary and summary.status is SummaryStatus.OPEN else None
 
 
-def describe_summary(summary: SummaryRow) -> Summary:
+def describe_summary(summary: SummaryRow, profile: Profile) -> Summary:
     return Summary(
         status=summary.status,
         written=summary.written,
-        fields=describe_fields(FIELDS, summary.fields, None),  # no field depends on the customer
+        fields=describe_fields(
+            fields_of(profile), summary.fields, None
+        ),  # none depends on the customer
     )

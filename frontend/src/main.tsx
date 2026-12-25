@@ -10,6 +10,7 @@ import "./styles/base.css";
 import "./styles/app.css";
 import "./styles/call.css";
 import "./styles/landing.css";
+import "./styles/settings.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html must contain an element with the id 'root'");

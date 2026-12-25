@@ -21,11 +21,12 @@ from call_copilot.calls import phone
 from call_copilot.calls.tables import CallRow, CallStatus, LineRow, Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call, describe_call
+from call_copilot.company.store import Company
 from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.directory import CustomerDirectory, CustomerMatch
 from call_copilot.errors import ConflictError, NotFoundError
-from call_copilot.forms.drafts import forget_product, open_draft
+from call_copilot.forms.drafts import forget_item, open_draft
 from call_copilot.wrapup.summary import open_summary, start_summary
 
 log = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ class CallService:
         person_id: int,
         database: Database,
         directory: CustomerDirectory,
+        company: Company,
         updates: LiveUpdates,
         settings: Settings,
         ai_problem: str | None = None,
@@ -44,6 +46,7 @@ class CallService:
         self._person_id = person_id
         self._database = database
         self._directory = directory
+        self._company = company
         self._updates = updates
         self._settings = settings
         self._announcing = asyncio.Lock()
@@ -204,11 +207,12 @@ class CallService:
             raise ConflictError("This call has already ended.")
         return row
 
-    @staticmethod
-    async def _set_customer(session: AsyncSession, row: CallRow, customer: CustomerMatch) -> None:
+    async def _set_customer(
+        self, session: AsyncSession, row: CallRow, customer: CustomerMatch
+    ) -> None:
         if row.customer_id != customer.id:
             row.customer_id, row.customer_name = customer.id, customer.name
-            await forget_product(session, row.id)
+            await forget_item(session, row.id, await self._company.profile())
 
     async def announce(self, call_id: UUID) -> Call:
         """Send the call, as it is saved now, to every open screen."""
@@ -224,5 +228,10 @@ class CallService:
     async def _describe(self, row: CallRow) -> Call:
         """Turn the saved row into what the screen shows, with fresh customer details."""
         return await describe_call(
-            row, self._database, self._directory, self._settings, self._ai_problem
+            row,
+            self._database,
+            self._directory,
+            await self._company.profile(),
+            self._settings,
+            self._ai_problem,
         )

@@ -1,6 +1,6 @@
 """The exam: calls, each with the form a careful person would have filled in.
 
-The first six are the sample calls from the simulated phone. The rest are only here. That matters:
+For each company, the sample calls from the simulated phone come first. The rest are only here. Why:
 we look at the sample calls while we write the instructions for the AI, so on those it could do well
 for the wrong reason. If it does well on the others too, it has really understood.
 
@@ -11,12 +11,14 @@ the delivery, and even people wouldn't agree on whether that needs a form.
 from datetime import date
 from typing import NamedTuple
 
-from call_copilot.directory import Customer, Order, OrderItem, OrderStatus, RequestKind
-from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, ScriptLine, script
+from call_copilot.directory import Customer, Order, OrderItem
+from call_copilot.sandbox.companies.appliances.calls import CALLS as SAMPLE_CALLS
+from call_copilot.sandbox.companies.internet.calls import CALLS as INTERNET_CALLS
+from call_copilot.sandbox.samples import ScriptLine, script
 
 # Every exam takes place on the same Wednesday, so "Saturday" always has the same right answer.
 TODAY = date(2026, 1, 14)
-THURSDAY, FRIDAY, SATURDAY, SUNDAY, MONDAY = (f"2026-01-{day}" for day in range(15, 20))
+WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY, MONDAY = (f"2026-01-{day}" for day in range(14, 20))
 
 # For texts there is no single right answer. We only check that there is one, and print it to read.
 SOME_TEXT = "some text"
@@ -29,8 +31,9 @@ class Case(NamedTuple):
     trap: str  # what makes this call hard
     customer: Customer | None
     said: list[ScriptLine]
-    form: RequestKind | None  # None: no form should open
+    form: str | None  # None: no form should open
     fields: dict[str, str]  # a field that isn't mentioned here has to stay empty
+    company: str = "appliances"  # which of the sample companies was called
 
 
 def customer(*bought: str) -> Customer:
@@ -38,12 +41,10 @@ def customer(*bought: str) -> Customer:
     orders = [
         Order(
             number=number,
-            bought_through="Website",
-            status=OrderStatus.DELIVERED,
-            placed_on=date(2025, 12, 20),
-            promised_on=date(2025, 12, 28),
-            delivered_on=date(2025, 12, 27),
-            items=[OrderItem(title=title, quantity=1, price_paise=250_000, warranty_until=None)],
+            status="delivered",
+            started_on=date(2025, 12, 20),
+            facts={"promised_on": "2025-12-28", "delivered_on": "2025-12-27"},
+            items=[OrderItem(title=title, quantity=1, price_paise=250_000, facts={})],
         )
         for number, _, title in (text.partition(" ") for text in bought)
     ]
@@ -60,8 +61,16 @@ def customer(*bought: str) -> Customer:
     )
 
 
-RETURN, REPAIR = RequestKind.RETURN, RequestKind.REPAIR
-COMPLAINT, CALLBACK = RequestKind.COMPLAINT, RequestKind.CALLBACK
+def subscriber(*services: str) -> Customer:
+    """The same person, but at the internet provider: "IN2001 Fibre 100 Mbps"."""
+    person = customer(*services)
+    since = {"status": "active", "started_on": date(2025, 3, 1), "facts": {}}
+    connections = [connection.model_copy(update=since) for connection in person.orders]
+    return person.model_copy(update={"orders": connections})
+
+
+RETURN, REPAIR = "return", "repair"
+COMPLAINT, CALLBACK = "complaint", "callback"
 
 CASES = [
     # ---------- The sample calls ----------
@@ -603,5 +612,183 @@ CASES = [
         """),
         None,
         {},
+    ),
+    # ---------- The internet provider: its sample calls ----------
+    Case(
+        "Neha",
+        "Turns down a visit today, and two different days are named",
+        subscriber("IN2001 Fibre 100 Mbps"),
+        INTERNET_CALLS["+919100000001"],
+        "fault",
+        {
+            "service": "IN2001 Fibre 100 Mbps",
+            "symptom": "nothing",
+            "since": SOME_TEXT,
+            "tried": SOME_TEXT,
+            "visit_on": THURSDAY,
+            "visit_from": "11:00",
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Rohit",
+        "His things move on another day than the internet",
+        subscriber("IN2002 Fibre 300 Mbps", "IN2002 TV box"),
+        INTERNET_CALLS["+919100000002"],
+        "move",
+        {
+            "service": EITHER_WAY,
+            "new_address": SOME_TEXT,
+            "connect_on": SUNDAY,
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Ananya",
+        "Starts as a fault, and three plans are named before she picks one",
+        subscriber("IN2003 Fibre 50 Mbps"),
+        INTERNET_CALLS["+919100000003"],
+        "plan",
+        {
+            "service": "IN2003 Fibre 50 Mbps",
+            "new_plan": "fibre_300",
+            "plan_from": MONDAY,
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Vikram",
+        "The internet is off, but it isn't a fault",
+        subscriber("IN2004 Fibre 100 Mbps"),
+        INTERNET_CALLS["+919100000004"],
+        "bill",
+        {
+            "bill_topic": "paid_but_off",
+            "service": EITHER_WAY,
+            "bill_wish": SOME_TEXT,
+            "call_on": WEDNESDAY,
+            "call_from": "18:00",
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Farida",
+        "We call back, but a technician isn't needed yet",
+        subscriber("IN2005 Fibre 50 Mbps", "IN2005 TV box"),
+        INTERNET_CALLS["+919100000099"],
+        "fault",
+        {
+            "service": "IN2005 Fibre 50 Mbps",
+            "symptom": "wifi_range",
+            "since": EITHER_WAY,
+            "tried": EITHER_WAY,
+            "call_on": THURSDAY,
+            "call_from": "12:00",
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    # ---------- The internet provider: new calls ----------
+    Case(
+        "Shop, not home",
+        "Has two connections, and names the plan instead of the number",
+        subscriber("IN3001 Fibre 100 Mbps", "IN3002 Fibre 50 Mbps"),
+        script("""
+            Support: Namaste, Sandbox Fibre. Bataiye.
+            Customer: Net baar baar disconnect ho raha hai, din mein das baar.
+            Support: Kaunsa connection? Sau Mbps wala ya pachas Mbps wala?
+            Customer: Pachas wala, woh dukaan mein hai. Ghar ka theek hai.
+            Support: Theek hai, technician bhejte hain. Kis din?
+            Customer: Friday, das baje ke baad.
+        """),
+        "fault",
+        {
+            "service": "IN3002 Fibre 50 Mbps",
+            "symptom": "drops",
+            "since": EITHER_WAY,
+            "visit_on": FRIDAY,
+            "visit_from": "10:00",
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Smaller plan",
+        "Gives the day as a date of next month",
+        subscriber("IN3010 Fibre 300 Mbps"),
+        script("""
+            Support: Namaste, Sandbox Fibre. Hum kaise madad karein?
+            Customer: Bachche hostel chale gaye, ab itna bada plan nahi chahiye.
+            Support: Ji. Sau Mbps ya pachas Mbps?
+            Customer: Sau theek rahega.
+            Support: Theek hai. Agle bill se, yaani pehli February se?
+            Customer: Haan, pehli February se.
+        """),
+        "plan",
+        {
+            "service": "IN3010 Fibre 300 Mbps",
+            "new_plan": "fibre_100",
+            "plan_from": "2026-02-01",
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Bill too high",
+        "Says what the bill was and what it should be, but no day",
+        subscriber("IN3020 Fibre 100 Mbps"),
+        script("""
+            Support: Namaste, Sandbox Fibre. Bataiye ma'am.
+            Customer: Is mahine gyarah sau ka bill aaya hai. Mera plan to saat sau ninyanve ka hai.
+            Support: Ek second. Ji, ismein TV box ka paisa bhi laga hai.
+            Customer: TV box to maine kabhi liya hi nahi! Isko theek karke naya bill bhejiye.
+            Support: Sorry ma'am, hum bill theek karwa ke email kar denge.
+        """),
+        "bill",
+        {
+            "bill_topic": "too_high",
+            "service": EITHER_WAY,
+            "bill_wish": SOME_TEXT,
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Wants to leave",
+        "There is no form for ending a connection",
+        subscriber("IN3030 Fibre 100 Mbps"),
+        script("""
+            Support: Namaste, Sandbox Fibre. Hum aapki kya madad kar sakte hain?
+            Customer: Hum Canada jaa rahe hain, connection band karwana hai.
+            Support: Ji. Uske liye hamari doosri team aapko call karegi. Kal theek hai?
+            Customer: Kal theek hai, chaar baje ke baad.
+            Support: Theek hai, kal chaar baje ke baad call aayega.
+        """),
+        "callback",
+        {
+            "reason": SOME_TEXT,
+            "call_on": THURSDAY,
+            "call_from": "16:00",
+            "notes": EITHER_WAY,
+        },
+        "internet",
+    ),
+    Case(
+        "Where the app shows it",
+        "Only a question, although it names the app, the plan and the bill",
+        subscriber("IN3040 Fibre 100 Mbps"),
+        script("""
+            Support: Namaste, Sandbox Fibre. Bataiye sir.
+            Customer: Ek sawaal tha. App mein data ka usage kahan dikhta hai?
+            Support: App kholiye, upar My plan pe click kijiye. Wahan graph dikhega.
+            Customer: Haan mil gaya. Accha, isliye bill mein likha tha. Theek hai, bas itna hi.
+        """),
+        None,
+        {},
+        "internet",
     ),
 ]

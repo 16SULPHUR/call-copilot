@@ -31,13 +31,13 @@ class ChangedColleague(BaseModel):
 
 
 @router.get("")
-async def list_team(_: Admin, team: TheTeam) -> list[Colleague]:
-    return await team.everyone()
+async def list_team(admin: Admin, team: TheTeam) -> list[Colleague]:
+    return await team.everyone(admin)
 
 
 @router.post("")
-async def add_colleague(body: NewColleague, _: Admin, team: TheTeam) -> NewPassword:
-    return await team.invite(body.name, body.email, body.role)
+async def add_colleague(body: NewColleague, admin: Admin, team: TheTeam) -> NewPassword:
+    return await team.invite(admin, body.name, body.email, body.role)
 
 
 @router.post("/{person_id}")

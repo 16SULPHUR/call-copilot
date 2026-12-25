@@ -23,7 +23,7 @@ from sqlalchemy.dialects.postgresql import insert
 from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.forms.checks import Change, Suggestion
-from call_copilot.forms.reader import AiError, FormReader, Reading, question
+from call_copilot.forms.reader import AiError, FormReader, Reading, instructions, question
 from call_copilot.people.sessions import Person
 from call_copilot.people.tables import DemoDayRow, WorkspaceRow
 from call_copilot.wrapup import writer
@@ -124,14 +124,14 @@ class VisitorsReader(TeamReader):
     async def read(self, reading: Reading) -> Suggestion:
         # The key is the whole text that the AI would get, so only an identical question matches.
         return await self._ai.remembered(
-            "form: " + question(reading),
+            f"form: {instructions(reading.profile)}{question(reading)}",
             self._workspace_id,
             lambda: self._ai.reader.read(reading),
         )
 
     async def sum_up(self, reading: Reading) -> list[Change]:
         return await self._ai.remembered(
-            "summary: " + writer.question(reading),
+            f"summary: {writer.instructions(reading.profile)}{writer.question(reading)}",
             self._workspace_id,
             lambda: self._ai.reader.sum_up(reading),
         )

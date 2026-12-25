@@ -12,11 +12,13 @@ from sqlalchemy import delete, update
 
 from call_copilot.app import create_app
 from call_copilot.calls.tables import CallRow
+from call_copilot.company.store import Company
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
 from call_copilot.people.sessions import Sessions
 from call_copilot.people.tables import TEAM, PersonRow, Role, WorkspaceRow
 from call_copilot.sandbox import demo_data
+from call_copilot.sandbox.companies import standard_profile
 from call_copilot.sandbox.tables import ContactRow, RequestRow
 from call_copilot.wrapup.tables import SummaryRow, SummaryStatus
 
@@ -130,3 +132,8 @@ def client(settings: Settings, cookies: dict[str, str]) -> Iterator[TestClient]:
     """The whole backend, called directly without a network, with no calls in it yet."""
     with TestClient(create_app(settings), cookies=cookies) as client:
         yield client
+
+
+def the_company(database: Database) -> Company:
+    """The team's company, with the profile that is saved in the tests' database."""
+    return Company(database, TEAM, standard_profile)

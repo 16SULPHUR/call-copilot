@@ -109,6 +109,16 @@
       "post": {
         "summary": "Try The Demo",
         "operationId": "try_the_demo_api_session_demo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChosenCompany"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -116,6 +126,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -314,6 +334,121 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/company": {
+      "get": {
+        "summary": "Read",
+        "operationId": "read_api_company_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPage"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Change",
+        "operationId": "change_api_company_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProfile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/company/reset": {
+      "post": {
+        "summary": "Reset",
+        "operationId": "reset_api_company_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/company/ticket-fields": {
+      "get": {
+        "summary": "Ticket Fields",
+        "description": "The fields that the company's own help desk has, so a form can fill them in as well.",
+        "operationId": "ticket_fields_api_company_ticket_fields_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TicketField"
+                  },
+                  "type": "array",
+                  "title": "Response Ticket Fields Api Company Ticket Fields Get"
                 }
               }
             }
@@ -1125,6 +1260,56 @@
         }
       }
     },
+    "/api/calls/{call_id}/actions": {
+      "post": {
+        "summary": "Do",
+        "operationId": "do_api_calls__call_id__actions_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmedAction"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sandbox/callers": {
       "get": {
         "summary": "Sample Callers",
@@ -1184,11 +1369,71 @@
   },
   "components": {
     "schemas": {
+      "Action": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "allowed_if": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Allowed If"
+          },
+          "warning": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Warning"
+          },
+          "done": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Done"
+          },
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/FactChange"
+            },
+            "type": "array",
+            "title": "Changes",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "allowed_if",
+          "warning",
+          "done",
+          "effect"
+        ],
+        "title": "Action",
+        "description": "Something the support person can do with one click, and a second one to confirm."
+      },
       "AppInfo": {
         "properties": {
-          "company_name": {
-            "type": "string",
-            "title": "Company Name"
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/SampleChoice"
+            },
+            "type": "array",
+            "title": "Samples"
           },
           "sandbox": {
             "type": "boolean",
@@ -1205,7 +1450,7 @@
         },
         "type": "object",
         "required": [
-          "company_name",
+          "samples",
           "sandbox",
           "demo",
           "needs_admin"
@@ -1215,7 +1460,9 @@
       "ApprovedForm": {
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/RequestKind"
+            "type": "string",
+            "maxLength": 40,
+            "title": "Kind"
           },
           "values": {
             "additionalProperties": {
@@ -1328,6 +1575,27 @@
               }
             ]
           },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyNote"
+            },
+            "type": "array",
+            "title": "Policies"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/PossibleAction"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "done": {
+            "items": {
+              "$ref": "#/components/schemas/DoneAction"
+            },
+            "type": "array",
+            "title": "Done"
+          },
           "summary": {
             "anyOf": [
               {
@@ -1364,6 +1632,9 @@
           "likely_reasons",
           "transcript",
           "draft",
+          "policies",
+          "actions",
+          "done",
           "summary",
           "ai_problem"
         ],
@@ -1407,6 +1678,49 @@
         ],
         "title": "ChangedColleague"
       },
+      "Check": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "holds": {
+            "type": "boolean",
+            "title": "Holds"
+          },
+          "because": {
+            "type": "string",
+            "title": "Because"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "number",
+          "holds",
+          "because"
+        ],
+        "title": "Check",
+        "description": "What the policy says about one thing the customer has."
+      },
+      "ChosenCompany": {
+        "properties": {
+          "company": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Company"
+          }
+        },
+        "type": "object",
+        "required": [
+          "company"
+        ],
+        "title": "ChosenCompany"
+      },
       "ChosenCustomer": {
         "properties": {
           "customer_id": {
@@ -1423,7 +1737,9 @@
       "ChosenForm": {
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/RequestKind"
+            "type": "string",
+            "maxLength": 40,
+            "title": "Kind"
           }
         },
         "type": "object",
@@ -1487,6 +1803,102 @@
         ],
         "title": "Colleague"
       },
+      "CompanyPage": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/Profile"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "own": {
+            "type": "boolean",
+            "title": "Own"
+          },
+          "may_change": {
+            "type": "boolean",
+            "title": "May Change"
+          },
+          "help_desk": {
+            "type": "string",
+            "title": "Help Desk"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile",
+          "version",
+          "own",
+          "may_change",
+          "help_desk"
+        ],
+        "title": "CompanyPage"
+      },
+      "Condition": {
+        "properties": {
+          "fact": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Fact"
+          },
+          "how": {
+            "$ref": "#/components/schemas/How"
+          },
+          "values": {
+            "items": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Values",
+            "default": []
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 3650.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact",
+          "how"
+        ],
+        "title": "Condition"
+      },
+      "ConfirmedAction": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Name"
+          },
+          "order_number": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Order Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "order_number"
+        ],
+        "title": "ConfirmedAction",
+        "description": "Sent after the second click. What it does is in the company's settings, not in here."
+      },
       "Contact": {
         "properties": {
           "channel": {
@@ -1505,12 +1917,13 @@
           "outcome": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Outcome"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Outcome"
           },
           "promise": {
             "anyOf": [
@@ -1760,6 +2173,35 @@
         ],
         "title": "Done"
       },
+      "DoneAction": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "order_number": {
+            "type": "string",
+            "title": "Order Number"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "done_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Done At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "order_number",
+          "result",
+          "done_at"
+        ],
+        "title": "DoneAction"
+      },
       "Draft": {
         "properties": {
           "id": {
@@ -1768,7 +2210,12 @@
             "title": "Id"
           },
           "kind": {
-            "$ref": "#/components/schemas/RequestKind"
+            "type": "string",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
           },
           "chosen_by": {
             "$ref": "#/components/schemas/Source"
@@ -1806,6 +2253,7 @@
         "required": [
           "id",
           "kind",
+          "label",
           "chosen_by",
           "status",
           "fields",
@@ -1933,10 +2381,192 @@
         ],
         "title": "EditedField"
       },
+      "Effect": {
+        "type": "string",
+        "enum": [
+          "cancel",
+          "update"
+        ],
+        "title": "Effect",
+        "description": "What an action does in the company's system. The company chooses the words and the rules, but\neach kind of change has to be programmed once for every system."
+      },
+      "Ending": {
+        "type": "string",
+        "enum": [
+          "done",
+          "ours",
+          "theirs",
+          "open"
+        ],
+        "title": "Ending",
+        "description": "What an outcome means for us. A company words its own outcomes, but each is one of these."
+      },
+      "Fact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FactType",
+            "default": "date"
+          },
+          "of_item": {
+            "type": "boolean",
+            "title": "Of Item",
+            "default": false
+          },
+          "show": {
+            "type": "boolean",
+            "title": "Show",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "Fact",
+        "description": "One more thing we know about an order, or about each item of it."
+      },
+      "FactChange": {
+        "properties": {
+          "fact": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Fact"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact"
+        ],
+        "title": "FactChange",
+        "description": "What is known afterwards: a text, or a day counted from today. Neither: it is forgotten."
+      },
+      "FactType": {
+        "type": "string",
+        "enum": [
+          "date",
+          "text"
+        ],
+        "title": "FactType"
+      },
+      "Field": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          },
+          "meaning": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Meaning"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "type": "array",
+            "title": "Options",
+            "default": []
+          },
+          "due": {
+            "type": "boolean",
+            "title": "Due",
+            "default": false
+          },
+          "ticket_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Field"
+          },
+          "needs_quote": {
+            "type": "boolean",
+            "title": "Needs Quote",
+            "default": true
+          },
+          "said_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Speaker"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "type",
+          "meaning"
+        ],
+        "title": "Field"
+      },
       "FieldType": {
         "type": "string",
         "enum": [
-          "product",
+          "item",
           "choice",
           "date",
           "time",
@@ -1961,6 +2591,64 @@
           "values"
         ],
         "title": "FinishedSummary"
+      },
+      "Form": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Kind"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "use_when": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Use When"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Subject"
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
+          },
+          "show_facts": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,39}$"
+            },
+            "type": "array",
+            "title": "Show Facts",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "label",
+          "use_when",
+          "fields",
+          "subject"
+        ],
+        "title": "Form"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1987,6 +2675,20 @@
           "status"
         ],
         "title": "Health"
+      },
+      "How": {
+        "type": "string",
+        "enum": [
+          "is",
+          "is_not",
+          "passed",
+          "last_days",
+          "longer_ago",
+          "next_days",
+          "ahead",
+          "known"
+        ],
+        "title": "How"
       },
       "IncomingCall": {
         "properties": {
@@ -2146,6 +2848,25 @@
         "title": "NewPassword",
         "description": "Shown to the admin once. We only keep the hash, so nobody can look it up later."
       },
+      "NewProfile": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "profile": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Profile"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "profile"
+        ],
+        "title": "NewProfile"
+      },
       "OpenedCall": {
         "properties": {
           "handled_by": {
@@ -2167,13 +2888,18 @@
         "properties": {
           "value": {
             "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
             "title": "Value"
           },
           "label": {
             "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
             "title": "Label"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "value",
@@ -2187,41 +2913,21 @@
             "type": "string",
             "title": "Number"
           },
-          "bought_through": {
-            "type": "string",
-            "title": "Bought Through"
-          },
           "status": {
-            "$ref": "#/components/schemas/OrderStatus"
+            "type": "string",
+            "title": "Status"
           },
-          "placed_on": {
+          "started_on": {
             "type": "string",
             "format": "date",
-            "title": "Placed On"
+            "title": "Started On"
           },
-          "promised_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Promised On"
-          },
-          "delivered_on": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Delivered On"
+          "facts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Facts"
           },
           "items": {
             "items": {
@@ -2229,19 +2935,28 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "line": {
+            "type": "string",
+            "title": "Line",
+            "default": ""
+          },
+          "details": {
+            "type": "string",
+            "title": "Details",
+            "default": ""
           }
         },
         "type": "object",
         "required": [
           "number",
-          "bought_through",
           "status",
-          "placed_on",
-          "promised_on",
-          "delivered_on",
+          "started_on",
+          "facts",
           "items"
         ],
-        "title": "Order"
+        "title": "Order",
+        "description": "Something the customer has from the company: an order, a connection, a booking.\n\nWhat exactly, and which facts are known about it, differs from company to company. The company's\nprofile names them. A day is written as 2026-01-31. A fact that nobody knows is left out."
       },
       "OrderItem": {
         "properties": {
@@ -2257,17 +2972,17 @@
             "type": "integer",
             "title": "Price Paise"
           },
-          "warranty_until": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Warranty Until"
+          "facts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Facts"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details",
+            "default": ""
           }
         },
         "type": "object",
@@ -2275,36 +2990,52 @@
           "title",
           "quantity",
           "price_paise",
-          "warranty_until"
+          "facts"
         ],
         "title": "OrderItem"
       },
-      "OrderStatus": {
-        "type": "string",
-        "enum": [
-          "placed",
-          "shipped",
-          "delivered",
-          "returned",
-          "cancelled"
-        ],
-        "title": "OrderStatus"
-      },
       "Outcome": {
-        "type": "string",
-        "enum": [
-          "solved",
-          "follow_up",
-          "customer",
-          "unsolved"
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "meaning": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Meaning"
+          },
+          "ending": {
+            "$ref": "#/components/schemas/Ending"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "label",
+          "meaning",
+          "ending"
         ],
-        "title": "Outcome",
-        "description": "How a call ended."
+        "title": "Outcome"
       },
       "OutcomeCount": {
         "properties": {
           "outcome": {
-            "$ref": "#/components/schemas/Outcome"
+            "type": "string",
+            "title": "Outcome"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
           },
           "calls": {
             "type": "integer",
@@ -2314,6 +3045,7 @@
         "type": "object",
         "required": [
           "outcome",
+          "label",
           "calls"
         ],
         "title": "OutcomeCount"
@@ -2442,22 +3174,24 @@
           "outcome": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Outcome"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Outcome"
           },
           "request_kind": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RequestKind"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Request Kind"
           },
           "reference": {
             "anyOf": [
@@ -2526,6 +3260,217 @@
         ],
         "title": "PersonCount"
       },
+      "Policy": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Name"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "use_when": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Use When"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "holds_if": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Holds If",
+            "default": []
+          },
+          "yes": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Yes",
+            "default": "Allowed"
+          },
+          "no": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "No",
+            "default": "Not allowed"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "use_when",
+          "text"
+        ],
+        "title": "Policy",
+        "description": "A rule of the company, shown word for word. See policies/view.py for who decides what."
+      },
+      "PolicyNote": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            },
+            "type": "array",
+            "title": "Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quote",
+          "line",
+          "checks"
+        ],
+        "title": "PolicyNote",
+        "description": "The text itself isn't in here. The screen already has it, as part of the company."
+      },
+      "PossibleAction": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "order_number": {
+            "type": "string",
+            "title": "Order Number"
+          },
+          "warning": {
+            "type": "string",
+            "title": "Warning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "order_number",
+          "warning"
+        ],
+        "title": "PossibleAction",
+        "description": "A button. The warning is shown before it really happens."
+      },
+      "Profile": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "About"
+          },
+          "things": {
+            "$ref": "#/components/schemas/Things"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonRule"
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          },
+          "forms": {
+            "items": {
+              "$ref": "#/components/schemas/Form"
+            },
+            "type": "array",
+            "title": "Forms"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/Outcome"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "ai_notes": {
+            "items": {
+              "type": "string",
+              "maxLength": 600,
+              "minLength": 1
+            },
+            "type": "array",
+            "title": "Ai Notes",
+            "default": []
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/Policy"
+            },
+            "type": "array",
+            "title": "Policies",
+            "default": []
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "about",
+          "things",
+          "forms",
+          "outcomes"
+        ],
+        "title": "Profile"
+      },
       "Reason": {
         "properties": {
           "urgency": {
@@ -2548,15 +3493,41 @@
         ],
         "title": "Reason"
       },
-      "RequestKind": {
-        "type": "string",
-        "enum": [
-          "return",
-          "repair",
-          "complaint",
-          "callback"
+      "ReasonRule": {
+        "properties": {
+          "urgency": {
+            "$ref": "#/components/schemas/Urgency"
+          },
+          "when": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "When"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Detail"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "urgency",
+          "when",
+          "title",
+          "detail"
         ],
-        "title": "RequestKind"
+        "title": "ReasonRule",
+        "description": "If all conditions are true, this is a likely reason for the call."
       },
       "RequestStatus": {
         "type": "string",
@@ -2566,6 +3537,19 @@
           "closed"
         ],
         "title": "RequestStatus"
+      },
+      "Reset": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "Reset"
       },
       "Role": {
         "type": "string",
@@ -2628,6 +3612,30 @@
         ],
         "title": "SampleCallers"
       },
+      "SampleChoice": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "about"
+        ],
+        "title": "SampleChoice",
+        "description": "A made-up company that a visitor can try."
+      },
       "ServiceRequest": {
         "properties": {
           "reference": {
@@ -2637,12 +3645,13 @@
           "kind": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RequestKind"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Kind"
           },
           "status": {
             "$ref": "#/components/schemas/RequestStatus"
@@ -2750,6 +3759,36 @@
         ],
         "title": "SpokenOrder"
       },
+      "State": {
+        "properties": {
+          "value": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "title": "Value"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "line": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 1,
+            "title": "Line"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "value",
+          "label",
+          "line"
+        ],
+        "title": "State",
+        "description": "What can be the matter with an order."
+      },
       "Summary": {
         "properties": {
           "status": {
@@ -2783,6 +3822,109 @@
           "skipped"
         ],
         "title": "SummaryStatus"
+      },
+      "Things": {
+        "properties": {
+          "one": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "One"
+          },
+          "many": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Many"
+          },
+          "item": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Item"
+          },
+          "started": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Started"
+          },
+          "price_note": {
+            "type": "string",
+            "title": "Price Note",
+            "default": ""
+          },
+          "example": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Example"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/State"
+            },
+            "type": "array",
+            "title": "States"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "type": "array",
+            "title": "Facts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "one",
+          "many",
+          "item",
+          "started",
+          "example",
+          "states",
+          "facts"
+        ],
+        "title": "Things",
+        "description": "What the company's customers have from it. The code calls them orders and items."
+      },
+      "TicketField": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "choice",
+              "date",
+              "text"
+            ],
+            "title": "Type"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Options",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "type"
+        ],
+        "title": "TicketField",
+        "description": "A field that the company's help desk has on its tickets, which one of our forms can fill."
       },
       "Todo": {
         "properties": {
@@ -2868,7 +4010,7 @@
           "info"
         ],
         "title": "Urgency",
-        "description": "Listed from most to least urgent. The sorting below relies on this order."
+        "description": "Listed from most to least urgent. calls/reasons.py relies on this order."
       },
       "ValidationError": {
         "properties": {

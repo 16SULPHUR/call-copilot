@@ -4,13 +4,13 @@
 // talk, a form opens. So you can do things in your own order, or wait, and it never gets out of step.
 
 import { useEffect } from "react";
-import { type Call, type Me, ring } from "../api/backend.ts";
+import { type Call, getSampleCallers, type Me, ring } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
+import { useLoaded } from "../api/useLoaded.ts";
 import { navigate } from "../router.ts";
 import { Icon } from "./Icon.tsx";
 
 const KEY = "tour";
-const SUNITA = "+919000000001"; // one of the sample callers, whose parcel is late
 /** Remembered for one person, because the next visitor on this computer hasn't seen it. */
 export const tourDone = (me: Me) => localStorage.getItem(KEY) === String(me.id);
 
@@ -79,6 +79,9 @@ type Props = { me: Me; call: Call | null; path: string; onClose: () => void };
 export function Tour({ me, call, path, onClose }: Props) {
   const { busy, problem, run } = useAction();
   const step = stepFor(call);
+  // Each sample company has other callers. The first one is made for this tour.
+  const { data } = useLoaded(getSampleCallers, "callers");
+  const first = data?.callers[0];
 
   // The styles make the button or panel that this step is about glow. See "tour" in app.css.
   useEffect(() => {
@@ -102,19 +105,21 @@ export function Tour({ me, call, path, onClose }: Props) {
       <p>{step.text}</p>
       {problem && <p role="alert">{problem}</p>}
       {step.id === "start" ? (
-        <button
-          type="button"
-          className="main"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              await ring(SUNITA, false);
-              navigate("/call");
-            })
-          }
-        >
-          Let Sunita call me
-        </button>
+        first && (
+          <button
+            type="button"
+            className="main"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await ring(first.phone, false);
+                navigate("/call");
+              })
+            }
+          >
+            Let {first.name.split(" ")[0]} call me
+          </button>
+        )
       ) : step.id === "done" ? (
         <button
           type="button"

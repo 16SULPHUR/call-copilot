@@ -49,7 +49,7 @@ test("waits for a call, then shows who is ringing and why", async () => {
 
 test("leaves out what a store doesn't know about someone", async () => {
   await openApp();
-  const order = { ...asha.orders[0]!, promised_on: null };
+  const order = { ...asha.orders[0]!, line: "Shipped", details: "HA1" };
   const customer = { ...asha, city: null, languages: null, email_hint: null, orders: [order] };
   FakeSocket.latest.send(makeCall({ customer }));
   expect(screen.getByText("+91 90000 00001 · Customer since 9 Mar 2024")).toBeDefined();
@@ -133,10 +133,10 @@ test("the simulated phone rings, but not during a call", async () => {
 });
 
 test("there is no simulated phone outside the sandbox", async () => {
-  setInfo({ company_name: "Real Shop", sandbox: false });
+  setInfo({ sandbox: false });
   await openApp();
   FakeSocket.latest.send(null);
-  expect(await screen.findByText("Real Shop")).toBeDefined();
+  expect(await screen.findByText("Test Shop")).toBeDefined();
   expect(page()).not.toContain("Get a call");
 });
 

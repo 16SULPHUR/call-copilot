@@ -3,7 +3,8 @@
 python -m call_copilot serve      start the backend
 python -m call_copilot reset      create the tables if needed, and rebuild the demo customers,
                                   also in the Shopify store if you connected one. Accounts stay
-python -m call_copilot add-admin  make an account for yourself, or choose a new password for it
+python -m call_copilot add-admin  make an account for yourself, or choose a new password for it.
+                                  With --company internet, at that sample company
 python -m call_copilot connect-hubspot
                                   add the fields we need to your HubSpot account, once
 python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
@@ -23,12 +24,13 @@ from call_copilot.app import create_app
 from call_copilot.config import BACKEND_DIR, Settings
 from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
 from call_copilot.directory import CompanyDownError
-from call_copilot.errors import BadValueError
+from call_copilot.errors import BadValueError, ConflictError
 from call_copilot.hubspot import client as hubspot
 from call_copilot.hubspot.fields import prepare
 from call_copilot.people.sessions import Sessions
 from call_copilot.people.team import Team
 from call_copilot.sandbox import demo_data, recordings
+from call_copilot.sandbox.companies import COMPANIES
 from call_copilot.shopify.client import connect
 from call_copilot.shopify.demo_store import ShopifyDemoStore
 
@@ -84,7 +86,7 @@ def connect_hubspot(settings: Settings) -> None:
     )
 
 
-def add_admin(settings: Settings) -> None:
+def add_admin(settings: Settings, company: str) -> None:
     """The first account can't be made on the website: there is nobody yet who may do that.
 
     Whoever can type commands on the server owns it anyway, so here it is safe.
@@ -100,13 +102,17 @@ def add_admin(settings: Settings) -> None:
     async def add() -> None:
         database = Database(settings.database_url)
         try:
-            await Team(database, Sessions(database)).make_admin(name, email, password)
+            team = Team(database, Sessions(database))
+            workspace = await team.workspace_of(company)
+            if workspace is None:
+                workspace = await demo_data.open_company(database, company, settings.today())
+            await team.make_admin(workspace, name, email, password)
         finally:
             await database.close()
 
     try:
         asyncio.run(add())
-    except BadValueError as error:
+    except (BadValueError, ConflictError) as error:
         raise SystemExit(f"{error} Nothing was saved.") from None
     print("Done. You can sign in now.")
 
@@ -147,7 +153,11 @@ def main() -> None:
             "record",
         ],
     )
-    chosen = parser.parse_args().command
+    parser.add_argument(
+        "--company", choices=COMPANIES, default="appliances", help="for add-admin: whose admin"
+    )
+    arguments = parser.parse_args()
+    chosen = arguments.command
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -164,7 +174,7 @@ def main() -> None:
             case "reset":
                 reset(settings)
             case "add-admin":
-                add_admin(settings)
+                add_admin(settings, arguments.company)
             case "connect-hubspot":
                 connect_hubspot(settings)
             case "migrate":

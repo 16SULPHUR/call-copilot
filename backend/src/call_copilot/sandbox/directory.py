@@ -10,6 +10,7 @@ from call_copilot.database import Database
 from call_copilot.directory import (
     Customer,
     CustomerMatch,
+    Effect,
     HelpDesk,
     Identity,
     Order,
@@ -17,6 +18,7 @@ from call_copilot.directory import (
     email_hint,
     tidy_order_number,
 )
+from call_copilot.errors import NotFoundError
 from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.sandbox.tables import CustomerRow, OrderRow
 
@@ -70,6 +72,33 @@ class SandboxDirectory(WithHelpDesk):
             contacts=[],
         )
         return await self.add_history(customer, _identity(row))
+
+    @property
+    def effects(self) -> frozenset[Effect]:
+        return frozenset(Effect)
+
+    def forget(self, customer_id: int) -> None:
+        """There is nothing to forget: every question goes to the tables."""
+
+    async def change_order(
+        self, customer_id: int, number: str, effect: Effect, new_facts: dict[str, str | None]
+    ) -> str | None:
+        """Both effects are the same here. Made-up money can't be given back."""
+        theirs = self._customers.where(CustomerRow.id == customer_id).with_only_columns(
+            CustomerRow.id
+        )
+        order_of_theirs = select(OrderRow).where(
+            OrderRow.customer_id.in_(theirs), OrderRow.number == number
+        )
+        async with self._database.begin() as session:
+            order = await session.scalar(order_of_theirs.with_for_update())
+            if order is None:
+                raise NotFoundError("This customer has nothing with that number.")
+            order.status = new_facts.get("status") or order.status
+            # A new dictionary, because SQLAlchemy doesn't notice changes inside the old one.
+            changed = {**order.facts, **{k: v for k, v in new_facts.items() if k != "status"}}
+            order.facts = {name: value for name, value in changed.items() if value is not None}
+        return None
 
     async def who(self, customer_id: int) -> Identity | None:
         query = self._customers.where(CustomerRow.id == customer_id)

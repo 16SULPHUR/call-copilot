@@ -234,6 +234,84 @@ main:has(> .caller) > :is(.lost, .strip, .tour) {
   color: var(--open);
 }
 
+/* ---------- The company's rules, and what one click can do ---------- */
+
+.policy {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.rules .policy + .policy {
+  padding-top: 0.875rem;
+  border-top: 1.5px solid var(--line);
+}
+
+.rules h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.rules input {
+  width: 100%;
+}
+
+.check-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+}
+
+/* Filled or not, and never green or red: "the contract is still running" is neither good nor bad. */
+.verdict {
+  padding: 0.0625rem 0.75rem;
+  border: 1.5px solid var(--text);
+  border-radius: 999px;
+  font-size: 0.9375rem;
+}
+
+.verdict.holds {
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+.panel li > .choices,
+.done-line {
+  margin-top: 0.625rem;
+}
+
+.done-line {
+  font-weight: 600;
+}
+
+.ask {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1.5px solid var(--problem);
+  border-radius: var(--round);
+}
+
+/* The conversation, and below it the rules that matter for it. The conversation gives up the space. */
+.right {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.right > .transcript {
+  flex: 0 1 auto;
+  min-height: 12rem;
+}
+
+.needed-rules {
+  flex: 0 0 auto;
+  max-height: 45%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 /* ---------- The conversation ---------- */
 
 .panel.transcript {
@@ -416,10 +494,17 @@ summary {
   }
 
   /* One below the other. The conversation goes first, or it would be far down the page. */
-  .columns > .panel.transcript {
+  .right {
     order: -1;
+  }
+
+  .right > .panel.transcript {
     align-self: stretch;
     max-height: 45vh;
+  }
+
+  .needed-rules {
+    max-height: none;
   }
 
   .left {

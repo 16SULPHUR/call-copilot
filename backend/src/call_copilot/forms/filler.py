@@ -18,6 +18,7 @@ from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import CallStatus, Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.calls.view import Call
+from call_copilot.company.store import Company
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN
 from call_copilot.errors import ConflictError
@@ -42,6 +43,7 @@ class FormFiller:
         forms: FormService,
         summaries: SummaryService,
         updates: LiveUpdates,
+        company: Company,
         settings: Settings,
     ) -> None:
         self._reader = reader
@@ -49,6 +51,7 @@ class FormFiller:
         self._forms = forms
         self._summaries = summaries
         self._updates = updates
+        self._company = company
         self._settings = settings
         # What the AI has read already. Only kept in memory: after a restart it reads the call once
         # more, which costs one question and changes nothing that is already right.
@@ -84,7 +87,7 @@ class FormFiller:
     async def _read(self, call: Call) -> float:
         """Ask the AI once. Returns how many seconds to leave it alone afterwards."""
         try:
-            suggestion = await self._reader.read(self._reading(call))
+            suggestion = await self._reader.read(await self._reading(call))
         except AiError as error:
             pause, give_up = await self._failed(call, error)
             if give_up:
@@ -101,7 +104,7 @@ class FormFiller:
     async def _sum_up(self, call: Call) -> float:
         """The same, for the summary. It is written once, because the call is over."""
         try:
-            changes = await self._reader.sum_up(self._reading(call))
+            changes = await self._reader.sum_up(await self._reading(call))
         except AiError as error:
             pause, give_up = await self._failed(call, error)
             if give_up:
@@ -115,8 +118,15 @@ class FormFiller:
         self._summed_up = call.id
         return self._settings.ai_pause
 
-    def _reading(self, call: Call) -> Reading:
-        return Reading(self._settings.today(), call.customer, call.transcript, call.draft)
+    async def _reading(self, call: Call) -> Reading:
+        return Reading(
+            today=self._settings.today(),
+            customer=call.customer,
+            transcript=call.transcript,
+            draft=call.draft,
+            profile=await self._company.profile(),
+            done=[action.result for action in call.done],
+        )
 
     async def _worked(self) -> None:
         self._failures = 0

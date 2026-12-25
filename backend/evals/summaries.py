@@ -1,4 +1,4 @@
-"""The exam for call summaries: the same 30 calls, with what a careful person would write.
+"""The exam for call summaries: the same calls, with what a careful person would write.
 
 A summary can be right in a hundred different words. So for the texts we only check facts: words
 that have to be in it, and claims that must not be. The report also prints every text, to read.
@@ -7,20 +7,19 @@ that have to be in it, and claims that must not be. The report also prints every
 import re
 from dataclasses import dataclass, field
 
-from call_copilot.directory import Outcome
 from call_copilot.wrapup.summary import Summary
-from evals.calls import FRIDAY, MONDAY, SATURDAY, SUNDAY, THURSDAY
+from evals.calls import FRIDAY, MONDAY, SATURDAY, SUNDAY, THURSDAY, WEDNESDAY
 from evals.score import Mark
 
-SOLVED, FOLLOW_UP = Outcome.SOLVED, Outcome.FOLLOW_UP
-CUSTOMER, UNSOLVED = Outcome.CUSTOMER, Outcome.UNSOLVED
-WEDNESDAY = "2026-01-14"  # the day of the exam
+SOLVED, FOLLOW_UP = "solved", "follow_up"
+CUSTOMER, UNSOLVED = "customer", "unsolved"
+TECHNICIAN = "technician"  # only the internet provider has this one
 NO_DAY = None
 
 
 @dataclass(frozen=True)
 class Answer:
-    outcomes: tuple[Outcome, ...]
+    outcomes: tuple[str, ...]
     promised: bool | None  # None: people wouldn't agree on whether it was a promise
     days: tuple[str | None, ...]  # every day that would be right
     facts: tuple[str, ...]  # patterns that have to be found in the summary
@@ -63,6 +62,17 @@ ANSWERS: dict[str, Answer] = {
     "Only wants it written down": Answer((UNSOLVED, SOLVED), None, (NO_DAY,), ("bread",)),
     "In a meeting": Answer((FOLLOW_UP,), True, (WEDNESDAY,), ("fridge|refrigerator",)),
     "Still under warranty": Answer((SOLVED,), False, (NO_DAY,), ("warranty",)),
+    # ---------- The internet provider ----------
+    "Neha": Answer((TECHNICIAN,), True, (THURSDAY,), ("internet|connection", "signal|red")),
+    "Rohit": Answer((TECHNICIAN, FOLLOW_UP), True, (SUNDAY, NO_DAY), ("mov|shift", "18 jan")),
+    "Ananya": Answer((FOLLOW_UP,), None, (MONDAY, NO_DAY), ("300",)),
+    "Vikram": Answer((FOLLOW_UP,), True, (WEDNESDAY,), ("paid|payment", "off")),
+    "Farida": Answer((FOLLOW_UP,), True, (THURSDAY,), ("bedroom", "wifi|wi-fi")),
+    "Shop, not home": Answer((TECHNICIAN,), None, (FRIDAY, NO_DAY), ("shop|50",)),
+    "Smaller plan": Answer((FOLLOW_UP,), None, ("2026-02-01", NO_DAY), ("100",)),
+    "Bill too high": Answer((FOLLOW_UP,), True, (NO_DAY,), ("tv box", "bill")),
+    "Wants to leave": Answer((FOLLOW_UP,), True, (THURSDAY,), ("canada|cancel|end|clos",)),
+    "Where the app shows it": Answer((SOLVED,), False, (NO_DAY,), ("usage|data",)),
 }
 
 

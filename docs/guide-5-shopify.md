@@ -80,7 +80,7 @@ Read [demo_store.py](../backend/src/call_copilot/shopify/demo_store.py). It is p
 - **Families are a special case.** Shopify gives a phone number to one customer only. The Mehtas share one, so
   it is on their addresses, and `find_by_phone` looks there too.
 
-[demo_data.py](../backend/src/call_copilot/sandbox/demo_data.py) describes the customers once, for both places.
+[people.py](../backend/src/call_copilot/sandbox/companies/appliances/people.py) describes the customers once, for both places.
 
 ## Changing tables that already hold data
 

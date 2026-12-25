@@ -5,10 +5,9 @@ import { type Call, type DraftField, getPastCall, getPastCalls, type PastCall } 
 import { useAction } from "../api/useAction.ts";
 import { useLoaded } from "../api/useLoaded.ts";
 import { callerName } from "../call/CallScreen.tsx";
-import { OUTCOMES } from "../call/History.tsx";
 import { Transcript } from "../call/Transcript.tsx";
+import { formName, outcomeName, useCompany } from "../company.ts";
 import { SearchField } from "../customers/SearchField.tsx";
-import { TITLES } from "../form/FormPanel.tsx";
 import { clock, day, duration, moment, seconds } from "../format.ts";
 import { link } from "../router.ts";
 
@@ -54,6 +53,7 @@ export function PastCallsPage() {
 
 /** Also used on a customer's page. */
 export function PastCallList({ calls }: { calls: PastCall[] }) {
+  const { profile } = useCompany();
   return (
     <ul className="rows">
       {calls.map((call) => (
@@ -74,10 +74,10 @@ export function PastCallList({ calls }: { calls: PastCall[] }) {
               ) : (
                 <span className="tag">{seconds(call.seconds)}</span>
               )}
-              {call.outcome && <span className="tag">{OUTCOMES[call.outcome]}</span>}
+              {call.outcome && <span className="tag">{outcomeName(profile, call.outcome)}</span>}
               {call.request_kind && (
                 <span className="tag">
-                  {TITLES[call.request_kind]} {call.reference}
+                  {formName(profile, call.request_kind)} {call.reference}
                 </span>
               )}
             </span>
@@ -114,12 +114,20 @@ export function PastCallPage({ id }: { id: string }) {
       {talked && (
         <div className="two">
           <div className="stack">
+            {call.done.length > 0 && (
+              <section className="panel">
+                <h2>Done during the call</h2>
+                {call.done.map(({ order_number, done_at, result }) => (
+                  <p key={order_number + done_at}>{result}</p>
+                ))}
+              </section>
+            )}
             {call.summary && call.summary.status !== "skipped" && (
               <SavedFields title="Call summary" call={call} fields={call.summary.fields} point={setPointed} />
             )}
             {call.draft && call.draft.status !== "discarded" && (
               <SavedFields
-                title={[TITLES[call.draft.kind], call.draft.reference].filter(Boolean).join(" ")}
+                title={[call.draft.label, call.draft.reference].filter(Boolean).join(" ")}
                 call={call}
                 fields={call.draft.fields}
                 point={setPointed}

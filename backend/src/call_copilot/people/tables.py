@@ -1,20 +1,23 @@
 """Who may use the copilot. For what a "table class" is, see sandbox/tables.py.
 
-A workspace is one company with everything in it: people, customers and calls. There is one for the
-team. Every visitor who tries the demo gets a small one of their own, which is thrown away after a
-day. So visitors can click whatever they like, and never see each other or the team.
+A workspace is one company with everything in it: people, customers, calls and its own forms. The
+first one belongs to the team that looks after this backend. Every visitor who tries the demo gets a
+small one of their own, which is thrown away after a day. So visitors can click whatever they like,
+and never see each other or a team.
 """
 
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from call_copilot.database import Table, choice
 
 # Migration 0007 creates these two.
-TEAM = 1  # the id of the team's workspace
+TEAM = 1  # the id of the first team's workspace
 BEFORE_LOGIN = 1  # the person who owns the calls from before there was a login
 
 
@@ -31,6 +34,11 @@ class WorkspaceRow(Table):
     id: Mapped[int] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # None: the team's
+    # Which sample company it started as, see sandbox/companies/.
+    company: Mapped[str] = mapped_column(String(40), default="appliances")
+    # What an admin has changed about it. None: nothing, so it works like the sample company.
+    profile: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    version: Mapped[int] = mapped_column(default=0)  # of the profile
     ai_questions: Mapped[int] = mapped_column(default=0)  # how many a visitor has used up
 
 

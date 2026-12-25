@@ -17,6 +17,17 @@ export type PastCall = Schemas["PastCall"];
 export type PastCalls = Schemas["PastCalls"];
 export type Role = Schemas["Role"];
 export type SampleCallers = Schemas["SampleCallers"];
+export type Company = Schemas["CompanyPage"];
+export type Profile = Schemas["Profile"];
+export type ProfileForm = Schemas["Form"];
+export type FormField = Schemas["Field"];
+export type Outcome = Schemas["Outcome"];
+export type Policy = Schemas["Policy"];
+export type Action = Schemas["Action"];
+export type Condition = Schemas["Condition"];
+export type PolicyNote = Schemas["PolicyNote"];
+export type PossibleAction = Schemas["PossibleAction"];
+export type TicketField = Schemas["TicketField"];
 export type Todo = Schemas["Todo"];
 export type Call = Schemas["Call"];
 export type Customer = Schemas["Customer"];
@@ -27,7 +38,6 @@ export type Contact = Schemas["Contact"];
 export type Line = Schemas["Line"];
 export type Order = Schemas["Order"];
 export type Reason = Schemas["Reason"];
-export type RequestKind = Schemas["RequestKind"];
 export type SampleCaller = Schemas["SampleCaller"];
 export type ServiceRequest = Schemas["ServiceRequest"];
 export type Summary = Schemas["Summary"];
@@ -49,7 +59,8 @@ export const getInfo = () => send<AppInfo>("GET", "/api/info");
 export const whoAmI = () => send<Me | null>("GET", "/api/session");
 export const signIn = (email: string, password: string) =>
   send<Me>("POST", "/api/session", { email, password });
-export const startDemo = () => send<Me>("POST", "/api/session/demo");
+/** `company` is the key of a sample company, see `samples` in AppInfo. */
+export const startDemo = (company: string) => send<Me>("POST", "/api/session/demo", { company });
 export const signOut = () => send("POST", "/api/session/end");
 export const changePassword = (current: string, next: string) =>
   send<Me>("POST", "/api/session/password", { current, new: next });
@@ -61,6 +72,13 @@ export const addColleague = (name: string, email: string, role: Role) =>
 export const changeColleague = (id: number, role: Role, active: boolean) =>
   send("POST", `/api/team/${id}`, { role, active });
 export const resetPassword = (id: number) => send<NewPassword>("POST", `/api/team/${id}/password`);
+
+// How the company works. Only an admin may change it, or a visitor in their own copy.
+export const getCompany = () => send<Company>("GET", "/api/company");
+export const saveCompany = (profile: Profile, version: number) =>
+  send<Company>("POST", "/api/company", { profile, version });
+export const resetCompany = (version: number) => send<Company>("POST", "/api/company/reset", { version });
+export const getTicketFields = () => send<TicketField[]>("GET", "/api/company/ticket-fields");
 
 // The pages beside the call.
 export const getOverview = () => send<Overview>("GET", "/api/overview");
@@ -86,13 +104,17 @@ export const findByOrder = (callId: string, orderNumber: string) =>
   send("POST", `/api/calls/${callId}/order`, { order_number: orderNumber });
 
 // The form. The backend decides what is allowed, and explains it if something isn't.
-export const chooseForm = (callId: string, kind: RequestKind) =>
+export const chooseForm = (callId: string, kind: string) =>
   send("POST", `/api/calls/${callId}/form`, { kind });
 export const editField = (callId: string, name: string, value: string | null) =>
   send("POST", `/api/calls/${callId}/form/field`, { name, value });
-export const approveForm = (callId: string, kind: RequestKind, values: Record<string, string>) =>
+export const approveForm = (callId: string, kind: string, values: Record<string, string>) =>
   send("POST", `/api/calls/${callId}/form/approve`, { kind, values });
 export const discardForm = (callId: string) => send("POST", `/api/calls/${callId}/form/discard`);
+
+/** Something in the company's own system, such as cancelling an order. Only after a second click. */
+export const doAction = (callId: string, name: string, orderNumber: string) =>
+  send("POST", `/api/calls/${callId}/actions`, { name, order_number: orderNumber });
 
 // The summary after a call.
 export const editSummary = (callId: string, name: string, value: string | null) =>

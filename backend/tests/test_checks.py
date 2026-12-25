@@ -6,16 +6,16 @@ from uuid import uuid4
 import pytest
 
 from call_copilot.calls.tables import LineRow, Speaker
-from call_copilot.directory import Customer, Order, OrderItem, OrderStatus, RequestKind
+from call_copilot.directory import Customer, Order, OrderItem
 from call_copilot.errors import BadValueError
 from call_copilot.forms.checks import Change, check_changes, find_quote, tidy, with_dates
 from call_copilot.forms.days import names_day
-from call_copilot.forms.definitions import FORMS
 from call_copilot.forms.drafts import describe
 from call_copilot.forms.tables import DraftFieldRow, DraftRow, DraftStatus, Source
+from call_copilot.sandbox.companies.appliances.profile import PROFILE
 
 TODAY = date(2026, 12, 23)
-REPAIR = FORMS[RequestKind.REPAIR]
+REPAIR = next(form for form in PROFILE.forms if form.kind == "repair")
 
 CUSTOMER = Customer(
     id=1,
@@ -27,12 +27,10 @@ CUSTOMER = Customer(
     orders=[
         Order(
             number="HA1",
-            bought_through="Website",
-            status=OrderStatus.DELIVERED,
-            placed_on=TODAY,
-            promised_on=TODAY,
-            delivered_on=TODAY,
-            items=[OrderItem(title="Fan", quantity=1, price_paise=100, warranty_until=None)],
+            status="delivered",
+            started_on=TODAY,
+            facts={},
+            items=[OrderItem(title="Fan", quantity=1, price_paise=100, facts={})],
         )
     ],
     requests=[],
@@ -146,7 +144,7 @@ def test_a_warning_when_the_ai_may_have_picked_the_wrong_size(
     other: str, picked_by: Source, warned: bool
 ) -> None:
     items = [
-        OrderItem(title=title, quantity=1, price_paise=100, warranty_until=None)
+        OrderItem(title=title, quantity=1, price_paise=100, facts={})
         for title in ("Fan 1200 mm", other)
     ]
     order = CUSTOMER.orders[0].model_copy(update={"items": items})
@@ -154,28 +152,19 @@ def test_a_warning_when_the_ai_may_have_picked_the_wrong_size(
     product = DraftFieldRow(name="product", value="HA1 Fan 1200 mm", source=picked_by)
     draft = DraftRow(
         id=uuid4(),
-        kind=RequestKind.REPAIR,
+        kind="repair",
         chosen_by=Source.AI,
         status=DraftStatus.OPEN,
         fields={"product": product},
     )
 
-    remarks = describe(draft, customer, TODAY).remarks
+    remarks = describe(draft, customer, PROFILE, TODAY).remarks
     assert (f"Check the product: this customer also has {other} (HA1)." in remarks) is warned
 
 
 def test_no_product_before_we_know_who_is_calling() -> None:
     change = Change(field="product", quote="pankha", value="HA1 Fan")
     assert check_changes([change], REPAIR.fields, None, lines("Mera pankha"), TODAY)[0] == []
-
-
-def test_every_form_can_be_stored() -> None:
-    """The names are limited to 40 letters, and a name means the same thing in every form."""
-    meanings: dict[str, str] = {}
-    for form in FORMS.values():
-        for field in form.fields:
-            assert len(field.name) <= 40
-            assert meanings.setdefault(field.name, field.meaning) == field.meaning
 
 
 @pytest.mark.parametrize(

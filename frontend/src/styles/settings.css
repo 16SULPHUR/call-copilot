@@ -1,0 +1,250 @@
+/* The page where a company describes how it works. */
+
+.editor {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+.pick {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.pick button {
+  justify-content: flex-start;
+  width: 100%;
+  border-color: transparent;
+  border-radius: 0.75rem;
+  background: none;
+  text-align: left;
+}
+
+.pick button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--surface);
+}
+
+.settings label {
+  font-weight: 600;
+}
+
+.settings label > * {
+  font-weight: 400;
+}
+
+.settings .panel :is(input:not([type="checkbox"]), textarea, select) {
+  width: 100%;
+}
+
+.settings textarea {
+  resize: vertical;
+}
+
+.settings .check {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 1.375rem;
+  min-height: 1.375rem;
+  margin: 0;
+  accent-color: var(--strong);
+}
+
+.field-list {
+  margin-block: 0.5rem 1rem;
+}
+
+.field-list > li {
+  border-top: 1.5px solid var(--line);
+}
+
+.field-list > li:last-child {
+  border-bottom: 1.5px solid var(--line);
+}
+
+.field-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  width: 100%;
+  padding: 0.75rem 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+}
+
+.field-line .small {
+  font-weight: 400;
+}
+
+.field-line:hover:enabled strong {
+  text-decoration: underline;
+}
+
+.field-list .stack {
+  gap: 1rem;
+  padding: 0.25rem 0 1.25rem 1.25rem;
+}
+
+.settings .choices select {
+  width: auto;
+  max-width: 100%;
+}
+
+.settings .remove {
+  justify-self: start;
+  color: var(--problem);
+}
+
+.answers {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.answers legend {
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.condition {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding-bottom: 0.75rem;
+  border-bottom: 1.5px solid var(--line);
+}
+
+.settings .panel .condition > :is(select, input) {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.settings .panel .condition > input[type="number"] {
+  width: 6rem;
+}
+
+.condition > .choices {
+  gap: 0.25rem 1.25rem;
+  margin-inline: 0.5rem;
+}
+
+.condition .check {
+  gap: 0.5rem;
+}
+
+.condition > .quiet {
+  margin-left: auto;
+}
+
+.outcome {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.outcome .wide {
+  grid-column: 1 / -1;
+}
+
+.settings .stack > button {
+  justify-self: start;
+}
+
+.save-bar {
+  position: sticky;
+  bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--text);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.save-bar[hidden] {
+  display: none;
+}
+
+.save-bar > .quiet {
+  margin-left: auto;
+}
+
+/* ---------- Choosing a sample company for the demo ---------- */
+
+.samples,
+.samples ul {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.samples {
+  width: min(100%, 30rem);
+}
+
+.samples button {
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.875rem 1.25rem;
+  border-color: var(--text);
+  border-radius: var(--round);
+  text-align: left;
+}
+
+.samples button > span {
+  display: grid;
+}
+
+.samples button:hover:enabled {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.samples button:hover:enabled .small {
+  color: inherit;
+}
+
+.samples .small {
+  font-weight: 400;
+}
+
+@media (max-width: 60rem) {
+  .editor,
+  .outcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pick {
+    grid-auto-columns: max-content;
+    grid-auto-flow: column;
+    overflow-x: auto;
+  }
+
+  .save-bar {
+    bottom: 5rem; /* above the menu */
+    border-radius: var(--round);
+  }
+}
