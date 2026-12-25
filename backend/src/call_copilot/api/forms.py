@@ -1,20 +1,21 @@
 """What the support person can do to the form, as web addresses. Thin, like api/calls.py."""
 
-from typing import Annotated, cast
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, StringConstraints
 
-from call_copilot.calls.service import Call
+from call_copilot.api.signed_in import TheirDesk
+from call_copilot.calls.view import Call
 from call_copilot.directory import RequestKind
 from call_copilot.forms.service import FormService
 
 router = APIRouter(prefix="/api/calls/{call_id}/form")
 
 
-def get_forms(request: Request) -> FormService:
-    return cast(FormService, request.app.state.forms)
+def get_forms(desk: TheirDesk) -> FormService:
+    return desk.forms
 
 
 Forms = Annotated[FormService, Depends(get_forms)]

@@ -1,8 +1,9 @@
 // The conversation so far, with the newest line at the bottom.
 
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { Call, Line } from "../api/backend.ts";
 import { duration } from "../format.ts";
+import { evidenceIn, highlight } from "./evidence.ts";
 
 // "You" is the support person, because this is their screen. The other side is called "Customer" and
 // not by name: until someone has confirmed who is calling, the name is only our best guess.
@@ -14,8 +15,15 @@ const NOTHING_SAID: Record<Call["status"], string> = {
   ended: "Nothing was said.",
 };
 
-export function Transcript({ call }: { call: Call }) {
+type Props = {
+  call: Call;
+  /** The field you are pointing at. Its words are marked more strongly. */
+  pointed?: string | null;
+};
+
+export function Transcript({ call, pointed = null }: Props) {
   const { transcript, answered_at } = call;
+  const evidence = evidenceIn(call);
   const lines = useRef<HTMLOListElement>(null);
   // Whether to keep the newest line in view. It is a ref and not state, because changing it doesn't
   // change what is drawn.
@@ -34,9 +42,24 @@ export function Transcript({ call }: { call: Call }) {
     following.current = scrollHeight - scrollTop - clientHeight < 40;
   }
 
+  // Pointing at a field brings the sentence behind it into view.
+  useEffect(() => {
+    if (!pointed) return;
+    lines.current
+      ?.querySelector("mark.strong")
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [pointed]);
+
   return (
     <section className="panel transcript">
-      <h2>Conversation</h2>
+      <header className="panel-top">
+        <h2>Conversation</h2>
+        {evidence.length > 0 && (
+          <p className="small">
+            <mark>Marked</mark> is what the AI used
+          </p>
+        )}
+      </header>
       {transcript.length === 0 ? (
         <p className="small">{NOTHING_SAID[call.status]}</p>
       ) : (
@@ -47,7 +70,21 @@ export function Transcript({ call }: { call: Call }) {
                 {SPEAKERS[line.speaker]}
                 {answered_at && ` · ${duration(answered_at, line.said_at)}`}
               </p>
-              <p>{line.text}</p>
+              <p>
+                {highlight(
+                  line.text,
+                  evidence.filter((piece) => piece.line === line.number),
+                  pointed,
+                ).map((piece, index) =>
+                  piece.mark ? (
+                    <mark key={index} className={piece.strong ? "strong" : undefined}>
+                      {piece.text}
+                    </mark>
+                  ) : (
+                    piece.text
+                  ),
+                )}
+              </p>
             </li>
           ))}
         </ol>

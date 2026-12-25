@@ -118,6 +118,8 @@ class Contact(Record):
     outcome: Outcome | None = None
     promise: str | None = None  # what we said we would do
     promise_on: date | None = None  # the day we promised it for, if we named one
+    id: int | None = None  # None until it is saved
+    promise_kept_on: date | None = None  # None: still to do
 
 
 class Customer(CustomerMatch):
@@ -138,8 +140,15 @@ class Customer(CustomerMatch):
     contacts: list[Contact]
 
 
+class OpenWork(BaseModel):
+    """What the company still has to do, for all customers together. Each with the customer's id."""
+
+    requests: list[tuple[int, ServiceRequest]]
+    contacts: list[tuple[int, Contact]]  # recent ones, newest first. Promises are found in here
+
+
 class CustomerDirectory(Protocol):
-    """The questions the copilot may ask. A Protocol lists methods; other classes provide them."""
+    """What a call needs. A Protocol lists methods; other classes provide them."""
 
     async def find_by_phone(self, phone: str) -> list[CustomerMatch]:
         """Everyone with this number. `phone` must be in the form phone.py produces."""
@@ -159,6 +168,28 @@ class CustomerDirectory(Protocol):
 
     async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
         """Add a call to the customer's earlier contact. Here, too, only once per `submission`."""
+        ...
+
+
+class CompanyDirectory(CustomerDirectory, Protocol):
+    """Everything above, and what the other pages need: looking around when nobody is calling."""
+
+    async def search(self, text: str) -> list[CustomerMatch]:
+        """By name, city, phone or order number. An empty text finds the first ones by name."""
+        ...
+
+    async def names(self, customer_ids: set[int]) -> dict[int, str]:
+        """Leaves out customers that no longer exist."""
+        ...
+
+    async def open_work(self, since: date) -> OpenWork: ...
+
+    async def close_request(self, reference: str, closed: bool) -> bool:
+        """Mark a request as done, or open it again. False if there is no such request."""
+        ...
+
+    async def keep_promise(self, contact_id: int, kept_on: date | None) -> bool:
+        """Mark a promise as kept, or with None, as still to do."""
         ...
 
 

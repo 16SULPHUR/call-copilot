@@ -10,12 +10,14 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from call_copilot.calls.service import Call, CallService, ConflictError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import CallRow, LineRow
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.directory import Customer, CustomerDirectory, RequestKind
-from call_copilot.forms.checks import BadValueError, Suggestion, check_changes, tidy
+from call_copilot.errors import BadValueError, ConflictError
+from call_copilot.forms.checks import Suggestion, check_changes, tidy
 from call_copilot.forms.definitions import FORMS
 from call_copilot.forms.drafts import newest_draft, open_draft
 from call_copilot.forms.filing import to_request

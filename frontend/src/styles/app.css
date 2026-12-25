@@ -1,0 +1,920 @@
+/* The app around the call: the menu, and the pages for home, past calls, customers and people. */
+
+.workspace {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.workspace > main {
+  min-width: 0;
+}
+
+/* ---------- The menu ---------- */
+
+.menu {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100vh;
+  padding: 1.5rem 1rem;
+  border-right: 1.5px solid var(--line);
+  overflow-y: auto;
+}
+
+.menu .logo-link,
+.company {
+  padding-inline: 0.75rem;
+}
+
+.company {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.company span {
+  display: block;
+}
+
+.menu ul {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.menu li a,
+.you a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu li a:hover,
+.you a:hover {
+  background: var(--soft);
+}
+
+.menu a[aria-current] {
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+.dot {
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--go);
+}
+
+.dot.ringing {
+  animation: blink 1s infinite;
+}
+
+.find {
+  justify-content: flex-start;
+  padding-inline: 0.75rem;
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+.find kbd {
+  margin-left: auto;
+}
+
+.simulate {
+  border-color: transparent;
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.you {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: auto;
+}
+
+.you button {
+  justify-content: flex-start;
+  border-color: transparent;
+  background: none;
+  color: var(--quiet);
+  font-weight: 400;
+}
+
+/* ---------- Things that appear above any page ---------- */
+
+.lost,
+.strip,
+.tour {
+  margin: 1.25rem 1.5rem 0;
+  padding: 1rem 1.25rem;
+  border-radius: var(--round);
+}
+
+.lost {
+  border: 1.5px solid var(--problem);
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  background: light-dark(#111111, #2b2b31);
+  color: #ffffff;
+}
+
+.strip.ringing {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.strip > p:first-child {
+  flex: 1 1 14rem;
+}
+
+.strip button:not(.go) {
+  border-color: currentColor;
+  background: none;
+}
+
+.tour {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding-right: 3.75rem;
+  background: var(--pen-soft);
+  animation: arrive 0.35s;
+}
+
+.tour > :is(h2, p) {
+  grid-column: 1;
+}
+
+.tour > p {
+  max-width: 70ch;
+}
+
+.tour > .main {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+.tour > .quiet {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.375rem;
+  padding: 0.5rem;
+}
+
+/* The tour makes the thing it talks about glow. shell/Tour.tsx puts the name of the step on <body>. */
+body[data-tour="start"] .simulate,
+body[data-tour="ringing"] [data-key="answer"],
+body[data-tour="listening"] .transcript,
+body[data-tour="filling"] .form,
+body[data-tour="approve"] [data-key="finish"],
+body[data-tour="end"] [data-key="hang-up"],
+body[data-tour="summary"] [data-key="finish"] {
+  animation: glow 1.6s infinite;
+}
+
+@keyframes glow {
+  50% {
+    box-shadow: 0 0 0 0.375rem var(--pen);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+/* ---------- A page ---------- */
+
+.page {
+  display: grid;
+  align-content: start;
+  gap: 1.5rem;
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 2.25rem 2rem 4rem;
+}
+
+.page > * {
+  min-width: 0;
+}
+
+.page.narrow {
+  max-width: 44rem;
+  margin-left: max(0px, (100% - 82rem) / 2); /* starts where the other pages start */
+}
+
+.page-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page > button {
+  justify-self: start;
+}
+
+.back {
+  justify-self: start;
+  color: var(--quiet);
+}
+
+.back::before {
+  content: "← ";
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 2.5rem;
+}
+
+.stack {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.search-field {
+  position: relative;
+  display: block;
+}
+
+.search-field .icon {
+  position: absolute;
+  top: 1.0625rem;
+  left: 1.125rem;
+  color: var(--quiet);
+}
+
+.search-field input {
+  width: 100%;
+  min-height: 3.5rem;
+  padding-left: 3.25rem;
+  border-color: var(--text);
+  border-radius: 999px;
+  font-size: 1.125rem;
+}
+
+/* ---------- Home ---------- */
+
+.home > header h1 {
+  font-size: clamp(2.5rem, 1.5rem + 4vw, 5rem);
+}
+
+.home h2 {
+  margin-bottom: 0.25rem;
+}
+
+.todos ul {
+  margin-top: 0.75rem;
+}
+
+.todos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, auto);
+  gap: 0.25rem 1rem;
+  padding: 0.875rem 0;
+  border-top: 1.5px solid var(--line);
+}
+
+.todos label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.875rem;
+  cursor: pointer;
+}
+
+.todos label > span {
+  display: grid;
+}
+
+.todos input {
+  width: 1.625rem;
+  min-height: 1.625rem;
+  margin: 0;
+  accent-color: var(--go);
+}
+
+.todo-side {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  text-align: right;
+}
+
+.due {
+  font-weight: 700;
+}
+
+.overdue .due {
+  padding: 0.05rem 0.625rem;
+  border-radius: 999px;
+  background: var(--stop);
+  color: #ffffff;
+}
+
+.todos .done strong {
+  color: var(--quiet);
+  text-decoration: line-through;
+}
+
+.typing {
+  padding: 1.5rem;
+  border-radius: var(--round);
+  background: var(--soft);
+}
+
+.typing p:first-child {
+  font-size: 1.25rem;
+  line-height: 1.35;
+}
+
+.big {
+  display: inline-block;
+  margin-right: 0.25rem;
+  font-size: 3.5rem;
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+}
+
+.facts dt {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.facts dd {
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  font-weight: 700;
+}
+
+/* The chart. A table row for each day, turned into a column: the day at the bottom, then two bars.
+   Black and red, because green and red look the same to many people. */
+.week {
+  display: block;
+}
+
+.week caption {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.key {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 0.1875rem;
+}
+
+.key + .key,
+.key.missed {
+  margin-left: 0.75rem;
+}
+
+.week thead {
+  display: block;
+}
+
+.week tbody {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  height: 11rem;
+  margin-top: 0.5rem;
+}
+
+.week tbody tr {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: 1.5rem 0 1.75rem;
+  border-radius: 0.5rem;
+}
+
+.week tbody tr:hover {
+  background: var(--soft);
+}
+
+.week tbody th {
+  position: absolute;
+  bottom: 0.125rem;
+  color: var(--quiet);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.week tbody td {
+  position: relative;
+  width: 1.375rem;
+  padding: 0;
+}
+
+.week tbody td.missed,
+.week tbody tr td.answered:nth-child(3) {
+  border-radius: 0.25rem 0.25rem 0 0;
+}
+
+.week .answered {
+  background: var(--strong);
+}
+
+.week .missed {
+  background: var(--stop);
+}
+
+/* The numbers appear above the bars when you point at a day. */
+.week tbody span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  opacity: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+
+.week tbody tr:hover td.missed:not([style*="height: 0%"]) span,
+.week tbody tr:hover td.missed[style*="height: 0%"] + .answered span {
+  opacity: 1;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+}
+
+.bar {
+  height: 1rem;
+  border-radius: 0 0.25rem 0.25rem 0;
+  background: var(--strong);
+}
+
+/* ---------- Lists of calls, customers and people ---------- */
+
+.rows a {
+  display: grid;
+  gap: 0.25rem;
+  margin-inline: -1rem;
+  padding: 1rem;
+  border-top: 1.5px solid var(--line);
+  text-decoration: none;
+}
+
+.rows a:hover {
+  border-radius: var(--round);
+  background: var(--soft);
+}
+
+.row-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.row-top strong {
+  font-size: 1.1875rem;
+}
+
+.row-text {
+  max-width: 80ch;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
+}
+
+.tag {
+  padding: 0.125rem 0.75rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.875rem;
+}
+
+.tag.missed {
+  border-color: var(--stop);
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+}
+
+.cards a {
+  display: grid;
+  height: 100%;
+  padding: 1.125rem 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round);
+  text-decoration: none;
+}
+
+.cards a:hover {
+  border-color: var(--text);
+}
+
+.cards strong {
+  font-size: 1.1875rem;
+}
+
+.people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0;
+  border-top: 1.5px solid var(--line);
+}
+
+.people .who {
+  display: grid;
+  flex: 1 1 16rem;
+}
+
+.people .off .who {
+  opacity: 0.6;
+}
+
+.window form {
+  display: grid;
+}
+
+.password {
+  padding: 1rem;
+  border-radius: var(--round);
+  background: var(--soft);
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+  user-select: all; /* one click selects all of it */
+}
+
+.saved-fields {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.saved-fields dt {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.shortcuts {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.shortcuts div {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: baseline;
+}
+
+/* ---------- The simulated phone ---------- */
+
+.simulated {
+  display: grid;
+  gap: 1rem;
+}
+
+.callers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
+}
+
+.callers button {
+  display: grid;
+  justify-content: start;
+  align-content: start;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0.875rem 1.125rem;
+  border-radius: var(--round);
+  font-weight: 400;
+  text-align: left;
+}
+
+.callers button:hover:enabled {
+  border-color: var(--pen-line);
+  background: var(--pen-soft);
+}
+
+.callers strong {
+  font-size: 1.125rem;
+}
+
+.callers span {
+  color: var(--quiet);
+}
+
+.waiting h1 {
+  font-size: clamp(2.5rem, 1.5rem + 4vw, 5rem);
+}
+
+/* ---------- Ctrl+K ---------- */
+
+.palette {
+  margin-top: 12vh;
+}
+
+.palette .window {
+  gap: 0;
+  padding: 0;
+}
+
+.palette input {
+  min-height: 4rem;
+  padding-inline: 1.5rem;
+  border: 0;
+  border-bottom: 1.5px solid var(--line);
+  border-radius: 0;
+  font-size: 1.25rem;
+  outline: none;
+}
+
+.palette .choices {
+  display: block;
+  max-height: 50vh;
+  padding: 0.5rem;
+  overflow-y: auto;
+}
+
+.palette [role="option"] {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
+  cursor: pointer;
+}
+
+.palette [role="option"][aria-selected="true"] {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.palette [role="option"][aria-selected="true"] span {
+  color: inherit;
+}
+
+.palette .none {
+  padding: 0.625rem 1rem;
+}
+
+.group {
+  color: var(--quiet);
+  font-size: 0.875rem;
+}
+
+/* ---------- Signing in ---------- */
+
+.door {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-height: 100vh;
+}
+
+.door-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3rem;
+  padding: 2.5rem;
+  background: light-dark(#111111, #1b1b1f);
+  color: #ffffff;
+}
+
+.door-line {
+  font-size: clamp(2.25rem, 1rem + 4vw, 4.5rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.door-main {
+  display: grid;
+  align-content: center;
+  gap: 1.25rem;
+  width: min(100%, 30rem);
+  margin: 0 auto;
+  padding: 2.5rem;
+}
+
+.door-main form,
+.panel form:has([type="password"]) {
+  display: grid;
+  align-items: stretch;
+}
+
+.door-main > .quiet {
+  justify-self: start;
+}
+
+.hint {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--round);
+  background: var(--soft);
+}
+
+.hint code {
+  overflow-wrap: anywhere;
+}
+
+.or {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1.5px solid var(--line);
+}
+
+/* ---------- Narrow screens: the pages move to the bottom, where a thumb can reach them ---------- */
+
+@media (max-width: 60rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    padding-bottom: 4.25rem;
+  }
+
+  .menu {
+    z-index: 2;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    height: auto;
+    padding: 0.625rem 1rem;
+    border-right: 0;
+    border-bottom: 1.5px solid var(--line);
+    background: var(--page);
+    overflow: visible;
+  }
+
+  .menu .logo-link {
+    margin-right: auto;
+    padding: 0;
+  }
+
+  .company,
+  .find kbd,
+  .find span,
+  .you button {
+    display: none;
+  }
+
+  .find,
+  .you a {
+    padding: 0.5rem;
+  }
+
+  .simulate {
+    padding-inline: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .simulate .icon {
+    display: none;
+  }
+
+  .menu .logo {
+    font-size: 1.1875rem;
+  }
+
+  .you {
+    margin: 0;
+  }
+
+  .you a {
+    max-width: 2.75rem;
+    overflow: hidden;
+    gap: 2rem; /* pushes the name out of sight, but it is still read aloud */
+    white-space: nowrap;
+  }
+
+  .menu ul {
+    position: fixed;
+    inset: auto 0 0;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+    padding: 0.375rem;
+    border-top: 1.5px solid var(--line);
+    background: var(--page);
+  }
+
+  .menu li a {
+    position: relative;
+    flex-direction: column;
+    gap: 0;
+    padding: 0.375rem 0;
+    font-size: 0.8125rem;
+  }
+
+  .dot {
+    position: absolute;
+    top: 0.25rem;
+    right: 25%;
+  }
+
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page {
+    padding: 1.5rem 1rem 3rem;
+  }
+
+  .lost,
+  .strip,
+  .tour {
+    margin: 1rem 1rem 0;
+  }
+
+  .tour {
+    grid-template-columns: minmax(0, 1fr);
+    padding-right: 1.25rem;
+  }
+
+  .tour > h2 {
+    padding-right: 2rem;
+  }
+
+  .tour > .main {
+    grid-row: auto;
+    grid-column: 1;
+    margin-top: 0.5rem;
+  }
+
+  .door {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .door-side,
+  .door-main {
+    padding: 1.5rem 1rem;
+  }
+
+  .door-side {
+    gap: 1rem;
+  }
+
+  .door-main {
+    align-content: start;
+  }
+}

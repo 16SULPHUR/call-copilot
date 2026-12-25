@@ -10,8 +10,8 @@ from typing import Any
 
 import pytest
 
-from call_copilot.calls.service import Line
 from call_copilot.calls.tables import Speaker
+from call_copilot.calls.view import Line
 from call_copilot.config import Settings
 from call_copilot.directory import Customer, RequestKind
 from call_copilot.forms.checks import Change, Suggestion

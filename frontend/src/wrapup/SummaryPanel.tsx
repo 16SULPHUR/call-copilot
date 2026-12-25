@@ -25,12 +25,13 @@ function OpenSummary({ call, summary }: { call: Call; summary: Summary }) {
     <form className="panel form" onSubmit={(event) => event.preventDefault()}>
       <div className="form-top">
         <h2>Call summary</h2>
-        <button type="button" disabled={busy} onClick={() => run(() => skipSummary(call.id))}>
+        <button type="button" className="quiet" disabled={busy} onClick={() => run(() => skipSummary(call.id))}>
           Skip
         </button>
         <button
           type="button"
-          className="go"
+          className="main"
+          data-key="finish"
           disabled={busy}
           onClick={(event) => {
             const values = onScreen(event.currentTarget);

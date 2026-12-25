@@ -9,11 +9,13 @@ const LABELS: Record<Reason["urgency"], string> = {
   info: "Good to know",
 };
 
-export function Reasons({ reasons }: { reasons: Reason[] }) {
+type Props = { reasons: Reason[]; title?: string };
+
+export function Reasons({ reasons, title = "Likely reason for the call" }: Props) {
   if (reasons.length === 0) return null;
   return (
     <section className="reasons">
-      <h2>Likely reason for the call</h2>
+      <h2>{title}</h2>
       <ul>
         {reasons.map((reason) => (
           <li key={reason.title + reason.detail} className={reason.urgency}>

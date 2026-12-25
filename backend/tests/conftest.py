@@ -4,7 +4,7 @@ import asyncio
 import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +14,8 @@ from call_copilot.app import create_app
 from call_copilot.calls.tables import CallRow
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
+from call_copilot.people.sessions import Sessions
+from call_copilot.people.tables import TEAM, PersonRow, Role, WorkspaceRow
 from call_copilot.sandbox import demo_data
 from call_copilot.sandbox.tables import ContactRow, RequestRow
 from call_copilot.wrapup.tables import SummaryRow, SummaryStatus
@@ -25,6 +27,10 @@ TEST_DATABASE_URL = os.environ.get(
 )
 # The tests empty every table first. This stops them from ever doing that to another database.
 assert TEST_DATABASE_URL.endswith("_test"), "The test database's name must end in _test"
+
+
+TESTER = 1000  # the id of the person whom the tests sign in as
+COOKIE = "call_copilot"
 
 
 @asynccontextmanager
@@ -44,6 +50,27 @@ async def forget_calls(database: Database) -> None:
             await session.execute(delete(table).where(table.submission.is_not(None)))
 
 
+async def add_tester(database: Database) -> str:
+    """Whoever takes the calls in the tests. Returns the cookie of somebody who has signed in.
+
+    It skips the password, because checking one is slow on purpose. test_people.py doesn't skip it.
+    """
+    async with database.begin() as session:
+        await session.execute(delete(WorkspaceRow).where(WorkspaceRow.id != TEAM))
+        await session.execute(delete(PersonRow).where(PersonRow.email.is_not(None)))
+        session.add(
+            PersonRow(
+                id=TESTER,
+                workspace_id=TEAM,
+                name="Tess Ter",
+                email="tester@example.com",
+                role=Role.ADMIN,
+                created_at=datetime.now(UTC),
+            )
+        )
+    return await Sessions(database).open(TESTER, timedelta(hours=1))
+
+
 async def skip_summaries() -> None:
     """For tests about something else, that need a second call after one with a conversation."""
     async with open_database() as database, database.begin() as session:
@@ -61,6 +88,7 @@ def demo_customers() -> None:
     async def rebuild() -> None:
         async with open_database() as database:
             await demo_data.rebuild(database, Settings().today())
+            await add_tester(database)
 
     asyncio.run(rebuild())
 
@@ -86,13 +114,19 @@ def today(settings: Settings) -> date:
 
 
 @pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
-    """The whole backend, called directly without a network, with no calls in it yet."""
+def cookies(settings: Settings) -> dict[str, str]:
+    """A database without calls, and the cookie of somebody who is signed in."""
 
-    async def clean() -> None:
+    async def clean() -> str:
         async with open_database() as database:
             await forget_calls(database)
+            return await add_tester(database)
 
-    asyncio.run(clean())
-    with TestClient(create_app(settings)) as client:
+    return {COOKIE: asyncio.run(clean())}
+
+
+@pytest.fixture
+def client(settings: Settings, cookies: dict[str, str]) -> Iterator[TestClient]:
+    """The whole backend, called directly without a network, with no calls in it yet."""
+    with TestClient(create_app(settings), cookies=cookies) as client:
         yield client

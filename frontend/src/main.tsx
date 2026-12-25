@@ -3,7 +3,13 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
-import "./styles.css";
+// The letters come with the app instead of from Google, so no visitor's address goes there.
+import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/anek-devanagari/wdth.css";
+import "./styles/base.css";
+import "./styles/app.css";
+import "./styles/call.css";
+import "./styles/landing.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html must contain an element with the id 'root'");

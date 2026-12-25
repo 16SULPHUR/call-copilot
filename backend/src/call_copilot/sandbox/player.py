@@ -13,11 +13,13 @@ import logging
 from contextlib import suppress
 
 from call_copilot.calls import phone
-from call_copilot.calls.service import Call, CallService, ConflictError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import CallStatus
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN
+from call_copilot.errors import ConflictError
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.recordings import recording, seconds
 from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, ScriptLine

@@ -5,7 +5,8 @@
   "rules": {
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
-    "react/react-in-jsx-scope": "off"
+    "react/react-in-jsx-scope": "off",
+    "jsx-a11y/label-has-associated-control": ["error", { "depth": 4 }]
   },
   "ignorePatterns": ["src/api/schema.ts"]
 }

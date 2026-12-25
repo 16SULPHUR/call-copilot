@@ -6,6 +6,9 @@ const RING_MS = 3000;
 
 export class Loudspeaker {
   private readonly context = new AudioContext();
+  /** The voices pass through here on their way out, so we can see how loud they are. */
+  private readonly meter = this.context.createAnalyser();
+  private readonly wave = new Float32Array(this.meter.fftSize);
   private readonly voices = new Set<AudioBufferSourceNode>();
   /** When everything received so far has been played, on the clock of `context`. */
   private free = 0;
@@ -14,6 +17,7 @@ export class Loudspeaker {
   constructor(onAllowed: (allowed: boolean) => void) {
     // A browser stays silent until you have clicked somewhere, so that no page can surprise you.
     this.context.onstatechange = () => onAllowed(this.allowed);
+    this.meter.connect(this.context.destination);
   }
 
   get allowed() {
@@ -32,12 +36,20 @@ export class Loudspeaker {
     buffer.getChannelData(0).set(Float32Array.from(samples, (sample) => sample / 32768));
     const voice = this.context.createBufferSource();
     voice.buffer = buffer;
-    voice.connect(this.context.destination);
+    voice.connect(this.meter);
     voice.onended = () => this.voices.delete(voice);
     this.voices.add(voice);
     this.free = Math.max(this.free, this.context.currentTime);
     voice.start(this.free);
     this.free += buffer.duration;
+  }
+
+  /** How loud it is right now, from 0 to 1. For the moving wave at the top of a call. */
+  loudness(): number {
+    this.meter.getFloatTimeDomainData(this.wave);
+    let sum = 0;
+    for (const sample of this.wave) sum += sample * sample;
+    return Math.min(1, Math.sqrt(sum / this.wave.length) * 4); // voices rarely get above a quarter
   }
 
   /** Stop the voices in the middle of a word. */

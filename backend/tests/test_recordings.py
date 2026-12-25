@@ -7,8 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from call_copilot.app import create_app
-from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.service import CallService
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.sandbox import player
 from call_copilot.sandbox.line import HUSH, STOP_LISTENING, PhoneLine
@@ -101,10 +102,10 @@ def test_only_the_newest_screen_gets_the_sound() -> None:
 
 
 def test_the_sound_reaches_the_browser(client: TestClient, settings: Settings) -> None:
-    """`client` isn't used, but it makes sure there are no old calls."""
+    """`client` only makes sure that there are no old calls, and that we are signed in."""
     slow = settings.model_copy(update={"play_speed": 1})
     with (
-        TestClient(create_app(slow)) as backend,
+        TestClient(create_app(slow), cookies=client.cookies) as backend,
         backend.websocket_connect("/api/sandbox/line") as screen,
     ):
         call = ring(backend, SUNITA)

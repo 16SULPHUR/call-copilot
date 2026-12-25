@@ -25,9 +25,10 @@ from collections.abc import Awaitable, Callable
 from datetime import date
 from uuid import UUID
 
-from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
 from call_copilot.directory import Contact, Customer, CustomerMatch, NewRequest
@@ -35,6 +36,7 @@ from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import AiError, FormReader, Reading
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus
+from call_copilot.people.tables import BEFORE_LOGIN
 from call_copilot.wrapup.service import SummaryService
 from evals.calls import CASES, TODAY, Case
 from evals.score import Result, compare, report
@@ -82,7 +84,7 @@ class Examiner:
         """Play one call, and compare the form at the end with the right one."""
         await forget_calls(database)
         directory = OneCustomer(case.customer)
-        calls = CallService(database, directory, LiveUpdates(), self._settings)
+        calls = CallService(BEFORE_LOGIN, database, directory, LiveUpdates(), self._settings)
         forms = FormService(database, calls, directory, self._settings)
         call = await calls.answer((await calls.ring("9000000000")).id)
         last = max(n for n, line in enumerate(case.said) if line.speaker is Speaker.CUSTOMER)
@@ -98,7 +100,7 @@ class Examiner:
         """Play the call to its end, let the AI sum it up, and compare."""
         await forget_calls(database)
         directory = OneCustomer(case.customer)
-        calls = CallService(database, directory, LiveUpdates(), self._settings)
+        calls = CallService(BEFORE_LOGIN, database, directory, LiveUpdates(), self._settings)
         summaries = SummaryService(database, calls, directory, self._settings)
         call = await calls.answer((await calls.ring("9000000000")).id)
         for line in case.said:

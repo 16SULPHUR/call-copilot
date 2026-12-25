@@ -50,11 +50,13 @@ def test_another_website_cannot_listen_in(client: TestClient) -> None:
         pass
 
 
-def test_without_a_database_the_screen_is_told_to_try_again_later(settings: Settings) -> None:
+def test_without_a_database_the_screen_is_told_to_try_again_later(
+    settings: Settings, cookies: dict[str, str]
+) -> None:
     nobody_listens_here = "postgresql+asyncpg://nobody@127.0.0.1:1/nothing"
     broken = settings.model_copy(update={"database_url": nobody_listens_here})
     with (
-        TestClient(create_app(broken)) as client,
+        TestClient(create_app(broken), cookies=cookies) as client,
         client.websocket_connect(LIVE) as screen,
         pytest.raises(WebSocketDisconnect) as closed,
     ):

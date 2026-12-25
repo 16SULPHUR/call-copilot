@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Protocol
 
-from call_copilot.calls.service import Line
 from call_copilot.calls.tables import Speaker
+from call_copilot.calls.view import Line
 from call_copilot.directory import Customer, RequestStatus
 from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.definitions import FORMS, Field, FieldType, products

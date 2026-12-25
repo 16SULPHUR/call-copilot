@@ -19,6 +19,10 @@ test store, which is optional.
 5. **A real store.** Customers and orders come from a Shopify test store, if you connect one.
 6. **Call wrap-up.** When a call ends, the AI writes a short summary with what you promised. You correct and save
    it, and an open promise is shown when the customer calls again.
+7. **Login and an open demo.** Your team signs in, and each person takes their own calls. Visitors can try
+   everything without an account, in a small company of their own, with a guided tour.
+8. **The pages around it.** A home page with what is still to do, past calls, customers, a quick search (Ctrl+K),
+   shortcuts and dark mode.
 
 To understand the code, read these in order:
 
@@ -28,6 +32,7 @@ To understand the code, read these in order:
 - [Reading guide 4: voices](docs/guide-4-voices.md)
 - [Reading guide 5: a real store](docs/guide-5-shopify.md)
 - [Reading guide 6: call wrap-up](docs/guide-6-call-wrap-up.md)
+- [Reading guide 7: login, the open demo and the new screens](docs/guide-7-login-and-screens.md)
 
 More background:
 
@@ -67,9 +72,17 @@ uv run --directory backend python -m call_copilot reset
 ```
 
 Run that last command again after an update, or whenever the demo dates look old. The dates are counted from
-the day you run it. It also deletes the calls you made, and the forms and summaries
-you saved. With a Shopify store it
-takes up to 2 minutes.
+the day you run it. It also deletes the calls you made, and the forms and summaries you saved. Accounts stay. With a
+Shopify store it takes up to 2 minutes.
+
+Make an account for yourself. The command asks for your name, email and a password, and makes you an admin. It also
+helps when you have forgotten your password:
+
+```powershell
+uv run --directory backend python -m call_copilot add-admin
+```
+
+You add everybody else on the Team page.
 
 ### Add a Gemini key, for form filling and talking yourself
 
@@ -123,7 +136,8 @@ uv run --directory backend python -m call_copilot serve
 cd frontend; npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. Sign in, or click **Try the demo** to see what a visitor sees. The demo can be
+switched off or limited in `backend/.env`. The example file lists the settings.
 
 **To answer the phone yourself,** choose "You, with your microphone" and pick who calls. After you click
 **Answer**, the browser asks for your microphone. Greet the customer first, and use a headset if you can,

@@ -60,29 +60,36 @@ def likely_reasons(customer: Customer, today: date) -> list[Reason]:
     return reasons[:SHOW_AT_MOST]
 
 
-def _open_promise(contacts: list[Contact], today: date) -> list[Reason]:
-    """What we promised in an earlier call. Nobody ticks off a promise, so we have to guess.
+def open_promise(contacts: list[Contact], today: date) -> Contact | None:
+    """The contact with the promise we still have to keep to this customer, if there is one.
 
-    The newest promise counts. It is done with once a later call ended as solved.
+    The newest promise counts. It is done once somebody ticks it off on the home page. People forget
+    to, so a later call that ended as solved also counts as done, and so does an old promise.
     """
     for contact in contacts:  # newest first
+        if (today - contact.happened_on).days > PROMISE_DAYS:
+            return None
+        if contact.promise:
+            return None if contact.promise_kept_on else contact
+        if contact.outcome is Outcome.SOLVED:
+            return None
+    return None
+
+
+def _open_promise(contacts: list[Contact], today: date) -> list[Reason]:
+    contact = open_promise(contacts, today)
+    if contact is None or contact.promise is None:
+        return []
+    due, urgency = contact.promise_on, Urgency.OPEN
+    if due is None:
         age = today - contact.happened_on
-        if contact.outcome is Outcome.SOLVED and not contact.promise:
-            return []
-        if age.days > PROMISE_DAYS:
-            return []
-        if contact.promise is None:
-            continue
-        due, urgency = contact.promise_on, Urgency.OPEN
-        if due is None:
-            title = "We made a promise " + ("today" if age.days == 0 else f"{_days(age)} ago")
-        elif due < today:
-            urgency = Urgency.PROBLEM
-            title = f"Our promise is {_days(today - due)} overdue"
-        else:
-            title = f"Our promise is due {_when(due, today)}"
-        return [Reason(urgency=urgency, title=title, detail=contact.promise)]
-    return []
+        title = "We made a promise " + ("today" if age.days == 0 else f"{_days(age)} ago")
+    elif due < today:
+        urgency = Urgency.PROBLEM
+        title = f"Our promise is {_days(today - due)} overdue"
+    else:
+        title = f"Our promise is due {_when(due, today)}"
+    return [Reason(urgency=urgency, title=title, detail=contact.promise)]
 
 
 def _late_or_open_requests(requests: list[ServiceRequest], today: date) -> list[Reason]:

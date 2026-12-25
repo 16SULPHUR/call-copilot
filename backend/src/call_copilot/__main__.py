@@ -2,7 +2,8 @@
 
 python -m call_copilot serve      start the backend
 python -m call_copilot reset      create the tables if needed, and rebuild the demo customers,
-                                  also in the Shopify store if you connected one
+                                  also in the Shopify store if you connected one. Accounts stay
+python -m call_copilot add-admin  make an account for yourself, or choose a new password for it
 python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
 python -m call_copilot contract   write down the shape of our data for the frontend
 python -m call_copilot record     let Gemini speak new sentences of the sample calls
@@ -10,6 +11,7 @@ python -m call_copilot record     let Gemini speak new sentences of the sample c
 
 import argparse
 import asyncio
+import getpass
 import json
 import logging
 
@@ -19,6 +21,9 @@ from call_copilot.app import create_app
 from call_copilot.config import BACKEND_DIR, Settings
 from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
 from call_copilot.directory import CompanyDownError
+from call_copilot.errors import BadValueError
+from call_copilot.people.sessions import Sessions
+from call_copilot.people.team import Team
 from call_copilot.sandbox import demo_data, recordings
 from call_copilot.shopify.client import connect
 from call_copilot.shopify.demo_store import ShopifyDemoStore
@@ -58,6 +63,33 @@ def reset(settings: Settings) -> None:
     print("The demo customers are ready.")
 
 
+def add_admin(settings: Settings) -> None:
+    """The first account can't be made on the website: there is nobody yet who may do that.
+
+    Whoever can type commands on the server owns it anyway, so here it is safe.
+    """
+    migrate(settings.database_url)
+    name = input("Your name: ")
+    email = input("Your email address (we never send anything to it): ")
+    # Doesn't show what you type, and so it can't end up in the terminal's history either.
+    password = getpass.getpass("A password, at least 10 characters. You won't see it: ")
+    if getpass.getpass("The same password again: ") != password:
+        raise SystemExit("The two passwords are different. Nothing was saved.")
+
+    async def add() -> None:
+        database = Database(settings.database_url)
+        try:
+            await Team(database, Sessions(database)).make_admin(name, email, password)
+        finally:
+            await database.close()
+
+    try:
+        asyncio.run(add())
+    except BadValueError as error:
+        raise SystemExit(f"{error} Nothing was saved.") from None
+    print("Done. You can sign in now.")
+
+
 def contract() -> str:
     """Every address, input and output of this backend, as standard OpenAPI text.
 
@@ -82,7 +114,9 @@ def record(settings: Settings) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m call_copilot")
-    parser.add_argument("command", choices=["serve", "reset", "migrate", "contract", "record"])
+    parser.add_argument(
+        "command", choices=["serve", "reset", "add-admin", "migrate", "contract", "record"]
+    )
     chosen = parser.parse_args().command
 
     logging.basicConfig(
@@ -99,6 +133,8 @@ def main() -> None:
                 serve(settings)
             case "reset":
                 reset(settings)
+            case "add-admin":
+                add_admin(settings)
             case "migrate":
                 migrate(settings.database_url)
             case "contract":

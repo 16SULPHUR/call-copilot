@@ -17,9 +17,10 @@ from fastapi.testclient import TestClient
 
 from call_copilot.app import create_app
 from call_copilot.calls import phone
-from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.sandbox import player
 from call_copilot.sandbox.demo_data import SAMPLE_CALLERS
@@ -40,8 +41,8 @@ def fast(settings: Settings) -> Settings:
 
 @pytest.fixture
 def fast_client(client: TestClient, fast: Settings) -> Iterator[TestClient]:
-    # `client` isn't used, but it makes sure there are no old calls.
-    with TestClient(create_app(fast)) as fast_client:
+    # `client` only makes sure that there are no old calls, and that we are signed in.
+    with TestClient(create_app(fast), cookies=client.cookies) as fast_client:
         yield fast_client
 
 
@@ -148,7 +149,8 @@ def test_nobody_is_played_outside_the_sandbox(client: TestClient, fast: Settings
     client.post(f"/api/calls/{ring(client, SUNITA)['id']}/answer")
 
     def lines_after_a_moment(settings: Settings) -> int:
-        with TestClient(create_app(settings)) as backend:
+        with TestClient(create_app(settings), cookies=client.cookies) as backend:
+            count_lines(backend)  # opening the page is what starts the player
             time.sleep(0.5)
             return count_lines(backend)
 

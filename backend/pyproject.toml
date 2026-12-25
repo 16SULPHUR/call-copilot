@@ -5,6 +5,7 @@ description = "Helps a human support person during a phone call"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.14",               # versioned database changes
+    "argon2-cffi>=25.1.0",
     "asyncpg>=0.30",               # talks to PostgreSQL without blocking other work
     "fastapi>=0.115",              # the web API
     "google-genai>=3.12,<4",       # asks Gemini to read a conversation

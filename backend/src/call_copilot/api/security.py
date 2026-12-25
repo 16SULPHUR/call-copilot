@@ -7,8 +7,8 @@ a call. For live connections (WebSockets) the browser doesn't even hide the repl
 How this helps: browsers attach an "Origin" header saying which website a request came from, and a
 website cannot fake it. We refuse every origin that isn't our own frontend.
 
-This is not a login. A program outside the browser can send any header it likes, which is why the
-server also accepts connections from this computer only (see `host` in config.py).
+This does not replace the login. A program outside the browser can send any header it likes. It
+protects people who *are* signed in, because their browser would send the cookie along.
 """
 
 from starlette.datastructures import Headers

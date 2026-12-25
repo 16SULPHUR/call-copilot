@@ -1,72 +1,63 @@
-// The whole page: the simulated phone on the left, and the call on the right.
+// The first decision: who is looking? A stranger sees what this is about, or signs in. Everybody else
+// gets the app itself, which is in shell/Workspace.tsx.
 
 import { useEffect, useState } from "react";
-import { type AppInfo, type Call, getInfo } from "./api/backend.ts";
-import { type Connection, useLiveCall } from "./api/live.ts";
-import { CallScreen, callerName } from "./call/CallScreen.tsx";
-import { SimulatedPhone } from "./sandbox/SimulatedPhone.tsx";
+import { type AppInfo, getInfo, type Me, session, startDemo, whoAmI } from "./api/backend.ts";
+import { Landing } from "./landing/Landing.tsx";
+import { ChoosePassword } from "./people/ChoosePassword.tsx";
+import { SignIn } from "./people/SignIn.tsx";
+import { navigate, usePath } from "./router.ts";
+import { Workspace } from "./shell/Workspace.tsx";
+
+const TRY_AGAIN_MS = 3000;
 
 export function App() {
-  const { call, connection } = useLiveCall();
+  const path = usePath();
   const [info, setInfo] = useState<AppInfo | null>(null);
+  // undefined: we don't know yet. null: nobody is signed in.
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [problem, setProblem] = useState<string | null>(null);
 
-  // Ask only once the live connection works. If the backend starts later than the page, this then
-  // happens by itself, without refreshing.
   useEffect(() => {
-    if (connection !== "live" || info) return;
-    // A failure needs no message here: the connection line below already says what is wrong.
-    getInfo().then(setInfo, () => {});
-  }, [connection, info]);
+    let retry: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    async function begin() {
+      try {
+        const [appInfo, person] = await Promise.all([getInfo(), whoAmI()]);
+        if (stopped) return;
+        setInfo(appInfo);
+        setMe(person);
+        setProblem(null);
+      } catch (error) {
+        if (stopped) return;
+        // The page that explains the idea works without the backend. Keep trying behind it.
+        setMe(null);
+        setProblem((error as Error).message);
+        retry = setTimeout(begin, TRY_AGAIN_MS);
+      }
+    }
+    void begin();
+    session.onLost = () => setMe(null); // the sign-in page appears, and the address stays the same
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      session.onLost = () => {};
+    };
+  }, []);
 
-  const news = call ? `${NEWS[call.status]}: ${callerName(call)}` : "";
-  // The browser tab shows who is ringing, even while the person is looking at another tab.
-  useEffect(() => {
-    document.title = call && call.status !== "ended" ? news : "Call Copilot";
-  }, [call, news]);
-
-  return (
-    <div className="page">
-      {info?.sandbox && <SimulatedPhone call={call} canTalk={info.can_talk} />}
-      <main>
-        <header className="top">
-          <span>{info?.company_name}</span>
-          <ConnectionLine connection={connection} />
-        </header>
-        {/* Not visible. Screen readers read it aloud whenever its text changes. */}
-        <output className="for-screen-readers">{news}</output>
-        {call ? <CallScreen key={call.id} call={call} /> : <Waiting />}
-      </main>
-    </div>
-  );
-}
-
-const NEWS: Record<Call["status"], string> = {
-  ringing: "Ringing",
-  active: "On call",
-  ended: "Call ended",
-};
-
-function ConnectionLine({ connection }: { connection: Connection }) {
-  if (connection === "lost") {
-    return (
-      <span className="connection lost" role="alert">
-        Not connected, so this page may be out of date. Check that the backend and its database are
-        running. Trying again…
-      </span>
-    );
+  async function tryDemo() {
+    setMe(await startDemo());
+    navigate("/");
   }
-  return (
-    <span className={`connection ${connection}`}>
-      {connection === "live" ? "Connected" : "Connecting…"}
-    </span>
-  );
-}
 
-function Waiting() {
-  return (
-    <div className="waiting">
-      <h1>Waiting for a call</h1>
-      <p>The caller's details appear here as soon as the phone rings.</p>
-    </div>
-  );
+  if (me === undefined) return null; // for a blink
+  if (path === "/about" || (path === "/" && !me)) {
+    return <Landing info={info} me={me} problem={problem} tryDemo={tryDemo} />;
+  }
+  if (!me || !info) {
+    return <SignIn info={info} problem={problem} onSignedIn={setMe} tryDemo={tryDemo} />;
+  }
+  if (me.must_change_password) return <ChoosePassword me={me} onChanged={setMe} />;
+  // The key: a different person must not find anything the last one left on the screen.
+  return <Workspace key={me.id} me={me} info={info} onChanged={setMe} />;
 }

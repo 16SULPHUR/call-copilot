@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from call_copilot.app import create_app
 from call_copilot.config import Settings
 from call_copilot.directory import CompanyDownError, Customer, OrderStatus
+from call_copilot.people.tables import TEAM
 from call_copilot.sandbox import demo_data
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.sandbox.helpdesk import HelpDesk
@@ -54,9 +55,9 @@ def shop(settings: Settings, today: date) -> Iterator[PretendShop]:
 
 
 @pytest.fixture
-def client(shop: PretendShop, settings: Settings) -> Iterator[TestClient]:
+def client(shop: PretendShop, settings: Settings, cookies: dict[str, str]) -> Iterator[TestClient]:
     """The whole backend, connected to the pretend store."""
-    with TestClient(create_app(settings, shop=shop.client())) as client:
+    with TestClient(create_app(settings, shop=shop.client()), cookies=cookies) as client:
         yield client
 
 
@@ -67,7 +68,7 @@ def ask[Answer](
         client = shop.client()
         try:
             async with open_database() as database:
-                return await question(ShopifyDirectory(client, HelpDesk(database), settings))
+                return await question(ShopifyDirectory(client, HelpDesk(database, TEAM), settings))
         finally:
             await client.close()
 
@@ -92,7 +93,7 @@ def test_the_store_tells_exactly_what_our_own_tables_tell(
     async def from_our_tables() -> dict[str, Customer | None]:
         async with open_database() as database:
             await demo_data.rebuild(database, today)
-            directory = SandboxDirectory(database)
+            directory = SandboxDirectory(database, TEAM)
             return {c.name: c for id in range(1, 7) if (c := await directory.get(id))}
 
     def without_id(people: dict[str, Customer | None]) -> dict[str, Any]:
@@ -127,6 +128,34 @@ def test_someone_new_is_a_stranger(client: TestClient) -> None:
     """The pretend search returns everyone. No other customer's details may show up here."""
     call = ring(client, "9000000099")
     assert (call["caller"], call["same_number"], call["customer"]) == ("unknown", [], None)
+
+
+# ---------- Looking for a customer yourself ----------
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("sun", ["Sunita Rao"]),
+        ("rao sunita", ["Sunita Rao"]),
+        ("90000 00001", ["Sunita Rao"]),  # Shopify itself finds nothing with a space in it
+        ("+91 90000-00005", ["Anil Mehta", "Rekha Mehta"]),
+        ("9000000099", []),
+        ("ha 1002", ["Imran Qureshi"]),
+        ('a" OR *', []),  # Shopify's search language gets no chance
+    ],
+)
+def test_searching_the_store(client: TestClient, text: str, names: list[str]) -> None:
+    found = client.get("/api/customers", params={"search": text}).json()
+    assert [customer["name"] for customer in found] == names
+
+
+def test_names_for_a_list(shop: PretendShop, settings: Settings) -> None:
+    meena = int(shop.add_person(firstName="Meena")["id"].rsplit("/", 1)[1])
+    assert ask(shop, settings, lambda d: d.names({meena, 123})) == {meena: "Meena"}
+    shop.questions.clear()
+    assert ask(shop, settings, lambda d: d.names(set())) == {}
+    assert shop.questions == []  # nothing to ask, so nothing is asked
 
 
 # ---------- Real stores are untidy ----------
@@ -338,7 +367,9 @@ def test_waits_when_shopify_wants_us_to_slow_down(settings: Settings, today: dat
 
     async def run() -> None:
         store = ShopifyDemoStore(shop.client(), "Asia/Kolkata", pause=0.01)
-        await store.refill([person.customer for person in demo_data.demo_people(today)])
+        await store.refill(
+            [person.customer for person in demo_data.demo_people(today) if not person.extra]
+        )
 
     asyncio.run(run())
     assert sum(len(person["orders"]["nodes"]) for person in shop.people.values()) == 7

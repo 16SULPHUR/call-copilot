@@ -24,24 +24,30 @@ class Speaker(StrEnum):
 class CallRow(Table):
     __tablename__ = "calls"
     __table_args__ = (
-        # Allows only one call at a time that hasn't ended. Checking this in Python alone isn't
+        # Allows only one call per person that hasn't ended. Checking this in Python alone isn't
         # enough: two calls arriving together could both see "no call yet". The database can't be
-        # fooled like that. It indexes the same value, `true`, for every open call, and "unique"
-        # means it accepts that value once.
+        # fooled like that. It indexes only the open calls, and "unique" means that each person may
+        # be in there once.
         Index(
             "uq_calls_one_open",
-            text("(true)"),
+            "person_id",
             unique=True,
             postgresql_where=text("status <> 'ended'"),
         ),
+        # Finds somebody's newest calls without reading all calls.
+        Index("ix_calls_person_id_started_at", "person_id", "started_at"),
         {"schema": "copilot"},
     )
 
     # A random id. Counting 1, 2, 3 would let anyone guess the address of another call.
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    # Whose phone rang. CASCADE only matters for visitors; people in the team are never deleted.
+    person_id: Mapped[int] = mapped_column(ForeignKey("copilot.people.id", ondelete="CASCADE"))
     phone: Mapped[str | None] = mapped_column(String(16))  # None when the caller hides it
     # Not linked to a customers table, because the customers live in the company's own system.
     customer_id: Mapped[int | None] = mapped_column(BigInteger)
+    # A copy, so the list of past calls doesn't have to ask the company about every single row.
+    customer_name: Mapped[str | None] = mapped_column(String(200))
     status: Mapped[CallStatus] = mapped_column(choice(CallStatus, "status"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

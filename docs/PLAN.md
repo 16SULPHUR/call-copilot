@@ -1,9 +1,10 @@
 # Call Copilot plan
 
-_Version 9, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+_Version 10, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
 ([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)), voices
-([guide 4](guide-4-voices.md)), a real store ([guide 5](guide-5-shopify.md)) and call wrap-up
-([guide 6](guide-6-call-wrap-up.md)). Next: functionality 5, login._
+([guide 4](guide-4-voices.md)), a real store ([guide 5](guide-5-shopify.md)), call wrap-up
+([guide 6](guide-6-call-wrap-up.md)), and login with the new screens ([guide 7](guide-7-login-and-screens.md)).
+Next: we choose between hosting on AWS and functionality 6, help articles._
 
 ## Goal
 
@@ -59,15 +60,15 @@ customer's own words.
 | 2 | Live transcript | The conversation as text, played from written Hinglish calls | Streaming, ordering, repeatable tests |
 | 3 | Form filling | The right form opens and fills in as people talk | Structured AI output, evidence, measuring accuracy |
 | 4 | Call wrap-up | Summary, outcome and follow-up, ready to approve | Summarising, approval steps |
-| 5 | Login | A sign-in page | Security: passwords, sessions, who may do what |
+| 5 | Login and new screens | A sign-in page, an open demo, and pages around the call | Security: passwords, sessions, who may do what |
 | 6 | Help articles | The right policy appears without searching | Searching documents with AI (RAG) |
 | 7 | Real voices (built before 4) | Sample calls you can hear, and calls you answer yourself | Streaming sound, speech to text, interruptions |
 | 8 | Checklist and feedback | Required steps tick themselves; staff rate the help | Improving quality over time |
 
 A real phone line is possible after that, but it costs money and needs business documents.
 
-**Why login is on the list:** the app must not go online without it. Anyone could otherwise open it, see
-the call screen and use up the AI limit.
+**Why login is on the list:** the app must not go online without it. Anyone could otherwise open it, read the
+calls and use up the AI limit.
 
 ## Code layout
 
@@ -78,9 +79,12 @@ call-copilot/
       calls/               the life of a call, and who is calling
       forms/               the forms, and how the AI fills them in
       wrapup/              the summary after a call
+      people/              accounts, passwords and who is signed in
+      desk.py              everything one person needs to take calls
+      overview.py          the numbers on the home page
       directory.py         the boundary to the company's data
       shopify/             the same company's data, from a Shopify store
-      sandbox/             the made-up company, its help desk, demo data and the sample calls
+      sandbox/             the made-up company, its help desk, the sample calls and the open demo
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
     tests/
@@ -88,6 +92,10 @@ call-copilot/
   frontend/                TypeScript and React. Hosted on its own.
     src/
       api/                 the only place that talks to the backend
+      landing/             the page that explains the idea
+      people/              signing in, your account and the team
+      shell/               the frame around every page: menu, search, shortcuts, tour
+      home/ past/ customers/   the pages beside the call
       call/                the call screen
       form/                the form that fills itself in
       wrapup/              the summary after a call
@@ -116,6 +124,16 @@ We don't build any of this now. The choices above already fit it:
 | Backend, packed as a container | ECS Fargate behind a load balancer, which supports live connections |
 | PostgreSQL | RDS |
 | Keys and passwords | Secrets Manager |
+
+Login adds four things to remember then:
+
+- **Both parts need addresses of the same site,** such as `app.example.com` and `api.example.com`. Browsers don't
+  send the sign-in cookie to a backend on a different site.
+- **The load balancer has to pass on the visitor's address,** and the backend has to trust only the load balancer
+  for it. Otherwise all visitors look like one, and share one limit.
+- **CloudFront has to answer every path with `index.html`,** because pages such as `/calls` only exist in the
+  browser.
+- **One copy of the backend.** Desks and limits on tries live in its memory.
 
 ## Tools
 
@@ -261,7 +279,32 @@ When an answered call ends, a summary opens. The AI writes it once, and the pers
 
 - A promise only counts if the AI can point to the support person's own words.
 - A day only counts if somebody named it. Code checks this now, for the forms as well.
-- Nobody ticks off a promise. So the newest one stays open until a later call ends as solved, or for 30 days.
+- The newest promise stays open until somebody ticks it off, a later call ends as solved, or 30 days have passed.
+
+## Functionality 5: login and new screens
+
+| Who | May do |
+|---|---|
+| Support person | Take calls, see their own past calls, look up customers |
+| Admin | The same, see everyone's calls, and add, change or switch off people |
+| Visitor of the demo | Everything a support person can, in a small company of their own, with recorded calls |
+
+- **Email and password for the team.** An admin adds people and passes on a temporary password, which has to be
+  replaced at the first sign-in. The very first admin is made with a command.
+- **The demo needs no account.** Limits keep visitors from using up the free AI questions. Without questions left,
+  the demo still works, and forms are filled in by hand.
+- **The first page explains the idea** with a small call that plays by itself. A guided tour goes along with a
+  visitor's first call.
+- **The look:** black and white, big type, and one colour. Yellow means "the AI wrote this", everywhere.
+- **Around the call:** a home page with what is still to do, past calls, customers, quick search and shortcuts.
+
+**What changed while building it:**
+
+- Several people can now take calls at the same time, each at their own desk.
+- Promises can be ticked off on the home page.
+- The words that the AI used are marked in the conversation, so checking a form takes a glance.
+
+[Guide 7](guide-7-login-and-screens.md) explains the code.
 
 ## Real voices
 
@@ -318,7 +361,8 @@ still runs without an account.
 **From the start:** automated tests, type checks, versioned database changes, settings outside the code,
 logs without personal data, and clear errors on screen.
 
-**With functionality 5:** login and limits on use. Until then the app only accepts connections from your laptop.
+**Since functionality 5:** login, roles and limits on use. The app still only accepts connections from your
+laptop, until we host it.
 
 **Not planned:** several support teams or companies, and more than one backend server at a time.
 

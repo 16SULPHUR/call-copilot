@@ -1,0 +1,359 @@
+/* The basics: colours, letters, buttons and fields. The other files in this folder build on it.
+
+   One idea holds the look together: yellow is a highlighter pen, and it belongs to the AI. What the AI
+   wrote is yellow, and so are the words it used. Everything else is black on white, so the yellow
+   means something.
+
+   Colours are named by their job, and each has a light and a dark version. light-dark() picks one,
+   following `color-scheme`, which shell/theme.ts sets. */
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #121214);
+  --surface: light-dark(#ffffff, #1b1b1f);
+  --soft: light-dark(#f4f4f0, #242429);
+  --line: light-dark(#dededa, #37373e);
+  --text: light-dark(#111111, #f5f5f0);
+  --quiet: light-dark(#5c5c57, #aeaea6);
+  --strong: light-dark(#111111, #f5f5f0); /* the main button */
+  --on-strong: light-dark(#ffffff, #111111);
+  --pen: #ffe14a;
+  --on-pen: #111111;
+  --pen-soft: light-dark(#fff5bd, #3d3718);
+  --pen-line: light-dark(#e2c000, #a8922a);
+  --go: light-dark(#0f7a42, #1c8049);
+  --stop: light-dark(#cc2f22, #d0402f);
+  --problem: light-dark(#b3261b, #ff9a8d);
+  --open: light-dark(#7a5200, #f0c063);
+  --round: 1rem;
+  --shadow: 0 1.25rem 3rem light-dark(#0000001f, #00000080);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font:
+    1.0625rem/1.45 "Anek Latin Variable",
+    "Anek Devanagari Variable",
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+  scrollbar-width: thin;
+}
+
+h1,
+h2,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+/* One typeface for everything. It can be stretched, which gives the headings their own voice. */
+h1 {
+  font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: 1.1875rem;
+  font-stretch: 112%;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+/* Long names and order numbers wrap instead of pushing the page wider. */
+p,
+h1,
+strong,
+span,
+dd {
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+mark {
+  padding: 0.05em 0.2em;
+  border-radius: 0.2em;
+  background: var(--pen);
+  color: var(--on-pen);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone; /* rounded ends on every line, not just the first and last */
+}
+
+kbd {
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--soft);
+  color: var(--quiet);
+  font: inherit;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+[role="alert"] {
+  color: var(--problem);
+  font-weight: 600;
+}
+
+.warning {
+  color: var(--open);
+}
+
+.small {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+.lead {
+  color: var(--quiet);
+  font-size: 1.1875rem;
+}
+
+.icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.logo {
+  font-size: 1.375rem;
+  font-stretch: 118%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.logo-link {
+  text-decoration: none;
+}
+
+/* Hidden from view but still read aloud. "display: none" would hide it from screen readers too. */
+.for-screen-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- Buttons and fields ---------- */
+
+button,
+input,
+select,
+textarea {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline: 1.125rem;
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: transform 0.12s;
+}
+
+button[hidden] {
+  display: none;
+}
+
+button:hover:enabled {
+  border-color: var(--text);
+}
+
+button:active:enabled {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 3px solid light-dark(#2a62ff, #8fb0ff);
+  outline-offset: 2px;
+}
+
+button.main {
+  border-color: var(--strong);
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+button.quiet {
+  border-color: transparent;
+  background: none;
+}
+
+button.quiet:hover:enabled {
+  background: var(--soft);
+}
+
+button.go,
+button.stop {
+  border-color: transparent;
+  color: #ffffff;
+}
+
+button.go {
+  background: var(--go);
+}
+
+button.stop {
+  background: var(--stop);
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+form [role="alert"] {
+  flex-basis: 100%;
+}
+
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A choice between a few things, as one row with the chosen one filled. */
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.switch legend {
+  float: left; /* or it would sit on a line of its own */
+  margin-right: 0.5rem;
+  color: var(--quiet);
+}
+
+.switch label {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.switch label:has(:checked) {
+  border-color: var(--strong);
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+.switch label:has(:focus-visible) {
+  outline: 3px solid light-dark(#2a62ff, #8fb0ff);
+  outline-offset: 2px;
+}
+
+.switch input {
+  position: absolute;
+  opacity: 0;
+}
+
+/* ---------- Windows in front of the page ---------- */
+
+dialog {
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 4rem);
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: #000000a6;
+}
+
+.window {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.75rem;
+}
+
+.window > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.window > header h2 {
+  font-size: 1.625rem;
+  font-stretch: 120%;
+  font-weight: 800;
+}
+
+.window > header button {
+  margin: -0.5rem;
+  padding: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

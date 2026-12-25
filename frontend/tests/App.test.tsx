@@ -1,23 +1,20 @@
 // The whole page, used the way a support person would: read it, and click what it offers.
 
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { App } from "../src/App.tsx";
-import { asha,
+import {
+  asha,
   FakeSocket,
-  fakeFetch,
   makeCall,
   makeLines,
+  openApp,
   replies,
   requests,
   resetBackend,
+  setInfo,
 } from "./fakes.ts";
 
-beforeEach(() => {
-  resetBackend();
-  vi.stubGlobal("WebSocket", FakeSocket);
-  vi.stubGlobal("fetch", fakeFetch);
-});
+beforeEach(resetBackend);
 
 afterEach(() => {
   cleanup();
@@ -29,7 +26,7 @@ const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const page = () => document.body.textContent;
 
 test("waits for a call, then shows who is ringing and why", async () => {
-  render(<App />);
+  await openApp();
   FakeSocket.latest.send(null);
   expect(screen.getByRole("heading", { name: "Waiting for a call" })).toBeDefined();
   expect(await screen.findByText("Test Shop")).toBeDefined();
@@ -50,8 +47,8 @@ test("waits for a call, then shows who is ringing and why", async () => {
   }
 });
 
-test("leaves out what a store doesn't know about someone", () => {
-  render(<App />);
+test("leaves out what a store doesn't know about someone", async () => {
+  await openApp();
   const order = { ...asha.orders[0]!, promised_on: null };
   const customer = { ...asha, city: null, languages: null, email_hint: null, orders: [order] };
   FakeSocket.latest.send(makeCall({ customer }));
@@ -61,7 +58,7 @@ test("leaves out what a store doesn't know about someone", () => {
 });
 
 test("answers and ends the call", async () => {
-  render(<App />);
+  await openApp();
   FakeSocket.latest.send(makeCall());
   fireEvent.click(await button("Answer"));
   const answered_at = new Date().toISOString();
@@ -75,12 +72,12 @@ test("answers and ends the call", async () => {
   );
   expect(page()).toContain("Ended after 4:07");
   expect(screen.queryByRole("button", { name: "End call" })).toBeNull();
-  expect(document.title).toBe("Call Copilot");
+  expect(document.title).toBe("Phone · Call Copilot");
   expect(requests).toEqual(["POST /api/calls/call-1/answer", "POST /api/calls/call-1/end"]);
 });
 
-test("the conversation arrives next to the customer's details, and stays after the call", () => {
-  render(<App />);
+test("the conversation arrives next to the customer's details, and stays after the call", async () => {
+  await openApp();
   const answered_at = "2026-06-12T10:00:05Z";
   FakeSocket.latest.send(makeCall({ status: "active", answered_at, transcript: makeLines("Hello") }));
   FakeSocket.latest.send(
@@ -97,7 +94,7 @@ test("the conversation arrives next to the customer's details, and stays after t
 });
 
 test("asks who is calling when a number is shared", async () => {
-  render(<App />);
+  await openApp();
   const same_number = [
     { id: 5, name: "Anil", city: "Surat" },
     { id: 6, name: "Rekha", city: "Surat" },
@@ -112,7 +109,7 @@ test.each([
   ["unknown", "New caller"],
   ["hidden", "Hidden number"],
 ] as const)("finds an %s caller by order number", async (caller, heading) => {
-  render(<App />);
+  await openApp();
   FakeSocket.latest.send(makeCall({ caller, customer: null, same_number: [], likely_reasons: [] }));
   expect(screen.getByRole("heading", { name: heading })).toBeDefined();
 
@@ -126,25 +123,26 @@ test.each([
 });
 
 test("the simulated phone rings, but not during a call", async () => {
-  render(<App />);
+  await openApp();
   FakeSocket.latest.send(null);
   fireEvent.click(await button(/^Hidden number/));
   expect(requests).toEqual(['POST /api/sandbox/calls {"phone":null,"live":false}']);
   FakeSocket.latest.send(makeCall());
+  fireEvent.click(await button("Get a call"));
   expect(((await button(/^Hidden number/)) as HTMLButtonElement).disabled).toBe(true);
 });
 
 test("there is no simulated phone outside the sandbox", async () => {
-  replies.set("/api/info", () => Response.json({ company_name: "Real Shop", sandbox: false }));
-  render(<App />);
+  setInfo({ company_name: "Real Shop", sandbox: false });
+  await openApp();
   FakeSocket.latest.send(null);
   expect(await screen.findByText("Real Shop")).toBeDefined();
-  expect(page()).not.toContain("Simulated phone");
+  expect(page()).not.toContain("Get a call");
 });
 
-test("reconnects by itself, waiting longer each time, and catches up", () => {
+test("reconnects by itself, waiting longer each time, and catches up", async () => {
+  await openApp();
   vi.useFakeTimers();
-  render(<App />);
   FakeSocket.latest.send(makeCall());
 
   FakeSocket.latest.drop();
@@ -154,33 +152,33 @@ test("reconnects by itself, waiting longer each time, and catches up", () => {
 
   const pass = (milliseconds: number) => act(() => vi.advanceTimersByTime(milliseconds));
   pass(499);
-  expect(FakeSocket.all).toHaveLength(1);
+  expect(FakeSocket.tries).toBe(1);
   pass(1);
-  expect(FakeSocket.all).toHaveLength(2);
+  expect(FakeSocket.tries).toBe(2);
   FakeSocket.latest.drop(); // still down, so the next wait is twice as long
   pass(999);
-  expect(FakeSocket.all).toHaveLength(2);
+  expect(FakeSocket.tries).toBe(2);
   pass(1);
-  expect(FakeSocket.all).toHaveLength(3);
+  expect(FakeSocket.tries).toBe(3);
 
   FakeSocket.latest.send(null); // back, and the call has ended in the meantime
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("heading", { name: "Waiting for a call" })).toBeDefined();
 });
 
-test("stops reconnecting when the page is closed", () => {
+test("stops reconnecting when the page is closed", async () => {
+  const { unmount } = await openApp();
   vi.useFakeTimers();
-  const { unmount } = render(<App />);
   FakeSocket.latest.drop();
   unmount();
   vi.advanceTimersByTime(60_000);
-  expect(FakeSocket.all).toHaveLength(1);
+  expect(FakeSocket.tries).toBe(1);
 });
 
 test("explains when the backend can't be reached", async () => {
-  render(<App />);
+  await openApp();
   FakeSocket.latest.send(makeCall());
-  await button(/^Hidden number/); // the page has finished loading; only now does the backend go away
+  await button("Answer"); // the page has finished loading; only now does the backend go away
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
   fireEvent.click(await button("Answer"));
   expect((await screen.findByRole("alert")).textContent).toContain("Can't reach the backend");

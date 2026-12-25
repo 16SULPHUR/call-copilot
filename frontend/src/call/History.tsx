@@ -19,7 +19,7 @@ export function History({ customer }: { customer: Customer }) {
       </Panel>
       <Panel title="Earlier contact" empty="No earlier contact.">
         {customer.contacts.map((contact) => (
-          <ContactItem key={contact.happened_on + contact.summary} contact={contact} />
+          <ContactItem key={contact.id ?? contact.summary} contact={contact} />
         ))}
       </Panel>
     </>
@@ -27,7 +27,7 @@ export function History({ customer }: { customer: Customer }) {
 }
 
 /** A titled list that says so when it has nothing in it, so an empty space never looks like a fault. */
-function Panel({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
+export function Panel({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
   return (
     <section className="panel">
       <h2>{title}</h2>
@@ -84,7 +84,7 @@ function RequestItem({ request }: { request: ServiceRequest }) {
   );
 }
 
-const OUTCOMES: Record<NonNullable<Contact["outcome"]>, string> = {
+export const OUTCOMES: Record<NonNullable<Contact["outcome"]>, string> = {
   solved: "Solved",
   follow_up: "We follow up",
   customer: "Customer gets back to us",
@@ -101,6 +101,7 @@ function ContactItem({ contact }: { contact: Contact }) {
         <p>
           We promised: {promise}
           {promise_on && ` (by ${day(promise_on)})`}
+          {contact.promise_kept_on && ". Done."}
         </p>
       )}
       <p className="small">{details.filter(Boolean).join(" · ")}</p>

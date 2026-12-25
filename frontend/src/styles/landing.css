@@ -1,0 +1,493 @@
+/* The page that explains the idea. Large words, wide bands of colour, and one picture that moves. */
+
+.landing {
+  --side: max(5vw, 1.25rem);
+  --hero: light-dark(#ffe14a, #1b1b1f);
+  --hero-text: light-dark(#111111, #f5f5f0);
+}
+
+.landing-top,
+.landing section,
+.landing footer {
+  padding-inline: max(var(--side), (100vw - 80rem) / 2);
+}
+
+.landing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: -1px; /* or a thin line shows between the two on some screens */
+  padding-block: 1.25rem;
+  background: var(--hero);
+  color: var(--hero-text);
+}
+
+.landing-top mark {
+  background: light-dark(#111111, #ffe14a);
+  color: light-dark(#ffe14a, #111111);
+}
+
+.landing-top a {
+  padding-block: 0.625rem;
+  font-weight: 700;
+}
+
+.landing h1 {
+  font-size: clamp(2.5rem, 1.25rem + 4.6vw, 5.25rem);
+  line-height: 0.98;
+}
+
+.landing section > h2,
+.steps h2 {
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem);
+  font-stretch: 122%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 4vw, 4rem);
+  padding-block: clamp(1.5rem, 3vw, 3rem) clamp(3rem, 6vw, 5.5rem);
+  background: var(--hero);
+  color: var(--hero-text);
+}
+
+.hero-text {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.hero-text > p {
+  max-width: 34rem;
+  font-size: 1.3125rem;
+}
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.start .main {
+  min-height: 3.5rem;
+  padding-inline: 1.75rem;
+  font-size: 1.1875rem;
+}
+
+.start p {
+  flex: 1 1 15rem;
+  font-size: 1rem;
+}
+
+.hero .start [role="alert"] {
+  flex-basis: 100%;
+  color: inherit;
+}
+
+/* ---------- The call that plays by itself ---------- */
+
+.mini {
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background: light-dark(#ffffff, #242429);
+  box-shadow: 0 1.5rem 3.5rem light-dark(#6b580040, #00000080);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.mini-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem;
+  background: light-dark(#111111, #0c0c0e);
+  color: #ffffff;
+}
+
+.mini-top > div {
+  display: grid;
+}
+
+.mini-top strong {
+  font-size: 1.375rem;
+  font-stretch: 118%;
+}
+
+.mini-top button {
+  padding: 0.5rem;
+  border-color: #ffffff59;
+  background: none;
+}
+
+.mini-wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  height: 2rem;
+}
+
+.mini-wave i {
+  width: 0.25rem;
+  height: 100%;
+  border-radius: 1rem;
+  background: var(--pen);
+  transform: scaleY(0.2);
+}
+
+.playing .mini-wave i {
+  animation: talk 0.9s infinite alternate ease-in-out;
+}
+
+/* Different speeds, so the bars don't move together like soldiers. */
+.mini-wave i:nth-child(2n) {
+  animation-duration: 0.6s;
+}
+
+.mini-wave i:nth-child(3n) {
+  animation-duration: 0.75s;
+}
+
+.mini-wave i:nth-child(5n) {
+  animation-duration: 1.2s;
+}
+
+@keyframes talk {
+  to {
+    transform: scaleY(0.95);
+  }
+}
+
+.mini-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+
+.mini ol {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1.25rem;
+}
+
+.mini li {
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+}
+
+.mini li.you {
+  padding-left: 1.25rem;
+}
+
+.mini li p:not(.small) {
+  font-weight: 600;
+}
+
+.mini .later {
+  opacity: 0;
+  transform: translateY(0.5rem);
+}
+
+.mini-form {
+  display: grid;
+  align-content: start;
+  gap: 0.875rem;
+  padding: 1.25rem;
+  background: var(--soft);
+}
+
+.mini-form > strong {
+  font-size: 1.1875rem;
+}
+
+.mini-form dl {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.mini-form dt {
+  font-size: 0.9375rem;
+}
+
+.mini-form dd {
+  padding: 0.375rem 0.75rem;
+  border: 1.5px solid var(--line);
+  border-radius: 0.625rem;
+  background: linear-gradient(var(--pen), var(--pen)) no-repeat 0 0 / 0 100% var(--surface);
+  font-weight: 600;
+  transition: background-size 0.5s ease-out;
+}
+
+.mini-form .filled dd {
+  border-color: var(--pen-line);
+  background-size: 100% 100%;
+  color: var(--on-pen);
+}
+
+.mini-approve {
+  padding: 0.625rem;
+  border-radius: 999px;
+  color: var(--quiet);
+  text-align: center;
+}
+
+.mini-approve.ready {
+  background: var(--strong);
+  color: var(--on-strong);
+  font-weight: 700;
+}
+
+.mini figcaption {
+  padding: 0.75rem 1.25rem;
+  border-top: 1.5px solid var(--line);
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+/* ---------- The rest of the story ---------- */
+
+.why,
+.inside,
+.end {
+  padding-block: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.why {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.5rem clamp(2rem, 4vw, 4rem);
+}
+
+.why p {
+  font-size: 1.3125rem;
+}
+
+.steps {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4.5rem);
+  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
+}
+
+.steps article {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 1.5rem clamp(2rem, 4vw, 4rem);
+}
+
+.steps article > div:first-child {
+  display: grid;
+  gap: 1rem;
+}
+
+.steps article p {
+  max-width: 34rem;
+  font-size: 1.1875rem;
+}
+
+.steps article:nth-child(even) .picture {
+  order: -1;
+}
+
+.picture {
+  display: grid;
+  align-content: center;
+  min-height: 17rem;
+  padding: clamp(1.25rem, 3vw, 2.5rem);
+  border-radius: 1.75rem;
+  background: var(--soft);
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: 0 0.75rem 2rem light-dark(#00000014, #00000059);
+}
+
+.steps .card p {
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.steps .card.ring {
+  gap: 0.25rem;
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.name {
+  font-size: 2.25rem;
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.because {
+  justify-self: start;
+  margin-top: 0.875rem;
+  padding: 0.375rem 1rem;
+  border-radius: 999px;
+  background: #111111;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.card .value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid var(--pen-line);
+  border-radius: 0.75rem;
+  background: var(--pen-soft);
+}
+
+.steps .card.due {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.steps .card.due > div {
+  display: grid;
+}
+
+.box {
+  width: 1.625rem;
+  height: 1.625rem;
+  border: 2px solid var(--text);
+  border-radius: 0.375rem;
+}
+
+.when {
+  padding: 0.125rem 0.875rem;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--page);
+  font-weight: 700;
+}
+
+.never {
+  display: grid;
+  gap: 2.5rem;
+  padding-block: clamp(3.5rem, 7vw, 6rem);
+  background: light-dark(#111111, #1b1b1f);
+  color: #ffffff;
+}
+
+.never ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+}
+
+.never li {
+  padding-top: 1.25rem;
+  border-top: 3px solid var(--pen);
+}
+
+.never strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  line-height: 1.15;
+}
+
+.inside {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.inside ol {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.inside li {
+  padding: 1.25rem;
+  border-radius: var(--round);
+  background: var(--soft);
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+/* The step that belongs to the AI is yellow, as everywhere. */
+.inside li:nth-child(3) {
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.inside li:last-child {
+  background: var(--strong);
+  color: var(--on-strong);
+}
+
+.end {
+  display: grid;
+  gap: 1.25rem;
+  background: var(--hero);
+  color: var(--hero-text);
+}
+
+.end > p {
+  font-size: 1.3125rem;
+}
+
+.landing footer {
+  padding-block: 2rem;
+  color: var(--quiet);
+}
+
+@media (max-width: 68rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48rem) {
+  .why,
+  .steps article,
+  .never ul,
+  .inside ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps article:nth-child(even) .picture {
+    order: 0;
+  }
+
+  .picture {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 34rem) {
+  .mini-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The form first. It fills in from the start, while the conversation needs time to appear. */
+  .mini-form {
+    order: -1;
+  }
+
+  .mini-wave i:nth-child(n + 8) {
+    display: none;
+  }
+}

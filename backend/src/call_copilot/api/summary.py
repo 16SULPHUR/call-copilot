@@ -1,20 +1,21 @@
 """What the support person can do to the summary, as web addresses."""
 
-from typing import Annotated, cast
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from call_copilot.api.forms import EditedField, Value
-from call_copilot.calls.service import Call
+from call_copilot.api.signed_in import TheirDesk
+from call_copilot.calls.view import Call
 from call_copilot.wrapup.service import SummaryService
 
 router = APIRouter(prefix="/api/calls/{call_id}/summary")
 
 
-def get_summaries(request: Request) -> SummaryService:
-    return cast(SummaryService, request.app.state.summaries)
+def get_summaries(desk: TheirDesk) -> SummaryService:
+    return desk.summaries
 
 
 Summaries = Annotated[SummaryService, Depends(get_summaries)]

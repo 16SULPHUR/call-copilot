@@ -1,8 +1,11 @@
 // Stand-ins for the backend, so these tests need no server and can break the connection on purpose.
 
-import { act } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
+import { createElement } from "react";
 import { vi } from "vitest";
-import type { Call, Customer, Draft, DraftField, Line, Summary } from "../src/api/backend.ts";
+import type { Call, Customer, Draft, DraftField, Line, Me, Overview, PastCall, Summary } from "../src/api/backend.ts";
+import { App } from "../src/App.tsx";
+import { navigate } from "../src/router.ts";
 
 /** Replaces the browser's WebSocket. The test decides what the "backend" says, and when. */
 export class FakeSocket extends EventTarget {
@@ -11,6 +14,11 @@ export class FakeSocket extends EventTarget {
   /** The newest connection for the call itself. */
   static get latest(): FakeSocket {
     return FakeSocket.newest("/api/calls/live");
+  }
+
+  /** How many times the page has connected to the call so far. */
+  static get tries(): number {
+    return FakeSocket.all.filter(({ url }) => url.endsWith("/api/calls/live")).length;
   }
 
   static newest(path: string): FakeSocket {
@@ -35,9 +43,10 @@ export class FakeSocket extends EventTarget {
     });
   }
 
-  drop() {
+  /** 1006 is what a browser reports when a connection just breaks. */
+  drop(code = 1006) {
     act(() => {
-      this.dispatchEvent(new Event("close"));
+      this.dispatchEvent(new CloseEvent("close", { code }));
     });
   }
 
@@ -88,15 +97,29 @@ export class FakeAudio {
       stop() {},
     };
   }
+  createAnalyser() {
+    return { fftSize: 8, connect() {}, getFloatTimeDomainData() {} };
+  }
   createGain() {
     return { gain: { value: 0 }, connect() {} };
   }
 }
 
-/** Every request the page made, as "POST /path {body}". */
+/** Every change the page asked for, as "POST /path {body}". */
 export const requests: string[] = [];
 
-/** Replies by address. A test can add or replace one. Anything else gets an empty success. */
+/** Every question the page asked, as "/path?search=...". */
+export const questions: string[] = [];
+
+export const tess: Me = {
+  id: 1000,
+  name: "Tess Ter",
+  email: "tess@example.com",
+  role: "admin",
+  must_change_password: false,
+};
+
+/** Replies by address, or by "POST /address". A test can add or replace one. Anything else gets an empty success. */
 export const replies = new Map<string, () => Response>();
 
 export function resetBackend() {
@@ -104,23 +127,61 @@ export function resetBackend() {
   FakeAudio.heard = [];
   FakeAudio.allowed = true;
   vi.stubGlobal("AudioContext", FakeAudio);
+  vi.stubGlobal("WebSocket", FakeSocket);
+  vi.stubGlobal("fetch", fakeFetch);
+  addWhatIsMissing();
+  localStorage.clear();
   requests.length = 0;
+  questions.length = 0;
   replies.clear();
-  replies.set("/api/info", () => Response.json({ company_name: "Test Shop", sandbox: true, can_talk: true }));
+  setInfo({});
+  replies.set("/api/session", () => Response.json(tess));
+  replies.set("/api/overview", () => Response.json(overview));
   replies.set("/api/sandbox/callers", () =>
-    Response.json([
-      { name: "Asha", phone: "+919000000001", situation: "Her order is late" },
-      { name: "Hidden number", phone: null, situation: "No number is sent" },
-    ]),
+    Response.json({
+      can_talk: true,
+      callers: [
+        { name: "Asha", phone: "+919000000001", situation: "Her order is late" },
+        { name: "Hidden number", phone: null, situation: "No number is sent" },
+      ],
+    }),
   );
+}
+
+export function setInfo(changes: object) {
+  const info = { company_name: "Test Shop", sandbox: true, demo: true, needs_admin: false, ...changes };
+  replies.set("/api/info", () => Response.json(info));
+}
+
+/** The pretend browser can't do everything that a real one can. */
+function addWhatIsMissing() {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  Element.prototype.scrollIntoView = () => {};
+  HTMLCanvasElement.prototype.getContext = () => null;
+  // "Yes" to every question, so also to "do you want less motion?". Then nothing moves in the tests.
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.stubGlobal("scrollTo", () => {});
+}
+
+/** Opens the app at this address, signed in, and waits for the live connection. */
+export async function openApp(path = "/call") {
+  navigate(path);
+  const page = render(createElement(App));
+  await waitFor(() => FakeSocket.latest);
+  return page;
 }
 
 export async function fakeFetch(url: string, options: RequestInit = {}): Promise<Response> {
   const { pathname } = new URL(url);
   if (options.method === "POST") {
     requests.push(["POST", pathname, options.body].filter(Boolean).join(" "));
+  } else {
+    questions.push(url.replace("http://backend.test", ""));
   }
-  return replies.get(pathname)?.() ?? Response.json({});
+  const reply = replies.get(`${options.method} ${pathname}`) ?? replies.get(pathname);
+  return reply?.() ?? Response.json({});
 }
 
 export const asha: Customer = {
@@ -155,6 +216,8 @@ export const asha: Customer = {
   ],
   contacts: [
     {
+      id: 31,
+      promise_kept_on: null,
       channel: "Phone",
       summary: "Asked where the kettle is",
       happened_on: "2026-06-11",
@@ -164,6 +227,59 @@ export const asha: Customer = {
     },
   ],
 };
+
+/** Two things to do: one from a request, and one that was promised in a call. */
+export const overview: Overview = {
+  today: "2026-06-12",
+  todos: [
+    {
+      customer_id: 7,
+      customer_name: "Asha Nair",
+      title: "Refund for kettle",
+      detail: "It leaked.",
+      due_on: "2026-06-10",
+      overdue: true,
+      contact_id: null,
+      reference: "RQ1",
+    },
+    {
+      customer_id: 8,
+      customer_name: "Bela Shah",
+      title: "Call with a date",
+      detail: "Her order is late.",
+      due_on: "2026-06-13",
+      overdue: false,
+      contact_id: 31,
+      reference: null,
+    },
+  ],
+  days: ["06", "07", "08", "09", "10", "11", "12"].map((day) => ({
+    day: `2026-06-${day}`,
+    answered: 1,
+    missed: day === "12" ? 1 : 0,
+  })),
+  talk_seconds: 4000,
+  outcomes: [{ outcome: "solved", calls: 7 }],
+  people: [],
+  fields_saved: 40,
+  fields_by_ai: 38,
+};
+
+export function makePast(changes: Partial<PastCall> = {}): PastCall {
+  return {
+    id: "call-9",
+    customer_name: "Asha Nair",
+    phone: "+91 90000 00001",
+    started_at: "2026-06-11T10:00:00Z",
+    seconds: 75,
+    handled_by: "Priya Nair",
+    summary: "The kettle is late.",
+    outcome: "follow_up",
+    request_kind: "complaint",
+    reference: "RQ3001",
+    ...changes,
+  };
+}
 
 /** A ringing call from a known customer. Pass only what should be different. */
 export function makeCall(changes: Partial<Call> = {}): Call {

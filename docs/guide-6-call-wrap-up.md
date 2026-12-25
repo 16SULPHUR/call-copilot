@@ -25,7 +25,7 @@ as Imran again. The promise is now one of the likely reasons.
         │  you click Save
  7 Add it to earlier contact      backend/src/call_copilot/wrapup/service.py   (save)
         │  the customer calls again
- 8 Show the open promise          backend/src/call_copilot/calls/reasons.py    (_open_promise)
+ 8 Show the open promise          backend/src/call_copilot/calls/reasons.py    (open_promise)
 ```
 
 ## What is new, and what is reused
@@ -85,9 +85,9 @@ you save it.**
 
 ## 4. The promise comes back
 
-Read `_open_promise` in [reasons.py](../backend/src/call_copilot/calls/reasons.py). It uses no AI. The newest
-promise of the last 30 days is shown, and it counts as done once a later call ended as "Solved". That is a guess:
-nobody ticks off a promise, so an old one can stay on the screen a little too long.
+Read `open_promise` in [reasons.py](../backend/src/call_copilot/calls/reasons.py). It uses no AI. The newest
+promise of the last 30 days is shown, until somebody ticks it off on the home page. People forget that, so it also
+counts as done once a later call ended as "Solved". That second part is a guess.
 
 ## How good is it?
 
@@ -141,7 +141,8 @@ uv run python -m evals --summaries
 
 ## What it doesn't do yet
 
-- **It doesn't remind you.** An open promise only shows up when the customer calls.
+- **It doesn't remind you.** An open promise is on the home page and shows up when the customer calls, but nothing
+  rings on the day itself.
 - **It doesn't check that form and summary agree.** You could approve a visit for Friday and save a summary that
   says Saturday.
 - **A saved summary can't be changed.**

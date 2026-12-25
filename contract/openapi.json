@@ -42,6 +42,579 @@
         }
       }
     },
+    "/api/session": {
+      "get": {
+        "summary": "Who Am I",
+        "description": "The screen's first question. Being a stranger isn't an error here, so the answer is null.",
+        "operationId": "who_am_i_api_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Me"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Who Am I Api Session Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Sign In",
+        "operationId": "sign_in_api_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/demo": {
+      "post": {
+        "summary": "Try The Demo",
+        "operationId": "try_the_demo_api_session_demo_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/password": {
+      "post": {
+        "summary": "Change Password",
+        "operationId": "change_password_api_session_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOwnPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session/end": {
+      "post": {
+        "summary": "Sign Out",
+        "operationId": "sign_out_api_session_end_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team": {
+      "get": {
+        "summary": "List Team",
+        "operationId": "list_team_api_team_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Colleague"
+                  },
+                  "type": "array",
+                  "title": "Response List Team Api Team Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add Colleague",
+        "operationId": "add_colleague_api_team_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewColleague"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewPassword"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/{person_id}": {
+      "post": {
+        "summary": "Change Colleague",
+        "operationId": "change_colleague_api_team__person_id__post",
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Person Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangedColleague"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/team/{person_id}/password": {
+      "post": {
+        "summary": "Reset Password",
+        "operationId": "reset_password_api_team__person_id__password_post",
+        "parameters": [
+          {
+            "name": "person_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Person Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewPassword"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "summary": "Home",
+        "operationId": "home_api_overview_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history": {
+      "get": {
+        "summary": "Past Calls",
+        "operationId": "past_calls_api_history_get",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Search"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PastCalls"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/history/{call_id}": {
+      "get": {
+        "summary": "Past Call",
+        "operationId": "past_call_api_history__call_id__get",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedCall"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers": {
+      "get": {
+        "summary": "Search Customers",
+        "operationId": "search_customers_api_customers_get",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerMatch"
+                  },
+                  "title": "Response Search Customers Api Customers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/{customer_id}": {
+      "get": {
+        "summary": "Customer",
+        "operationId": "customer_api_customers__customer_id__get",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/requests/{reference}/done": {
+      "post": {
+        "summary": "Finish Request",
+        "operationId": "finish_request_api_requests__reference__done_post",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Done"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/promises/{contact_id}/done": {
+      "post": {
+        "summary": "Finish Promise",
+        "operationId": "finish_promise_api_promises__contact_id__done_post",
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Done"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/calls/{call_id}/answer": {
       "post": {
         "summary": "Answer",
@@ -562,11 +1135,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SampleCaller"
-                  },
-                  "type": "array",
-                  "title": "Response Sample Callers Api Sandbox Callers Get"
+                  "$ref": "#/components/schemas/SampleCallers"
                 }
               }
             }
@@ -625,16 +1194,21 @@
             "type": "boolean",
             "title": "Sandbox"
           },
-          "can_talk": {
+          "demo": {
             "type": "boolean",
-            "title": "Can Talk"
+            "title": "Demo"
+          },
+          "needs_admin": {
+            "type": "boolean",
+            "title": "Needs Admin"
           }
         },
         "type": "object",
         "required": [
           "company_name",
           "sandbox",
-          "can_talk"
+          "demo",
+          "needs_admin"
         ],
         "title": "AppInfo"
       },
@@ -816,6 +1390,23 @@
         "title": "Caller",
         "description": "How sure we are about who is calling."
       },
+      "ChangedColleague": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "active"
+        ],
+        "title": "ChangedColleague"
+      },
       "ChosenCustomer": {
         "properties": {
           "customer_id": {
@@ -840,6 +1431,61 @@
           "kind"
         ],
         "title": "ChosenForm"
+      },
+      "Colleague": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Must Change Password"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "active",
+          "must_change_password",
+          "created_at"
+        ],
+        "title": "Colleague"
       },
       "Contact": {
         "properties": {
@@ -888,6 +1534,29 @@
               }
             ],
             "title": "Promise On"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "promise_kept_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promise Kept On"
           }
         },
         "type": "object",
@@ -1014,6 +1683,71 @@
         ],
         "title": "CustomerMatch",
         "description": "Just enough to tell apart the people who share a phone number."
+      },
+      "CustomerPage": {
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/Customer"
+          },
+          "likely_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Likely Reasons"
+          },
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/PastCall"
+            },
+            "type": "array",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer",
+          "likely_reasons",
+          "calls"
+        ],
+        "title": "CustomerPage"
+      },
+      "DayCount": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "missed": {
+            "type": "integer",
+            "title": "Missed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "answered",
+          "missed"
+        ],
+        "title": "DayCount"
+      },
+      "Done": {
+        "properties": {
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "done"
+        ],
+        "title": "Done"
       },
       "Draft": {
         "properties": {
@@ -1298,6 +2032,126 @@
         "title": "Line",
         "description": "One thing somebody said."
       },
+      "Me": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "title": "Must Change Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "must_change_password"
+        ],
+        "title": "Me",
+        "description": "Whoever is signed in, for the screen."
+      },
+      "NewColleague": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Name"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "email",
+          "role"
+        ],
+        "title": "NewColleague"
+      },
+      "NewOwnPassword": {
+        "properties": {
+          "current": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Current"
+          },
+          "new": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "New"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "new"
+        ],
+        "title": "NewOwnPassword"
+      },
+      "NewPassword": {
+        "properties": {
+          "person_id": {
+            "type": "integer",
+            "title": "Person Id"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "person_id",
+          "password"
+        ],
+        "title": "NewPassword",
+        "description": "Shown to the admin once. We only keep the hash, so nobody can look it up later."
+      },
+      "OpenedCall": {
+        "properties": {
+          "handled_by": {
+            "type": "string",
+            "title": "Handled By"
+          },
+          "call": {
+            "$ref": "#/components/schemas/Call"
+          }
+        },
+        "type": "object",
+        "required": [
+          "handled_by",
+          "call"
+        ],
+        "title": "OpenedCall"
+      },
       "Option": {
         "properties": {
           "value": {
@@ -1436,6 +2290,231 @@
         "title": "Outcome",
         "description": "How a call ended."
       },
+      "OutcomeCount": {
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "calls"
+        ],
+        "title": "OutcomeCount"
+      },
+      "Overview": {
+        "properties": {
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          },
+          "todos": {
+            "items": {
+              "$ref": "#/components/schemas/Todo"
+            },
+            "type": "array",
+            "title": "Todos"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCount"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "talk_seconds": {
+            "type": "integer",
+            "title": "Talk Seconds"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeCount"
+            },
+            "type": "array",
+            "title": "Outcomes"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonCount"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "fields_saved": {
+            "type": "integer",
+            "title": "Fields Saved"
+          },
+          "fields_by_ai": {
+            "type": "integer",
+            "title": "Fields By Ai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "today",
+          "todos",
+          "days",
+          "talk_seconds",
+          "outcomes",
+          "people",
+          "fields_saved",
+          "fields_by_ai"
+        ],
+        "title": "Overview"
+      },
+      "PastCall": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "handled_by": {
+            "type": "string",
+            "title": "Handled By"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RequestKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "started_at",
+          "seconds",
+          "customer_name",
+          "phone",
+          "handled_by",
+          "summary",
+          "outcome",
+          "request_kind",
+          "reference"
+        ],
+        "title": "PastCall",
+        "description": "One row in the list."
+      },
+      "PastCalls": {
+        "properties": {
+          "calls": {
+            "items": {
+              "$ref": "#/components/schemas/PastCall"
+            },
+            "type": "array",
+            "title": "Calls"
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "calls",
+          "more"
+        ],
+        "title": "PastCalls"
+      },
+      "PersonCount": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "calls"
+        ],
+        "title": "PersonCount"
+      },
       "Reason": {
         "properties": {
           "urgency": {
@@ -1477,6 +2556,15 @@
         ],
         "title": "RequestStatus"
       },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "support",
+          "visitor"
+        ],
+        "title": "Role"
+      },
       "SampleCaller": {
         "properties": {
           "name": {
@@ -1507,6 +2595,27 @@
         ],
         "title": "SampleCaller",
         "description": "One button on the simulated phone."
+      },
+      "SampleCallers": {
+        "properties": {
+          "callers": {
+            "items": {
+              "$ref": "#/components/schemas/SampleCaller"
+            },
+            "type": "array",
+            "title": "Callers"
+          },
+          "can_talk": {
+            "type": "boolean",
+            "title": "Can Talk"
+          }
+        },
+        "type": "object",
+        "required": [
+          "callers",
+          "can_talk"
+        ],
+        "title": "SampleCallers"
       },
       "ServiceRequest": {
         "properties": {
@@ -1570,6 +2679,26 @@
         ],
         "title": "ServiceRequest",
         "description": "Something the company has to do for the customer, such as a repair visit."
+      },
+      "SignIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "SignIn"
       },
       "Source": {
         "type": "string",
@@ -1636,6 +2765,82 @@
           "skipped"
         ],
         "title": "SummaryStatus"
+      },
+      "Todo": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due On"
+          },
+          "overdue": {
+            "type": "boolean",
+            "title": "Overdue"
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "customer_name",
+          "title",
+          "detail",
+          "due_on",
+          "overdue"
+        ],
+        "title": "Todo",
+        "description": "Something we owe a customer: a promise from a call, or an open request."
       },
       "Urgency": {
         "type": "string",

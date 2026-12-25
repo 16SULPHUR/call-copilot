@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from call_copilot.config import Settings
 from call_copilot.database import Database
+from call_copilot.people.team import Team
 
 
 class Health(BaseModel):
@@ -15,7 +16,8 @@ class Health(BaseModel):
 class AppInfo(BaseModel):
     company_name: str
     sandbox: bool  # the frontend shows the simulated phone only when this is true
-    can_talk: bool  # whether Gemini can play a customer, so that you can answer yourself
+    demo: bool  # whether anybody may look around without an account
+    needs_admin: bool  # nobody can sign in yet. The sign-in page then explains what to do
 
 
 router = APIRouter(prefix="/api")
@@ -33,8 +35,11 @@ async def health(request: Request) -> Health:
 @router.get("/info")
 async def info(request: Request) -> AppInfo:
     settings: Settings = request.app.state.settings
+    team: Team = request.app.state.team
     return AppInfo(
         company_name=settings.company_name,
         sandbox=settings.is_sandbox,
-        can_talk=request.app.state.can_talk,
+        demo=settings.has_demo,
+        # Online, strangers don't need to know this.
+        needs_admin=settings.is_sandbox and not await team.has_admin(),
     )

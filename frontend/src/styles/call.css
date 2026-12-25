@@ -1,0 +1,428 @@
+/* One call: who it is, the form, the customer's details and the conversation. */
+
+/* On a wide screen exactly as tall as the window, so that the newest line of the conversation is always
+   in view. The columns scroll on their own. The 38rem stop them from being squeezed to nothing in a
+   very low window; then the page scrolls instead. */
+main:has(> .caller) {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  height: max(100vh, 38rem);
+  padding-bottom: 1.25rem;
+}
+
+main > .caller,
+main > .columns {
+  margin-inline: 1.5rem;
+}
+
+main > .caller:first-of-type {
+  margin-top: 1.25rem;
+}
+
+main:has(> .caller) > :is(.lost, .strip, .tour) {
+  margin-bottom: -1.25rem;
+}
+
+/* ---------- Who is calling ---------- */
+
+.caller {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--surface);
+}
+
+.caller h1 {
+  font-size: clamp(1.75rem, 1.25rem + 1.6vw, 2.75rem);
+}
+
+.caller.ringing {
+  border-color: transparent;
+  background: var(--pen);
+  color: var(--on-pen);
+  animation: ringing 1.5s infinite;
+}
+
+.caller.active {
+  border-color: transparent;
+  background: light-dark(#111111, #2b2b31);
+  color: #ffffff;
+}
+
+@keyframes ringing {
+  50% {
+    box-shadow: 0 0 0 0.5rem #ffe14a66;
+  }
+}
+
+.wave {
+  flex: 1 1 8rem;
+  max-width: 26rem;
+  min-width: 0;
+  height: 3.5rem;
+  color: var(--pen); /* SoundWave.tsx draws with this colour */
+}
+
+.state {
+  font-weight: 700;
+  /* Every digit gets the same width, so the timer doesn't wobble as it counts. */
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.actions button {
+  min-height: 3.25rem;
+  padding-inline: 1.625rem;
+  font-size: 1.125rem;
+}
+
+.ringing .actions .stop {
+  border-color: var(--on-pen);
+  background: none;
+  color: var(--on-pen);
+}
+
+.actions .next {
+  border-color: transparent;
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.confirm,
+.caller > [role="alert"] {
+  flex-basis: 100%;
+}
+
+.caller:not(.ended) > [role="alert"] {
+  color: inherit;
+}
+
+/* ---------- The columns ---------- */
+
+.columns {
+  display: flex;
+  flex: 1;
+  gap: 1.25rem;
+  min-height: 0; /* lets the columns be shorter than their content, which makes them scroll */
+}
+
+.columns > *,
+.left > * {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The form, with the customer's details below it. */
+.left {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+
+/* Nothing to show, for example after an unknown caller hung up. Give its space away. */
+.left:not(:has(.panel)),
+.details:empty,
+.work:empty {
+  display: none;
+}
+
+/* The small padding leaves room for the outline around a focused button, which would be cut off at
+   the edge of a scrolling area. The margin cancels it out, so everything still lines up. */
+.left {
+  scrollbar-width: thin;
+  margin: -0.375rem;
+  padding: 0.375rem;
+  overflow-y: auto;
+}
+
+/* What there is to do: the form, and after the call the summary. */
+.work,
+.details {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+
+.panel {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round);
+  background: var(--surface);
+}
+
+.panel .panel {
+  padding: 0;
+  border: 0;
+}
+
+.panel ul > li + li {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1.5px solid var(--line);
+}
+
+.panel-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1rem;
+  padding-right: 1.5rem;
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.line span {
+  flex: none;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.reasons,
+.reasons ul {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.reasons li {
+  display: grid;
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--round);
+  background: var(--soft);
+}
+
+.reasons li strong {
+  font-size: 1.125rem;
+}
+
+.reasons li > :last-child {
+  color: var(--quiet);
+}
+
+.label {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.problem .label {
+  color: var(--problem);
+}
+
+.open .label {
+  color: var(--open);
+}
+
+/* ---------- The conversation ---------- */
+
+.panel.transcript {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  max-height: 100%;
+  padding-right: 0; /* so the scrollbar sits at the edge */
+}
+
+.transcript ol {
+  display: grid;
+  gap: 0.875rem;
+  padding-right: 1.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain; /* reaching the end doesn't start scrolling the page */
+}
+
+/* Speech bubbles: the customer on the left, you on the right. */
+.transcript li {
+  justify-self: start;
+  max-width: 88%;
+  padding: 0.625rem 1rem;
+  border-radius: 0.25rem 1.125rem 1.125rem;
+  background: var(--soft);
+  animation: say 0.25s;
+}
+
+.transcript li.support {
+  justify-self: end;
+  border: 1.5px solid var(--line);
+  border-radius: 1.125rem 0.25rem 1.125rem 1.125rem;
+  background: none;
+}
+
+.transcript mark {
+  transition: box-shadow 0.15s;
+}
+
+.transcript mark.strong {
+  box-shadow: 0 0 0 0.1875rem var(--text);
+}
+
+@keyframes say {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* ---------- The form ---------- */
+
+form.form {
+  align-items: stretch;
+  border-color: var(--text);
+}
+
+.form-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.form-top h2 {
+  flex: 1;
+  align-self: center;
+}
+
+.form-top select {
+  flex: 1 1 9rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+/* As many fields next to each other as fit, but text gets the whole width. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.875rem;
+}
+
+.fields > * {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.fields .wide {
+  grid-column: 1 / -1;
+}
+
+.fields label {
+  font-weight: 600;
+}
+
+.fields :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+
+.fields textarea {
+  field-sizing: content; /* grows with the text */
+  resize: vertical;
+}
+
+/* Written by the AI. It is filled in like with a highlighter, from left to right. */
+.by-ai :is(input, select, textarea) {
+  border-color: var(--pen-line);
+  background: linear-gradient(var(--pen-soft), var(--pen-soft)) no-repeat 0 0 / 100% 100%;
+  animation: highlight 0.6s ease-out;
+}
+
+@keyframes highlight {
+  from {
+    background-size: 0 100%;
+  }
+}
+
+.needed {
+  color: var(--open);
+  font-size: 0.9375rem;
+  font-weight: 400;
+}
+
+.remark {
+  padding: 0.625rem 1rem;
+  border: 1.5px solid var(--open);
+  border-radius: 0.75rem;
+}
+
+.saved {
+  font-weight: 600;
+}
+
+details > * + * {
+  margin-top: 1rem;
+}
+
+summary {
+  cursor: pointer;
+}
+
+/* ---------- Wide screens: the form gets a column of its own ---------- */
+
+@media (min-width: 100rem) {
+  /* As if this box weren't there: what is in it becomes a column next to the conversation. */
+  .left {
+    display: contents;
+  }
+
+  .left > * {
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .work,
+  .details {
+    margin: -0.375rem;
+    padding: 0.375rem;
+    max-height: none;
+  }
+}
+
+/* ---------- Narrow screens ---------- */
+
+@media (max-width: 60rem) {
+  main:has(> .caller) {
+    height: auto;
+  }
+
+  main > .caller,
+  main > .columns {
+    margin-inline: 1rem;
+  }
+
+  .columns {
+    flex-direction: column;
+  }
+
+  /* One below the other. The conversation goes first, or it would be far down the page. */
+  .columns > .panel.transcript {
+    order: -1;
+    align-self: stretch;
+    max-height: 45vh;
+  }
+
+  .left {
+    overflow: visible;
+  }
+}

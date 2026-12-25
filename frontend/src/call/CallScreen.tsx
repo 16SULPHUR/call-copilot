@@ -6,23 +6,33 @@
 import { useState } from "react";
 import type { Call, Customer } from "../api/backend.ts";
 import { FormPanel } from "../form/FormPanel.tsx";
+import type { PhoneLine } from "../sandbox/usePhoneLine.ts";
 import { SummaryPanel } from "../wrapup/SummaryPanel.tsx";
 import { CallHeader } from "./CallHeader.tsx";
+import { canPointAt, Pointing } from "./evidence.ts";
 import { FindByOrder } from "./FindByOrder.tsx";
 import { History } from "./History.tsx";
 import { Reasons } from "./Reasons.tsx";
 import { SharedNumber } from "./SharedNumber.tsx";
 import { Transcript } from "./Transcript.tsx";
 
-export function CallScreen({ call }: { call: Call }) {
+type Props = {
+  call: Call;
+  line: PhoneLine | null; // null with a real phone, whose sound doesn't come through here
+  onNext: (() => void) | null; // lets the next sample caller ring
+};
+
+export function CallScreen({ call, line, onNext }: Props) {
+  // The field you are pointing at. The conversation then shows which words it is based on.
+  const [pointed, setPointed] = useState<string | null>(null);
   // A form you are working on stays on top when the call ends. In every other case the summary goes
   // first, and then it never gives up that place. The AI may open a form just after the call, and
   // if that pushed the summary down, a click on Skip could land on the form's Discard.
   const [summaryFirst, setSummaryFirst] = useState(false);
   if (!summaryFirst && call.summary && !formOpen(call)) setSummaryFirst(true);
   return (
-    <>
-      <CallHeader call={call} />
+    <Pointing value={(field) => setPointed(field?.source === "ai" ? field.name : null)}>
+      <CallHeader call={call} line={line} onNext={onNext} />
       <div className="columns">
         <div className="left">
           <div className="work">
@@ -38,9 +48,9 @@ export function CallScreen({ call }: { call: Call }) {
             )}
           </div>
         </div>
-        <Transcript call={call} />
+        <Transcript call={call} pointed={pointed && canPointAt(call, pointed) ? pointed : null} />
       </div>
-    </>
+    </Pointing>
   );
 }
 

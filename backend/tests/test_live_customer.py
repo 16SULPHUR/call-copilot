@@ -10,9 +10,10 @@ from fastapi.testclient import TestClient
 from google.genai import types
 
 from call_copilot.app import create_app
-from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.sandbox.line import HUSH, LISTEN, STOP_LISTENING, PhoneLine
 from call_copilot.sandbox.live_customer import CUT_OFF, LiveCustomer
@@ -230,10 +231,10 @@ def test_old_sound_makes_room_for_new() -> None:
 
 
 def test_the_whole_way_from_the_browser(client: TestClient, settings: Settings) -> None:
-    """`client` isn't used, but it makes sure there are no old calls."""
+    """`client` only makes sure that there are no old calls, and that we are signed in."""
     ai = PretendGemini()
-    with TestClient(create_app(settings, dial=ai.dial)) as backend:
-        assert backend.get("/api/info").json()["can_talk"]
+    with TestClient(create_app(settings, dial=ai.dial), cookies=client.cookies) as backend:
+        assert backend.get("/api/sandbox/callers").json()["can_talk"]
         with backend.websocket_connect("/api/sandbox/line") as screen:
             reply = backend.post("/api/sandbox/calls", json={"phone": SUNITA, "live": True})
             backend.post(f"/api/calls/{reply.json()['id']}/answer")
@@ -245,7 +246,7 @@ def test_the_whole_way_from_the_browser(client: TestClient, settings: Settings) 
 
 
 def test_without_a_key_you_cannot_talk(client: TestClient) -> None:
-    assert not client.get("/api/info").json()["can_talk"]
+    assert not client.get("/api/sandbox/callers").json()["can_talk"]
     refused = client.post("/api/sandbox/calls", json={"phone": SUNITA, "live": True})
     assert refused.status_code == 409
     assert "Gemini key" in refused.json()["detail"]

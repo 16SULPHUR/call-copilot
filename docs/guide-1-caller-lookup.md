@@ -110,7 +110,8 @@ Tests are a good second explanation, because each one states something that must
 
 These are deliberate, not forgotten:
 
-- **No login.** Until functionality 5, the backend only accepts connections from your own laptop.
+- **No login.** That came later, see [guide 7](guide-7-login-and-screens.md). So did the frame around this page:
+  App.tsx now decides who is looking, and [Workspace.tsx](../frontend/src/shell/Workspace.tsx) holds the call.
 - **One call at a time, for one support person.** Every open window shows the same call.
 - **Caller ID isn't proof.** It can be faked, which is why the screen asks the person to confirm.
 - **Only one copy of the backend can run**, because the waiting lines in `updates.py` are in its memory.

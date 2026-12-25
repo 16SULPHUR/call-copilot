@@ -66,6 +66,20 @@ class PretendShop:
         assert re.fullmatch(r"phone:\+\d+", search)
         return {"customers": {"nodes": list(self.people.values())}}
 
+    def _SearchCustomers(self, search: str) -> Any:
+        # Like the real one, tried on 25 December 2026: every word has to begin a name.
+        assert re.fullmatch(r"(\w+\*( |$))*", search)
+        words = search.lower().replace("*", "").split()
+        found = []
+        for person in self.people.values():
+            names = [str(person[part] or "").lower() for part in ("firstName", "lastName")]
+            if all(any(name.startswith(word) for name in names) for word in words):
+                found.append(person)
+        return {"customers": {"nodes": found}}
+
+    def _GetNames(self, ids: list[str]) -> Any:
+        return {"nodes": [self.people.get(id) for id in ids]}
+
     def _FindOrder(self, search: str) -> Any:
         assert re.fullmatch(r'name:"([A-Z0-9]+)" OR name:"#\1"', search)
         orders = [{**o, "customer": p} for p in self.people.values() for o in p["orders"]["nodes"]]

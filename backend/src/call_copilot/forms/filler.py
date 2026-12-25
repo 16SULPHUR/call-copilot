@@ -14,11 +14,13 @@ import asyncio
 import logging
 from uuid import UUID
 
-from call_copilot.calls.service import Call, CallService, ConflictError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import CallStatus, Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN
+from call_copilot.errors import ConflictError
 from call_copilot.forms.reader import AiError, FormReader, Reading
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus, Source

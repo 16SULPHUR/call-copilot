@@ -1,8 +1,9 @@
 // One field of a form or a summary: a list, a date, a time or some text, with the evidence below it.
 
-import { useId, useState } from "react";
+import { useContext, useId, useState } from "react";
 import type { DraftField } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
+import { Pointing } from "../call/evidence.ts";
 
 type Props = {
   field: DraftField;
@@ -13,6 +14,7 @@ type Props = {
 
 export function FieldInput({ field, save: send, evidence, nothingToPick }: Props) {
   const id = useId();
+  const pointAt = useContext(Pointing);
   const { problem, run } = useAction();
   // What you typed, for as long as the backend doesn't have it. Without this, an update from the AI
   // would wipe out a half-written sentence. null means: show what the backend has.
@@ -34,8 +36,17 @@ export function FieldInput({ field, save: send, evidence, nothingToPick }: Props
     },
   };
 
+  // Yellow means: the AI wrote this, and nobody has changed it.
+  const byAi = field.source === "ai" && saved !== "" && typed === null;
+  const classes = [(field.type === "text" || field.type === "product") && "wide", byAi && "by-ai"];
   return (
-    <div className={field.type === "text" || field.type === "product" ? "wide" : undefined}>
+    <div
+      className={classes.filter(Boolean).join(" ")}
+      onMouseEnter={() => pointAt(field)}
+      onMouseLeave={() => pointAt(null)}
+      onFocus={() => pointAt(field)}
+      onBlur={() => pointAt(null)}
+    >
       <label htmlFor={id}>
         <span>
           {field.label}

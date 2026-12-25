@@ -13,7 +13,7 @@ import {
 import { useAction } from "../api/useAction.ts";
 import { Fields, onScreen } from "./Fields.tsx";
 
-const TITLES: Record<RequestKind, string> = {
+export const TITLES: Record<RequestKind, string> = {
   return: "Return",
   repair: "Technician visit", // to repair or to install something
   complaint: "Complaint",
@@ -93,10 +93,10 @@ function OpenForm({ call, draft }: { call: Call; draft: Draft }) {
             </option>
           ))}
         </select>
-        <button type="button" disabled={busy} onClick={() => run(() => discardForm(call.id))}>
+        <button type="button" className="quiet" disabled={busy} onClick={() => run(() => discardForm(call.id))}>
           Discard
         </button>
-        <button type="button" className="go" disabled={busy} onClick={approve}>
+        <button type="button" className="main" data-key="finish" disabled={busy} onClick={approve}>
           Approve
         </button>
       </div>

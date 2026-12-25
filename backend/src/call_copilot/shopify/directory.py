@@ -11,24 +11,21 @@ from collections.abc import Awaitable, Callable
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from call_copilot.calls import phone
 from call_copilot.config import Settings
 from call_copilot.directory import (
     CompanyDownError,
-    Contact,
     Customer,
     CustomerMatch,
-    NewRequest,
     Order,
     OrderItem,
     OrderStatus,
     email_hint,
     tidy_order_number,
 )
-from call_copilot.sandbox.helpdesk import HelpDesk
+from call_copilot.sandbox.helpdesk import HelpDesk, WithHelpDesk
 from call_copilot.shopify.client import ShopifyClient
 
 log = logging.getLogger(__name__)
@@ -62,6 +59,18 @@ query FindOrder($search: String!) {
   }
 }"""
 
+SEARCH_CUSTOMERS = """
+query SearchCustomers($search: String!) {
+  customers(first: 50, query: $search, sortKey: NAME) {
+    nodes { id firstName lastName defaultAddress { city } }
+  }
+}"""
+
+GET_NAMES = """
+query GetNames($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on Customer { id firstName lastName defaultAddress { city } } }
+}"""
+
 GET_CUSTOMER = """
 query GetCustomer($id: ID!, $fields: String!) {
   customer(id: $id) {
@@ -88,16 +97,17 @@ query GetCustomer($id: ID!, $fields: String!) {
 }"""
 
 
-class ShopifyDirectory:
-    """Has every method of `CustomerDirectory`, so it can be used wherever one is expected."""
+class ShopifyDirectory(WithHelpDesk):
+    """Has every method of `CompanyDirectory`, so it can be used wherever one is expected."""
 
     def __init__(self, shop: ShopifyClient, help_desk: HelpDesk, settings: Settings) -> None:
+        super().__init__(help_desk)
         self._shop = shop
-        self._help_desk = help_desk
         self._country = settings.phone_country
         self._zone = ZoneInfo(settings.timezone)
         self._matches: Memory[str, list[CustomerMatch]] = Memory()
         self._customers: Memory[int, Customer | None] = Memory()
+        self._names: Memory[frozenset[int], dict[int, str]] = Memory()
 
     async def find_by_phone(self, phone: str) -> list[CustomerMatch]:
         return await self._matches.get(phone, self._find_by_phone)
@@ -160,11 +170,32 @@ class ShopifyDirectory:
             contacts=[],
         )
 
-    async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
-        return await self._help_desk.file_request(customer_id, request, submission)
+    async def search(self, text: str) -> list[CustomerMatch]:
+        # Shopify doesn't find "90000 00001", because of the space. So a complete phone number is
+        # looked up in the same way as when somebody calls.
+        has_letters = any(map(str.isalpha, text))
+        number = None if has_letters else phone.standard(text, self._country)
+        if number and (known := await self.find_by_phone(number)):
+            return known
+        by_order = await self.find_by_order_number(text) if any(map(str.isdigit, text)) else None
+        if by_order:
+            return [by_order]
+        # As above: only letters, digits and spaces get through to Shopify's search language. The *
+        # at the end finds "Sunita" while you have only typed "sun".
+        words = re.sub(r"[^\w\s]|_", " ", text).split()
+        answer = await self._shop.ask(SEARCH_CUSTOMERS, search=" ".join(f"{w}*" for w in words))
+        return [_match(customer) for customer in answer["customers"]["nodes"]]
 
-    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
-        await self._help_desk.log_contact(customer_id, contact, submission)
+    async def names(self, customer_ids: set[int]) -> dict[int, str]:
+        return await self._names.get(frozenset(customer_ids), self._ask_names)
+
+    async def _ask_names(self, customer_ids: frozenset[int]) -> dict[int, str]:
+        if not customer_ids:
+            return {}
+        ids = [f"gid://shopify/Customer/{customer_id}" for customer_id in sorted(customer_ids)]
+        answer = await self._shop.ask(GET_NAMES, ids=ids)
+        found = [_match(customer) for customer in answer["nodes"] if customer]
+        return {match.id: match.name for match in found}
 
     def _order(self, order: dict[str, Any]) -> Order:
         extra = _extra(order)

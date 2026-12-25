@@ -10,16 +10,19 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from call_copilot.calls.service import Call, CallService, ConflictError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.directory import NewRequest, RequestKind
+from call_copilot.errors import ConflictError
 from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus, Source
+from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import forget_calls, open_database, skip_summaries
+from tests.conftest import TESTER, forget_calls, open_database, skip_summaries
 from tests.test_calls import ring
 from tests.test_live import LIVE
 
@@ -163,7 +166,7 @@ def test_the_company_never_files_the_same_form_twice(settings: Settings, today: 
     async def scenario() -> None:
         async with open_database() as database:
             await forget_calls(database)
-            directory, form = SandboxDirectory(database), uuid4()
+            directory, form = SandboxDirectory(database, TEAM), uuid4()
             request = NewRequest(
                 kind=RequestKind.CALLBACK,
                 order_number=None,
@@ -196,8 +199,8 @@ def with_ai(
     async def start() -> None:
         async with asyncio.timeout(20), open_database() as database:
             await forget_calls(database)
-            directory = SandboxDirectory(database)
-            calls = CallService(database, directory, LiveUpdates(), settings)
+            directory = SandboxDirectory(database, TEAM)
+            calls = CallService(TESTER, database, directory, LiveUpdates(), settings)
             call = await calls.answer((await calls.ring(SUNITA)).id)
             for text in ("Mixer abhi tak nahi aaya", "Refund nahi, bas jaldi bhej dijiye"):
                 await calls.hear(call.id, Speaker.CUSTOMER, text)

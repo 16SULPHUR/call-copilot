@@ -8,12 +8,15 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import delete, func, select
 
-from call_copilot.calls.service import Call, CallService, ConflictError, NotFoundError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import CallRow, LineRow, Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
+from call_copilot.errors import ConflictError, NotFoundError
+from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import forget_calls, open_database, skip_summaries
+from tests.conftest import TESTER, add_tester, forget_calls, open_database, skip_summaries
 
 SUNITA = "9000000001"
 
@@ -23,8 +26,12 @@ async def call_service(settings: Settings) -> AsyncIterator[tuple[CallService, L
     """The call service on its own, without the web part, and with no calls in it yet."""
     async with open_database() as database:
         await forget_calls(database)
+        await add_tester(database)
         updates = LiveUpdates()
-        yield CallService(database, SandboxDirectory(database), updates, settings), updates
+        yield (
+            CallService(TESTER, database, SandboxDirectory(database, TEAM), updates, settings),
+            updates,
+        )
 
 
 def run(

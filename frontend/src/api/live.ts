@@ -4,9 +4,11 @@
 // nothing to catch up on: the first message already contains everything.
 
 import { useEffect, useState } from "react";
-import { BACKEND_URL, type Call } from "./backend.ts";
+import { BACKEND_URL, type Call, session } from "./backend.ts";
 
 const FIRST_WAIT_MS = 500;
+/** The backend closes with this code when you are signed out. See its api/signed_in.py. */
+const SIGNED_OUT = 4401;
 const LONGEST_WAIT_MS = 4000; // a person may be on the phone, so never leave them waiting long
 
 export type Connection = "connecting" | "live" | "lost";
@@ -34,8 +36,9 @@ export function stayConnected(path: string, { onMessage, onLost }: Listener) {
       onMessage(event.data);
     });
     // Runs when an open connection breaks, and also when connecting didn't work at all.
-    socket.addEventListener("close", () => {
+    socket.addEventListener("close", (event: CloseEvent) => {
       if (stopped) return;
+      if (event.code === SIGNED_OUT) return session.onLost(); // trying again wouldn't help
       onLost();
       // Wait a little longer each time, so a struggling backend isn't flooded with attempts.
       retry = setTimeout(connect, wait);

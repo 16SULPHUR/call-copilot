@@ -7,6 +7,17 @@ import type { components } from "./schema.ts";
 // If the backend renames a field, every place here that used the old name stops compiling.
 type Schemas = components["schemas"];
 export type AppInfo = Schemas["AppInfo"];
+export type Colleague = Schemas["Colleague"];
+export type CustomerPage = Schemas["CustomerPage"];
+export type Me = Schemas["Me"];
+export type NewPassword = Schemas["NewPassword"];
+export type OpenedCall = Schemas["OpenedCall"];
+export type Overview = Schemas["Overview"];
+export type PastCall = Schemas["PastCall"];
+export type PastCalls = Schemas["PastCalls"];
+export type Role = Schemas["Role"];
+export type SampleCallers = Schemas["SampleCallers"];
+export type Todo = Schemas["Todo"];
 export type Call = Schemas["Call"];
 export type Customer = Schemas["Customer"];
 export type CustomerMatch = Schemas["CustomerMatch"];
@@ -28,7 +39,42 @@ export const BACKEND_URL = address;
 /** Something went wrong, described in words that can be shown on the screen. */
 export class BackendError extends Error {}
 
+/** Runs when the backend says that nobody is signed in any more. App.tsx fills this in. */
+export const session = { onLost: () => {} };
+
 export const getInfo = () => send<AppInfo>("GET", "/api/info");
+
+// Who is signed in. The browser keeps the secret in a cookie that this code can't even read, and
+// sends it along by itself. So there is nothing to store or to pass around here.
+export const whoAmI = () => send<Me | null>("GET", "/api/session");
+export const signIn = (email: string, password: string) =>
+  send<Me>("POST", "/api/session", { email, password });
+export const startDemo = () => send<Me>("POST", "/api/session/demo");
+export const signOut = () => send("POST", "/api/session/end");
+export const changePassword = (current: string, next: string) =>
+  send<Me>("POST", "/api/session/password", { current, new: next });
+
+// The team. The backend only lets admins do this.
+export const getTeam = () => send<Colleague[]>("GET", "/api/team");
+export const addColleague = (name: string, email: string, role: Role) =>
+  send<NewPassword>("POST", "/api/team", { name, email, role });
+export const changeColleague = (id: number, role: Role, active: boolean) =>
+  send("POST", `/api/team/${id}`, { role, active });
+export const resetPassword = (id: number) => send<NewPassword>("POST", `/api/team/${id}/password`);
+
+// The pages beside the call.
+export const getOverview = () => send<Overview>("GET", "/api/overview");
+export const getPastCalls = (search: string, before?: string) =>
+  send<PastCalls>("GET", `/api/history?${new URLSearchParams({ search, ...(before && { before }) })}`);
+export const getPastCall = (callId: string) => send<OpenedCall>("GET", `/api/history/${callId}`);
+export const searchCustomers = (search: string) =>
+  send<CustomerMatch[]>("GET", `/api/customers?${new URLSearchParams({ search })}`);
+export const getCustomer = (id: number) => send<CustomerPage>("GET", `/api/customers/${id}`);
+/** `done` false takes it back, after a click by mistake. */
+export const tickOff = ({ contact_id, reference }: Todo, done: boolean) =>
+  send("POST", contact_id ? `/api/promises/${contact_id}/done` : `/api/requests/${reference}/done`, {
+    done,
+  });
 
 // What can be done to a call. The replies are not used: the new state of the call reaches the screen
 // over the live connection, like every other change. One route means one version of the truth.
@@ -56,7 +102,7 @@ export const saveSummary = (callId: string, values: Record<string, string>) =>
 export const skipSummary = (callId: string) => send("POST", `/api/calls/${callId}/summary/skip`);
 
 // The simulated phone. The backend only offers these in the sandbox.
-export const getSampleCallers = () => send<SampleCaller[]>("GET", "/api/sandbox/callers");
+export const getSampleCallers = () => send<SampleCallers>("GET", "/api/sandbox/callers");
 /** `live` means that you talk yourself, and Gemini plays the customer. */
 export const ring = (phone: string | null, live: boolean) =>
   send("POST", "/api/sandbox/calls", { phone, live });
@@ -66,6 +112,7 @@ async function send<Reply>(method: "GET" | "POST", path: string, body?: unknown)
   try {
     response = await fetch(BACKEND_URL + path, {
       method,
+      credentials: "include", // send the cookie along, although the backend has another address
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
@@ -73,6 +120,7 @@ async function send<Reply>(method: "GET" | "POST", path: string, body?: unknown)
     // fetch only throws when no reply came back at all.
     throw new BackendError("Can't reach the backend. Check that it is running.");
   }
+  if (response.status === 401) session.onLost();
   if (!response.ok) throw new BackendError(await explain(response));
   return (await response.json()) as Reply;
 }

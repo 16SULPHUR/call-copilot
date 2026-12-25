@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # only for the type checker; importing it for real would go round in a circle
-    from call_copilot.calls.service import Call
+    from call_copilot.calls.view import Call
 
 
 class LiveUpdates:

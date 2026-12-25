@@ -10,15 +10,18 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
-from call_copilot.calls.service import Call, CallService, ConflictError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.directory import Contact, Outcome
+from call_copilot.errors import ConflictError
 from call_copilot.forms.checks import Change
+from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.wrapup.service import SummaryService
-from tests.conftest import forget_calls, open_database
+from tests.conftest import TESTER, forget_calls, open_database
 from tests.test_calls import ring
 from tests.test_live import LIVE
 
@@ -34,7 +37,9 @@ def hung_up(client: TestClient, settings: Settings, phone: str) -> str:
 
     async def talk() -> None:
         async with open_database() as database:
-            calls = CallService(database, SandboxDirectory(database), LiveUpdates(), settings)
+            calls = CallService(
+                TESTER, database, SandboxDirectory(database, TEAM), LiveUpdates(), settings
+            )
             await calls.hear(call["id"], Speaker.CUSTOMER, "Mixer abhi tak nahi aaya")
 
     asyncio.run(talk())
@@ -54,11 +59,13 @@ def test_a_saved_summary_becomes_earlier_contact_and_a_reason_next_time(
     saved = save(client, call, {**DONE, "promise_on": tomorrow}).json()
     assert saved["summary"]["status"] == "saved"
     contact = saved["customer"]["contacts"][0]
+    assert contact.pop("id")
     assert contact == {
         **DONE,
         "channel": "Phone",
         "happened_on": str(today),
         "promise_on": tomorrow,
+        "promise_kept_on": None,
     }
 
     again = ring(client, SUNITA)
@@ -109,7 +116,7 @@ def test_the_company_keeps_one_contact_per_call(settings: Settings, today: date)
     async def twice() -> int:
         async with open_database() as database:
             await forget_calls(database)
-            directory, call_id = SandboxDirectory(database), uuid4()
+            directory, call_id = SandboxDirectory(database, TEAM), uuid4()
             for _ in range(2):
                 await directory.log_contact(1, contact, call_id)
             customer = await directory.get(1)
@@ -162,8 +169,8 @@ def after_a_call(settings: Settings, scenario: Scenario) -> None:
     async def start() -> None:
         async with open_database() as database:
             await forget_calls(database)
-            directory = SandboxDirectory(database)
-            calls = CallService(database, directory, LiveUpdates(), settings)
+            directory = SandboxDirectory(database, TEAM)
+            calls = CallService(TESTER, database, directory, LiveUpdates(), settings)
             summaries = SummaryService(database, calls, directory, settings)
             call = await calls.answer((await calls.ring(SUNITA)).id)
             await calls.hear(call.id, Speaker.CUSTOMER, "Kal bhej denge na?")

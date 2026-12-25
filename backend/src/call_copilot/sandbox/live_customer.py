@@ -20,11 +20,13 @@ from google import genai
 from google.genai import types
 
 from call_copilot.calls import phone
-from call_copilot.calls.service import Call, CallService, ConflictError
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import CallStatus, Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN
+from call_copilot.errors import ConflictError
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.recordings import CUSTOMERS, like_a_phone, seconds
 from call_copilot.sandbox.roles import role

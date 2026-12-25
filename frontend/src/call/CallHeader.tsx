@@ -4,9 +4,13 @@ import { useEffect, useState } from "react";
 import { answer, type Call, end } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 import { day, duration } from "../format.ts";
+import { SoundWave } from "../sandbox/SoundWave.tsx";
+import type { PhoneLine } from "../sandbox/usePhoneLine.ts";
 import { callerName } from "./CallScreen.tsx";
 
-export function CallHeader({ call }: { call: Call }) {
+type Props = { call: Call; line: PhoneLine | null; onNext: (() => void) | null };
+
+export function CallHeader({ call, line, onNext }: Props) {
   const { busy, problem, run } = useAction();
   const { customer } = call;
   const facts = [
@@ -26,15 +30,21 @@ export function CallHeader({ call }: { call: Call }) {
         <h1>{callerName(call)}</h1>
         <p>{facts.join(" · ")}</p>
       </div>
+      {line && call.status === "active" && <SoundWave loudness={line.loudness} />}
       <div className="actions">
         {call.status === "ringing" && (
-          <button type="button" className="go" disabled={busy} onClick={() => run(() => answer(call.id))}>
+          <button type="button" className="go" data-key="answer" disabled={busy} onClick={() => run(() => answer(call.id))}>
             Answer
           </button>
         )}
         {call.status !== "ended" && (
-          <button type="button" className="stop" disabled={busy} onClick={() => run(() => end(call.id))}>
+          <button type="button" className="stop" data-key="hang-up" disabled={busy} onClick={() => run(() => end(call.id))}>
             {call.status === "ringing" ? "Decline" : "End call"}
+          </button>
+        )}
+        {call.status === "ended" && onNext && finished(call) && (
+          <button type="button" className="next" onClick={onNext}>
+            Next call
           </button>
         )}
       </div>
@@ -43,10 +53,20 @@ export function CallHeader({ call }: { call: Call }) {
           Our best match, not proof. Confirm who you are speaking to before sharing details.
         </p>
       )}
-      {problem && <p role="alert">{problem}</p>}
+      {line?.listening && (
+        <p className="confirm">
+          <strong>Your microphone is on.</strong> The customer can hear you. Greet them first.
+        </p>
+      )}
+      {line && !line.audible && call.status !== "ended" && (
+        <p className="confirm">Click anywhere on the page to hear the call.</p>
+      )}
+      {(problem ?? line?.problem) && <p role="alert">{problem ?? line?.problem}</p>}
     </section>
   );
 }
+
+const finished = (call: Call) => call.draft?.status !== "open" && call.summary?.status !== "open";
 
 function CallState({ call }: { call: Call }) {
   if (call.status === "ringing") return "Ringing";

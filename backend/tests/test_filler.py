@@ -7,9 +7,10 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from call_copilot.app import create_app
-from call_copilot.calls.service import Call, CallService
+from call_copilot.calls.service import CallService
 from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
+from call_copilot.calls.view import Call
 from call_copilot.config import Settings
 from call_copilot.directory import RequestKind
 from call_copilot.forms import filler as filler_module
@@ -17,9 +18,10 @@ from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.filler import FormFiller
 from call_copilot.forms.reader import AiError, Reading
 from call_copilot.forms.service import FormService
+from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
 from call_copilot.wrapup.service import SummaryService
-from tests.conftest import forget_calls, open_database
+from tests.conftest import TESTER, forget_calls, open_database
 from tests.test_calls import ring
 from tests.test_forms import LATE, SUNITA
 
@@ -65,8 +67,8 @@ def with_filler(settings: Settings, scenario: Scenario) -> None:
     async def start() -> None:
         async with asyncio.timeout(20), open_database() as database:
             await forget_calls(database)
-            updates, directory, ai = LiveUpdates(), SandboxDirectory(database), PretendAi()
-            calls = CallService(database, directory, updates, settings)
+            updates, directory, ai = LiveUpdates(), SandboxDirectory(database, TEAM), PretendAi()
+            calls = CallService(TESTER, database, directory, updates, settings)
             forms = FormService(database, calls, directory, settings)
             summaries = SummaryService(database, calls, directory, settings)
             call = await calls.answer((await calls.ring(SUNITA)).id)
@@ -215,14 +217,14 @@ def test_without_a_key_the_screen_says_so_and_forms_work_by_hand(client: TestCli
 
 
 def test_the_whole_backend_with_an_ai(client: TestClient, settings: Settings) -> None:
-    """`client` isn't used, but it makes sure there are no old calls."""
+    """`client` only makes sure that there are no old calls, and that we are signed in."""
 
     class Eager(PretendAi):
         async def read(self, reading: Reading) -> Suggestion:
             return LATE
 
     fast = settings.model_copy(update={"play_speed": 1_000_000})
-    with TestClient(create_app(fast, Eager())) as backend:
+    with TestClient(create_app(fast, Eager()), cookies=client.cookies) as backend:
         with backend.websocket_connect("/api/calls/live") as screen:
             screen.receive_json()
             call = ring(backend, SUNITA)
@@ -264,7 +266,7 @@ def test_a_summary_finished_by_hand_no_longer_needs_the_ai(settings: Settings) -
         await calls.end(call.id)
         await ai.summaries.get()
         async with open_database() as database:
-            directory = SandboxDirectory(database)
+            directory = SandboxDirectory(database, TEAM)
             await SummaryService(database, calls, directory, settings).skip(call.id)
         ai.written.put_nowait(sentence())  # too late, and that is no problem
         newer = await calls.answer((await calls.ring(SUNITA)).id)

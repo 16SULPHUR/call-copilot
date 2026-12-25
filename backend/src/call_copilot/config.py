@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # "sandbox" turns on the simulated phone and lets the demo data be rebuilt.
     environment: Literal["sandbox", "production"] = "sandbox"
 
-    # 127.0.0.1 means "only this computer can connect". There is no login yet, so keep it that way.
+    # 127.0.0.1 means "only this computer can connect".
     host: str = "127.0.0.1"
     port: int = 8000
 
@@ -64,6 +64,14 @@ class Settings(BaseSettings):
     # Plays the customer when you answer the phone yourself. Only in the sandbox.
     live_model: str = "gemini-4-live"
 
+    # Whether anybody may try the sandbox without an account. The numbers keep a crowd from using up
+    # the free AI account, which the team needs as well. A sample call takes about 5 questions.
+    open_demo: bool = True
+    demo_visitors: int = Field(default=200, ge=0)  # at the same time
+    demo_per_hour: int = Field(default=10, ge=0)  # new demos from one internet address
+    demo_ai_per_visitor: int = Field(default=60, ge=0)
+    demo_ai_per_day: int = Field(default=200, ge=0)  # for all visitors together
+
     @model_validator(mode="after")
     def _all_of_shopify_or_nothing(self) -> Self:
         """With one line missing, the app would quietly show other customers than you expect."""
@@ -75,6 +83,15 @@ class Settings(BaseSettings):
     @property
     def is_sandbox(self) -> bool:
         return self.environment == "sandbox"
+
+    @property
+    def has_demo(self) -> bool:
+        return self.is_sandbox and self.open_demo
+
+    @property
+    def uses_https(self) -> bool:
+        """Online, everything is encrypted, and the cookie must never travel without it."""
+        return all(origin.startswith("https://") for origin in self.allowed_origins)
 
     def today(self) -> date:
         """Today's date where the company is.

@@ -7,15 +7,20 @@ With a real phone line, the phone company would tell us about a call, and that c
 import asyncio
 from contextlib import suppress
 
-from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from call_copilot.api.calls import Calls
-from call_copilot.calls.service import Call, ConflictError
+from call_copilot.api.signed_in import SignedIn, TheirDesk, desk_for
+from call_copilot.calls.view import Call
+from call_copilot.errors import ConflictError
 from call_copilot.sandbox.demo_data import SAMPLE_CALLERS, SampleCaller
-from call_copilot.sandbox.line import PhoneLine
 
 router = APIRouter(prefix="/api/sandbox")
+
+
+class SampleCallers(BaseModel):
+    callers: list[SampleCaller]
+    can_talk: bool  # whether Gemini can play the customer, so that you can answer yourself
 
 
 class IncomingCall(BaseModel):
@@ -24,32 +29,31 @@ class IncomingCall(BaseModel):
 
 
 @router.get("/callers")
-async def sample_callers() -> list[SampleCaller]:
-    return SAMPLE_CALLERS
+async def sample_callers(_: SignedIn, desk: TheirDesk) -> SampleCallers:
+    return SampleCallers(callers=SAMPLE_CALLERS, can_talk=desk.can_talk)
 
 
 @router.post("/calls")
-async def ring(body: IncomingCall, calls: Calls, request: Request) -> Call:
-    if body.live and not request.app.state.can_talk:
-        raise ConflictError("Talking yourself needs a Gemini key. The README explains how.")
-    call = await calls.ring(body.phone)
+async def ring(body: IncomingCall, desk: TheirDesk) -> Call:
+    if body.live and not desk.can_talk:
+        raise ConflictError("Talking yourself needs an account and a Gemini key.")
+    call = await desk.calls.ring(body.phone)
     if body.live:
-        phone_line: PhoneLine = request.app.state.phone_line
-        phone_line.live_call = call.id
+        desk.phone_line.live_call = call.id
     return call
 
 
 @router.websocket("/line")
 async def line(socket: WebSocket) -> None:
     """The sound of the call. It works like `live` in api/calls.py, but carries samples."""
-    phone_line: PhoneLine = socket.app.state.phone_line
-    with suppress(OSError, WebSocketDisconnect):
-        await socket.accept()
-        with phone_line.connect() as loudspeaker:
+    async with desk_for(socket) as desk:
+        if desk is None:
+            return
+        with desk.phone_line.connect() as loudspeaker:
             sending = asyncio.create_task(_send_sound(loudspeaker, socket))
             try:
                 while True:
-                    phone_line.hear(await socket.receive_bytes())
+                    desk.phone_line.hear(await socket.receive_bytes())
             finally:
                 sending.cancel()
 

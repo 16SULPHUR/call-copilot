@@ -30,7 +30,7 @@ def test_a_known_caller_is_recognised_while_the_phone_rings(client: TestClient) 
 
 def test_every_sample_caller_shows_what_it_is_meant_to(client: TestClient) -> None:
     seen = {}
-    for sample in client.get("/api/sandbox/callers").json():
+    for sample in client.get("/api/sandbox/callers").json()["callers"]:
         call = ring(client, sample["phone"])
         first_reason = call["likely_reasons"][0]["title"] if call["likely_reasons"] else None
         seen[sample["name"]] = (call["caller"], first_reason)

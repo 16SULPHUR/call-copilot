@@ -11,6 +11,7 @@ from call_copilot.__main__ import reset
 from call_copilot.config import Settings
 from call_copilot.database import alembic_config, is_up_to_date
 from call_copilot.directory import CustomerDirectory, RequestStatus
+from call_copilot.people.tables import TEAM
 from call_copilot.sandbox.directory import SandboxDirectory
 from tests.conftest import open_database
 
@@ -20,7 +21,7 @@ def ask[Answer](question: Callable[[CustomerDirectory], Awaitable[Answer]]) -> A
 
     async def run() -> Answer:
         async with open_database() as database:
-            return await question(SandboxDirectory(database))
+            return await question(SandboxDirectory(database, TEAM))
 
     return asyncio.run(run())
 

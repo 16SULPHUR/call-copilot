@@ -4,14 +4,12 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Call } from "../src/api/backend.ts";
+import { CallHeader } from "../src/call/CallHeader.tsx";
 import { SimulatedPhone } from "../src/sandbox/SimulatedPhone.tsx";
-import { FakeAudio, FakeSocket, fakeFetch, makeCall, requests, resetBackend } from "./fakes.ts";
+import { usePhoneLine } from "../src/sandbox/usePhoneLine.ts";
+import { FakeAudio, FakeSocket, makeCall, requests, resetBackend } from "./fakes.ts";
 
-beforeEach(() => {
-  resetBackend();
-  vi.stubGlobal("WebSocket", FakeSocket);
-  vi.stubGlobal("fetch", fakeFetch);
-});
+beforeEach(resetBackend);
 
 afterEach(() => {
   cleanup();
@@ -32,9 +30,20 @@ const voices = () => FakeAudio.heard.filter((sound) => sound.startsWith("voice")
 const tones = () => FakeAudio.heard.filter((sound) => sound.startsWith("tone"));
 const oneSecond = () => new Int16Array(8000).buffer;
 
+/** The parts of the app that make or show sound. */
+function Phone({ call }: { call: Call }) {
+  const phoneLine = usePhoneLine(call, true);
+  return (
+    <>
+      <CallHeader call={call} line={phoneLine} onNext={null} />
+      <SimulatedPhone call={call} onRinging={() => {}} />
+    </>
+  );
+}
+
 function show(status: Call["status"]) {
-  const page = render(<SimulatedPhone call={makeCall({ status })} canTalk />);
-  return (next: Call["status"]) => page.rerender(<SimulatedPhone call={makeCall({ status: next })} canTalk />);
+  const page = render(<Phone call={makeCall({ status })} />);
+  return (next: Call["status"]) => page.rerender(<Phone call={makeCall({ status: next })} />);
 }
 
 test("voices are played one after the other", () => {
