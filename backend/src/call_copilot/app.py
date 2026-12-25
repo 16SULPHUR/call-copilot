@@ -14,7 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from call_copilot.api import calls, forms, info, sandbox
+from call_copilot.api import calls, forms, info, sandbox, summary
 from call_copilot.api.security import OriginGuard
 from call_copilot.calls.service import CallService, ConflictError, NotFoundError
 from call_copilot.calls.updates import LiveUpdates
@@ -33,6 +33,7 @@ from call_copilot.sandbox.live_customer import Dial, LiveCustomer, gemini
 from call_copilot.sandbox.player import CallPlayer
 from call_copilot.shopify.client import ShopifyClient, connect
 from call_copilot.shopify.directory import ShopifyDirectory
+from call_copilot.wrapup.service import SummaryService
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +70,7 @@ def create_app(
     ai_problem = None if reader else NO_KEY
     call_service = CallService(database, directory, updates, settings, ai_problem)
     form_service = FormService(database, call_service, directory, settings)
+    summary_service = SummaryService(database, call_service, directory, settings)
 
     phone_line = PhoneLine()
     jobs: list[Job] = []
@@ -79,7 +81,9 @@ def create_app(
         if dial:
             jobs.append(LiveCustomer(dial, call_service, updates, phone_line, settings))
     if reader:
-        jobs.append(FormFiller(reader, call_service, form_service, updates, settings))
+        jobs.append(
+            FormFiller(reader, call_service, form_service, summary_service, updates, settings)
+        )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -98,6 +102,7 @@ def create_app(
     app.state.updates = updates
     app.state.calls = call_service
     app.state.forms = form_service
+    app.state.summaries = summary_service
     app.state.phone_line = phone_line
     app.state.can_talk = settings.is_sandbox and dial is not None
 
@@ -124,6 +129,7 @@ def create_app(
     app.include_router(info.router)
     app.include_router(calls.router)
     app.include_router(forms.router)
+    app.include_router(summary.router)
     if settings.is_sandbox:
         app.include_router(sandbox.router)
     return app

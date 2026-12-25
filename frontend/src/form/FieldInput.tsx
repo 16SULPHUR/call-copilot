@@ -1,17 +1,17 @@
-// One field of the form: a list, a date, a time or some text, with the evidence below it.
+// One field of a form or a summary: a list, a date, a time or some text, with the evidence below it.
 
 import { useId, useState } from "react";
-import { type DraftField, editField } from "../api/backend.ts";
+import type { DraftField } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 
 type Props = {
-  callId: string;
   field: DraftField;
+  save: (value: string | null) => Promise<unknown>;
   evidence: string | null;
   nothingToPick: string; // shown when a list has no options
 };
 
-export function FieldInput({ callId, field, evidence, nothingToPick }: Props) {
+export function FieldInput({ field, save: send, evidence, nothingToPick }: Props) {
   const id = useId();
   const { problem, run } = useAction();
   // What you typed, for as long as the backend doesn't have it. Without this, an update from the AI
@@ -21,7 +21,7 @@ export function FieldInput({ callId, field, evidence, nothingToPick }: Props) {
   if (typed === saved) setTyped(null); // the backend has it now
   const value = typed ?? saved;
 
-  const save = (text: string) => run(() => editField(callId, field.name, text || null));
+  const save = (text: string) => run(() => send(text || null));
   const input = {
     id,
     name: field.name,

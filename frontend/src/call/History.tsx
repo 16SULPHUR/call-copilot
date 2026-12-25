@@ -1,7 +1,7 @@
 // The customer's orders, requests and earlier contact.
 
 import type { ReactNode } from "react";
-import type { Customer, Order, ServiceRequest } from "../api/backend.ts";
+import type { Contact, Customer, Order, ServiceRequest } from "../api/backend.ts";
 import { day, rupees, words } from "../format.ts";
 
 export function History({ customer }: { customer: Customer }) {
@@ -19,12 +19,7 @@ export function History({ customer }: { customer: Customer }) {
       </Panel>
       <Panel title="Earlier contact" empty="No earlier contact.">
         {customer.contacts.map((contact) => (
-          <li key={contact.happened_on + contact.summary}>
-            <p>{contact.summary}</p>
-            <p className="small">
-              {contact.channel} · {day(contact.happened_on)}
-            </p>
-          </li>
+          <ContactItem key={contact.happened_on + contact.summary} contact={contact} />
         ))}
       </Panel>
     </>
@@ -85,6 +80,30 @@ function RequestItem({ request }: { request: ServiceRequest }) {
       </p>
       <p>{request.notes}</p>
       <p className="small">{details.join(" · ")}</p>
+    </li>
+  );
+}
+
+const OUTCOMES: Record<NonNullable<Contact["outcome"]>, string> = {
+  solved: "Solved",
+  follow_up: "We follow up",
+  customer: "Customer gets back to us",
+  unsolved: "Not solved",
+};
+
+function ContactItem({ contact }: { contact: Contact }) {
+  const { promise, promise_on, outcome } = contact;
+  const details = [contact.channel, day(contact.happened_on), outcome && OUTCOMES[outcome]];
+  return (
+    <li>
+      <p>{contact.summary}</p>
+      {promise && (
+        <p>
+          We promised: {promise}
+          {promise_on && ` (by ${day(promise_on)})`}
+        </p>
+      )}
+      <p className="small">{details.filter(Boolean).join(" · ")}</p>
     </li>
   );
 }

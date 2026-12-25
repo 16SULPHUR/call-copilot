@@ -14,6 +14,7 @@ from call_copilot.config import Settings
 from call_copilot.database import Table
 from call_copilot.forms import tables as forms_tables  # noqa: F401
 from call_copilot.sandbox import tables as company_tables  # noqa: F401
+from call_copilot.wrapup import tables as summary_tables  # noqa: F401
 
 OUR_SCHEMAS = {"company", "copilot"}
 

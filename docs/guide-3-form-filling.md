@@ -64,7 +64,8 @@ Details in `reader.py` that make a difference:
 
 [checks.py](../backend/src/call_copilot/forms/checks.py) is short, and the most important file here. Two
 mistakes of an AI can be caught by plain code: a value that isn't possible, such as an order this customer
-doesn't have, and a sentence nobody said. Both are dropped before you ever see them.
+doesn't have, and a sentence nobody said. Both are dropped before you ever see them. A third was added later: a
+day that nobody named ([days.py](../backend/src/call_copilot/forms/days.py)).
 
 What code can't catch is a wrong reading of something that was really said. That is why the screen shows the
 words, and why you approve.
@@ -125,9 +126,10 @@ With `gemini-3.5-flash-lite`:
 |---|---|---|---|---|
 | One question at the end of each call, two rounds | 60 of 60 | 186 of 188 | 2 | 0 |
 | A question after every line, one round | 30 of 30 | 91 of 95 | 2 | 2 |
+| One question at the end, with the day check, 25 December | 30 of 30 | 93 of 93 | 0 | 0 |
 
-The wrong ones: Sunita names a time but no day, and the AI often guesses a day. **So check that field in her
-call.** And it picked one of two fans before the customer had said which.
+The wrong ones: Sunita names a time but no day, and the AI often guessed a day. Our own code now drops a day that
+nobody named, see [guide 6](guide-6-call-wrap-up.md#3-checking-a-promise). And it picked one of two fans before the customer had said which.
 
 **Don't expect this from real calls.** These conversations are written, so they are tidy: nobody mumbles,
 interrupts, or is misheard. And we improved the instructions on some of the same calls.
@@ -179,5 +181,4 @@ This is the part to remember, because it is how people work with AI in practice.
 - **It doesn't change existing requests.** Harpreet wants to move his visit. Approving adds a new request, and
   a remark warns you that the old one is still open.
 - **It opens only the first form of a call.** For a second one, you pick the kind and the AI fills it in.
-- **No summary of the call.** That is functionality 4.
 - **Not for real customers.** With a free Gemini account, Google may use what we send to improve its products.

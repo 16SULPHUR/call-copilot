@@ -10,6 +10,7 @@ from sqlalchemy.orm import selectinload
 
 from call_copilot.database import Database
 from call_copilot.directory import (
+    Contact,
     Customer,
     CustomerMatch,
     NewRequest,
@@ -69,3 +70,6 @@ class SandboxDirectory:
 
     async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
         return await self._help_desk.file_request(customer_id, request, submission)
+
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
+        await self._help_desk.log_contact(customer_id, contact, submission)

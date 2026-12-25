@@ -24,6 +24,8 @@ from call_copilot.config import Settings
 from call_copilot.database import Database
 from call_copilot.directory import Customer, CustomerDirectory, CustomerMatch
 from call_copilot.forms.drafts import Draft, describe, forget_product, newest_draft, open_draft
+from call_copilot.wrapup.summary import Summary, describe_summary, open_summary, start_summary
+from call_copilot.wrapup.tables import SummaryRow
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +83,8 @@ class Call(BaseModel):
     likely_reasons: list[Reason]
     transcript: list[Line]  # in the order it was said
     draft: Draft | None  # the newest form of this call: being filled in, approved or discarded
-    ai_problem: str | None  # why forms aren't filling themselves in, if they aren't
+    summary: Summary | None  # only after an answered call
+    ai_problem: str | None  # why the AI isn't filling anything in, if it isn't
 
 
 class CallService:
@@ -124,6 +127,8 @@ class CallService:
                 # Without it, the next call would push an unfinished form off the screen.
                 if last and await open_draft(session, last.id):
                     raise ConflictError("Finish the last call's form first: approve or discard it.")
+                if last and await open_summary(session, last.id):
+                    raise ConflictError("Finish the last call's summary first: save or skip it.")
                 session.add(row)
         except IntegrityError:  # the "one open call" rule in tables.py, for two calls at once
             raise another_call from None
@@ -149,6 +154,7 @@ class CallService:
             row = await self._open_call(session, call_id)
             row.status = CallStatus.ENDED
             row.ended_at = datetime.now(UTC)
+            await start_summary(session, row)
         return await self.announce(call_id)
 
     async def choose_customer(self, call_id: UUID, customer_id: int) -> Call:
@@ -201,12 +207,14 @@ class CallService:
     async def current(self) -> Call | None:
         """The call to work on now. A screen asks for this when it opens or reconnects.
 
-        That is the call going on, or the last one if its form isn't finished yet.
+        That is the call going on, or the last one if its form or summary isn't finished yet.
         """
         async with self._database.session() as session:
             row = await session.scalar(_NEWEST_FIRST.limit(1))
-            if row and row.status is CallStatus.ENDED and not await open_draft(session, row.id):
-                return None
+            if row and row.status is CallStatus.ENDED:
+                open_work = await open_draft(session, row.id) or await open_summary(session, row.id)
+                if not open_work:
+                    return None
         return await self._describe(row) if row else None
 
     async def report_ai(self, problem: str | None) -> None:
@@ -218,7 +226,7 @@ class CallService:
             if call := await self.current():
                 self._updates.publish(call)
 
-    # ---------- Helpers, also used by forms/service.py ----------
+    # ---------- Helpers, also used by the forms and the summary ----------
 
     @staticmethod
     async def newest_call(session: AsyncSession, call_id: UUID) -> CallRow:
@@ -265,6 +273,7 @@ class CallService:
         async with self._database.session() as session:
             transcript = [Line.model_validate(line) for line in await session.scalars(said)]
             draft = await newest_draft(session, row.id)
+            summary = await session.get(SummaryRow, row.id)
         today = self._settings.today()
         if customer:
             caller = Caller.KNOWN
@@ -287,5 +296,6 @@ class CallService:
             likely_reasons=likely_reasons(customer, today) if customer else [],
             transcript=transcript,
             draft=describe(draft, customer, today) if draft else None,
+            summary=describe_summary(summary) if summary else None,
             ai_problem=self._ai_problem,
         )

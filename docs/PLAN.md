@@ -1,9 +1,9 @@
 # Call Copilot plan
 
-_Version 8, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+_Version 9, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
 ([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)), voices
-([guide 4](guide-4-voices.md)) and a real store ([guide 5](guide-5-shopify.md)). Next: functionality 4, call
-wrap-up._
+([guide 4](guide-4-voices.md)), a real store ([guide 5](guide-5-shopify.md)) and call wrap-up
+([guide 6](guide-6-call-wrap-up.md)). Next: functionality 5, login._
 
 ## Goal
 
@@ -77,6 +77,7 @@ call-copilot/
     src/call_copilot/
       calls/               the life of a call, and who is calling
       forms/               the forms, and how the AI fills them in
+      wrapup/              the summary after a call
       directory.py         the boundary to the company's data
       shopify/             the same company's data, from a Shopify store
       sandbox/             the made-up company, its help desk, demo data and the sample calls
@@ -89,6 +90,7 @@ call-copilot/
       api/                 the only place that talks to the backend
       call/                the call screen
       form/                the form that fills itself in
+      wrapup/              the summary after a call
       sandbox/             the simulated phone
     tests/
   contract/                the shape of the data the two sides exchange
@@ -155,7 +157,7 @@ customer and it is there. That is what makes the demo work on real backend data 
 
 **Company data:** customers, orders, items with warranty dates, requests (return, repair, complaint,
 callback), earlier contacts, and later the policy articles.
-**Our data:** calls, and later transcript lines and form drafts.
+**Our data:** calls, transcript lines, form drafts and summaries until they are saved.
 
 ## Functionality 1: caller lookup
 
@@ -233,7 +235,7 @@ count fields that are right, wrong and empty. Wrong is counted separately from e
 harm. The results, and why we use `gemini-3.5-flash-lite`, are in
 [guide 3](guide-3-form-filling.md#how-good-is-it).
 
-## Functionality 4: call wrap-up (designed, not built)
+## Functionality 4: call wrap-up
 
 When an answered call ends, a summary opens. The AI writes it once, and the person corrects and saves it.
 
@@ -242,7 +244,7 @@ When an answered call ends, a summary opens. The AI writes it once, and the pers
 | Summary | Why they called and what came of it, in one to three sentences |
 | Outcome | Solved, we have to follow up, the customer gets back to us, or not solved |
 | What we promised | Only what the support person really promised |
-| By | The day it was promised for |
+| By when | The day it was promised for |
 
 - **It opens without the AI,** so it also works by hand. No summary for a call in which the customer said
   nothing.
@@ -253,7 +255,13 @@ When an answered call ends, a summary opens. The AI writes it once, and the pers
 - **The next call waits** until the summary is saved or skipped, as it already does for the form.
 - **One queue for the AI.** Form and summary take turns, because they share one free limit.
 - **Measured like the forms:** the right outcome, the right promise and day, facts that must be in the
-  summary, and claims that must not be.
+  summary, and claims that must not be. The results are in [guide 6](guide-6-call-wrap-up.md#how-good-is-it).
+
+**What changed while building it:**
+
+- A promise only counts if the AI can point to the support person's own words.
+- A day only counts if somebody named it. Code checks this now, for the forms as well.
+- Nobody ticks off a promise. So the newest one stays open until a later call ends as solved, or for 30 days.
 
 ## Real voices
 

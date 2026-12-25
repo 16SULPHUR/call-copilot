@@ -12,12 +12,14 @@ export type Customer = Schemas["Customer"];
 export type CustomerMatch = Schemas["CustomerMatch"];
 export type Draft = Schemas["Draft"];
 export type DraftField = Schemas["DraftField"];
+export type Contact = Schemas["Contact"];
 export type Line = Schemas["Line"];
 export type Order = Schemas["Order"];
 export type Reason = Schemas["Reason"];
 export type RequestKind = Schemas["RequestKind"];
 export type SampleCaller = Schemas["SampleCaller"];
 export type ServiceRequest = Schemas["ServiceRequest"];
+export type Summary = Schemas["Summary"];
 
 const address: string | undefined = import.meta.env.VITE_BACKEND_URL;
 if (!address) throw new Error("Set VITE_BACKEND_URL to the address of the backend");
@@ -45,6 +47,13 @@ export const editField = (callId: string, name: string, value: string | null) =>
 export const approveForm = (callId: string, kind: RequestKind, values: Record<string, string>) =>
   send("POST", `/api/calls/${callId}/form/approve`, { kind, values });
 export const discardForm = (callId: string) => send("POST", `/api/calls/${callId}/form/discard`);
+
+// The summary after a call.
+export const editSummary = (callId: string, name: string, value: string | null) =>
+  send("POST", `/api/calls/${callId}/summary/field`, { name, value });
+export const saveSummary = (callId: string, values: Record<string, string>) =>
+  send("POST", `/api/calls/${callId}/summary/save`, { values });
+export const skipSummary = (callId: string) => send("POST", `/api/calls/${callId}/summary/skip`);
 
 // The simulated phone. The backend only offers these in the sandbox.
 export const getSampleCallers = () => send<SampleCaller[]>("GET", "/api/sandbox/callers");

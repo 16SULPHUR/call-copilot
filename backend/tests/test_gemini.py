@@ -14,9 +14,10 @@ from call_copilot.calls.service import Line
 from call_copilot.calls.tables import Speaker
 from call_copilot.config import Settings
 from call_copilot.directory import Customer, RequestKind
-from call_copilot.forms.checks import Suggestion
+from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import INSTRUCTIONS, AiError, Reading, question
+from call_copilot.wrapup import writer
 from tests.test_sandbox import ask
 
 TODAY = date(2026, 12, 23)  # a Wednesday
@@ -155,3 +156,24 @@ def test_the_question_has_what_the_ai_needs(settings: Settings) -> None:
     assert "  - solution: What the customer wants for it (one of: refund, replacement)" in (
         INSTRUCTIONS
     )
+
+
+def test_sums_up_a_call_without_sending_private_details(google: PretendGoogle) -> None:
+    fields = [{"field": "summary", "quote": "", "value": "She wants a visit."}]
+    google.answer_with(json.dumps({"fields": fields}))
+
+    async def start() -> list[Change]:
+        reader = GeminiReader("a-key", "a-model", google.address)
+        try:
+            return await reader.sum_up(Reading(TODAY, None, SAID, None))
+        finally:
+            await reader.close()
+
+    assert asyncio.run(start())[0].value == "She wants a visit."
+    sent = google.received
+    assert sent["store"] is False
+    assert sent["system_instruction"] == writer.INSTRUCTIONS
+    assert "Customer: Saturday" in sent["input"]
+    google.answer_with('{"something": "else"}')
+    with pytest.raises(AiError):
+        asyncio.run(start())

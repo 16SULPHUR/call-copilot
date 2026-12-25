@@ -19,7 +19,7 @@ from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus, Source
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import forget_calls, open_database
+from tests.conftest import forget_calls, open_database, skip_summaries
 from tests.test_calls import ring
 from tests.test_live import LIVE
 
@@ -336,6 +336,7 @@ def test_a_finished_form_stays_finished(settings: Settings, finish: str) -> None
 def test_an_answer_that_comes_after_the_next_call_is_ignored(settings: Settings) -> None:
     async def scenario(calls: CallService, forms: FormService, call: Call) -> None:
         await calls.end(call.id)
+        await skip_summaries()
         newer = await calls.ring(SUNITA)
         with pytest.raises(ConflictError):
             await forms.suggest(call.id, LATE)

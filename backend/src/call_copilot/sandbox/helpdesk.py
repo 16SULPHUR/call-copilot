@@ -27,7 +27,7 @@ class HelpDesk:
         contacts = (
             select(ContactRow)
             .where(ContactRow.customer_id == customer_id)
-            .order_by(ContactRow.happened_on.desc())
+            .order_by(ContactRow.happened_on.desc(), ContactRow.id.desc())
         )
         async with self._database.session() as session:
             return (
@@ -54,3 +54,14 @@ class HelpDesk:
             )
             session.add(row)
             return row.reference
+
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
+        """See `CustomerDirectory.log_contact`."""
+        async with self._database.begin() as session:
+            if not await session.scalar(
+                select(ContactRow.id).where(ContactRow.submission == submission)
+            ):
+                row = ContactRow(
+                    customer_id=customer_id, submission=submission, **contact.model_dump()
+                )
+                session.add(row)

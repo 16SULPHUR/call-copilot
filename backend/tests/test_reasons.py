@@ -14,6 +14,7 @@ from call_copilot.directory import (
     Order,
     OrderItem,
     OrderStatus,
+    Outcome,
     RequestKind,
     RequestStatus,
     ServiceRequest,
@@ -84,6 +85,16 @@ def refund(due: int | None, status: RequestStatus = RequestStatus.OPEN) -> Servi
 def contact(days_ago: int) -> Contact:
     return Contact(
         channel="Phone", summary=f"Called {days_ago} days ago", happened_on=day(-days_ago)
+    )
+
+
+def call(days_ago: int, outcome: Outcome, promise: str | None, due: int | None = None) -> Contact:
+    return contact(days_ago).model_copy(
+        update={
+            "outcome": outcome,
+            "promise": promise,
+            "promise_on": None if due is None else day(due),
+        }
     )
 
 
@@ -178,3 +189,29 @@ def test_problems_come_first_and_the_list_stays_short() -> None:
         Urgency.PROBLEM,
         Urgency.OPEN,
     ]
+
+
+@pytest.mark.parametrize(
+    ("days_ago", "due", "expected"),
+    [
+        (2, -1, ["Our promise is 1 day overdue"]),
+        (2, 0, ["Our promise is due today"]),
+        (2, 3, ["Our promise is due in 3 days"]),
+        (2, None, ["We made a promise 2 days ago"]),
+        (0, None, ["We made a promise today"]),
+        (31, -30, []),  # too long ago
+    ],
+)
+def test_an_open_promise_is_a_reason_to_call(
+    days_ago: int, due: int | None, expected: list[str]
+) -> None:
+    promise = call(days_ago, Outcome.FOLLOW_UP, "Call with a delivery date", due)
+    assert titles(customer(contacts=[promise])) == expected
+
+
+def test_a_promise_is_done_with_once_a_later_call_was_solved() -> None:
+    old, new = call(9, Outcome.FOLLOW_UP, "Send a new lid"), call(8, Outcome.FOLLOW_UP, "Call back")
+    later = call(3, Outcome.CUSTOMER, None)
+    reasons = likely_reasons(customer(contacts=[later, new, old]), TODAY)
+    assert [reason.detail for reason in reasons] == ["Call back"]  # only the newest
+    assert titles(customer(contacts=[call(3, Outcome.SOLVED, None), new, old])) == []

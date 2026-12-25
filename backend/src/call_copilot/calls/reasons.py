@@ -13,10 +13,19 @@ from enum import StrEnum
 
 from pydantic import BaseModel
 
-from call_copilot.directory import Customer, Order, OrderStatus, RequestStatus, ServiceRequest
+from call_copilot.directory import (
+    Contact,
+    Customer,
+    Order,
+    OrderStatus,
+    Outcome,
+    RequestStatus,
+    ServiceRequest,
+)
 
 RECENT_DAYS = 7  # how long a delivery or an earlier contact counts as recent
 WARRANTY_NOTICE_DAYS = 30
+PROMISE_DAYS = 30  # after this, an old promise is no longer why somebody calls
 SHOW_AT_MOST = 4  # staff in the research said that too much on screen hides what matters
 
 
@@ -39,6 +48,7 @@ class Reason(BaseModel):
 
 def likely_reasons(customer: Customer, today: date) -> list[Reason]:
     reasons = [
+        *_open_promise(customer.contacts, today),
         *_late_or_open_requests(customer.requests, today),
         *_late_orders(customer.orders, today),
         *_repeated_contact(customer, today),
@@ -48,6 +58,31 @@ def likely_reasons(customer: Customer, today: date) -> list[Reason]:
     # Reasons that are equally urgent keep the order they have above.
     reasons.sort(key=lambda reason: MOST_URGENT_FIRST.index(reason.urgency))
     return reasons[:SHOW_AT_MOST]
+
+
+def _open_promise(contacts: list[Contact], today: date) -> list[Reason]:
+    """What we promised in an earlier call. Nobody ticks off a promise, so we have to guess.
+
+    The newest promise counts. It is done with once a later call ended as solved.
+    """
+    for contact in contacts:  # newest first
+        age = today - contact.happened_on
+        if contact.outcome is Outcome.SOLVED and not contact.promise:
+            return []
+        if age.days > PROMISE_DAYS:
+            return []
+        if contact.promise is None:
+            continue
+        due, urgency = contact.promise_on, Urgency.OPEN
+        if due is None:
+            title = "We made a promise " + ("today" if age.days == 0 else f"{_days(age)} ago")
+        elif due < today:
+            urgency = Urgency.PROBLEM
+            title = f"Our promise is {_days(today - due)} overdue"
+        else:
+            title = f"Our promise is due {_when(due, today)}"
+        return [Reason(urgency=urgency, title=title, detail=contact.promise)]
+    return []
 
 
 def _late_or_open_requests(requests: list[ServiceRequest], today: date) -> list[Reason]:

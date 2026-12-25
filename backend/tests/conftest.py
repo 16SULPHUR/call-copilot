@@ -8,14 +8,15 @@ from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 
 from call_copilot.app import create_app
 from call_copilot.calls.tables import CallRow
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
 from call_copilot.sandbox import demo_data
-from call_copilot.sandbox.tables import RequestRow
+from call_copilot.sandbox.tables import ContactRow, RequestRow
+from call_copilot.wrapup.tables import SummaryRow, SummaryStatus
 
 # Tests run on real PostgreSQL, in a database of their own, so they catch what a fake would miss.
 TEST_DATABASE_URL = os.environ.get(
@@ -36,17 +37,24 @@ async def open_database() -> AsyncIterator[Database]:
 
 
 async def forget_calls(database: Database) -> None:
-    """Delete every call, and the requests that were filed by approving a form."""
+    """Delete every call, and what was filed by approving a form or saving a summary."""
     async with database.begin() as session:
         await session.execute(delete(CallRow))
-        await session.execute(delete(RequestRow).where(RequestRow.submission.is_not(None)))
+        for table in (RequestRow, ContactRow):
+            await session.execute(delete(table).where(table.submission.is_not(None)))
+
+
+async def skip_summaries() -> None:
+    """For tests about something else, that need a second call after one with a conversation."""
+    async with open_database() as database, database.begin() as session:
+        await session.execute(update(SummaryRow).values(status=SummaryStatus.SKIPPED))
 
 
 @pytest.fixture(scope="session")
 def demo_customers() -> None:
     """Create the tables and demo customers once, for all tests together.
 
-    The only thing tests add to them are requests, and `forget_calls` takes those away again.
+    Tests only add requests and calls to them, and `forget_calls` takes those away again.
     """
     migrate(TEST_DATABASE_URL)
 

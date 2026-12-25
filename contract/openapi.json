@@ -412,6 +412,146 @@
         }
       }
     },
+    "/api/calls/{call_id}/summary/field": {
+      "post": {
+        "summary": "Edit Summary",
+        "operationId": "edit_summary_api_calls__call_id__summary_field_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditedField"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calls/{call_id}/summary/save": {
+      "post": {
+        "summary": "Save Summary",
+        "operationId": "save_summary_api_calls__call_id__summary_save_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishedSummary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calls/{call_id}/summary/skip": {
+      "post": {
+        "summary": "Skip Summary",
+        "operationId": "skip_summary_api_calls__call_id__summary_skip_post",
+        "parameters": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Call Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Call"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sandbox/callers": {
       "get": {
         "summary": "Sample Callers",
@@ -614,6 +754,16 @@
               }
             ]
           },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Summary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ai_problem": {
             "anyOf": [
               {
@@ -640,6 +790,7 @@
           "likely_reasons",
           "transcript",
           "draft",
+          "summary",
           "ai_problem"
         ],
         "title": "Call",
@@ -704,6 +855,39 @@
             "type": "string",
             "format": "date",
             "title": "Happened On"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "promise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promise"
+          },
+          "promise_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promise On"
           }
         },
         "type": "object",
@@ -713,7 +897,7 @@
           "happened_on"
         ],
         "title": "Contact",
-        "description": "An earlier call, email or message."
+        "description": "An earlier call, email or message. The last three are known for calls summed up here."
       },
       "Customer": {
         "properties": {
@@ -1015,6 +1199,24 @@
         ],
         "title": "FieldType"
       },
+      "FinishedSummary": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "title": "FinishedSummary"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1223,6 +1425,17 @@
         ],
         "title": "OrderStatus"
       },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "solved",
+          "follow_up",
+          "customer",
+          "unsolved"
+        ],
+        "title": "Outcome",
+        "description": "How a call ended."
+      },
       "Reason": {
         "properties": {
           "urgency": {
@@ -1389,6 +1602,40 @@
           "order_number"
         ],
         "title": "SpokenOrder"
+      },
+      "Summary": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/SummaryStatus"
+          },
+          "written": {
+            "type": "boolean",
+            "title": "Written"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/DraftField"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "written",
+          "fields"
+        ],
+        "title": "Summary"
+      },
+      "SummaryStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "saved",
+          "skipped"
+        ],
+        "title": "SummaryStatus"
       },
       "Urgency": {
         "type": "string",

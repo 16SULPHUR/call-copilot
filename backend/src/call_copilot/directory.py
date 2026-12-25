@@ -37,6 +37,15 @@ class RequestStatus(StrEnum):
     CLOSED = "closed"
 
 
+class Outcome(StrEnum):
+    """How a call ended."""
+
+    SOLVED = "solved"
+    FOLLOW_UP = "follow_up"  # we still have to do something
+    CUSTOMER = "customer"  # the customer still has to do something, and will get back to us
+    UNSOLVED = "unsolved"  # and nobody will do anything about it for now
+
+
 class CompanyDownError(ConnectionError):
     """The company's system can't answer now. The message is shown to the support person.
 
@@ -101,11 +110,14 @@ class NewRequest(BaseModel):
 
 
 class Contact(Record):
-    """An earlier call, email or message."""
+    """An earlier call, email or message. The last three are known for calls summed up here."""
 
     channel: str
     summary: str
     happened_on: date
+    outcome: Outcome | None = None
+    promise: str | None = None  # what we said we would do
+    promise_on: date | None = None  # the day we promised it for, if we named one
 
 
 class Customer(CustomerMatch):
@@ -143,6 +155,10 @@ class CustomerDirectory(Protocol):
         Asking twice with the same `submission` must not create a second request. It returns the
         reference of the first one.
         """
+        ...
+
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
+        """Add a call to the customer's earlier contact. Here, too, only once per `submission`."""
         ...
 
 

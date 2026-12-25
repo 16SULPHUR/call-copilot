@@ -1,6 +1,7 @@
 """What the screen gets to see of a draft."""
 
 import re
+from collections.abc import Mapping, Sequence
 from datetime import date
 from uuid import UUID
 
@@ -9,8 +10,15 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from call_copilot.directory import Customer, OrderItem, RequestKind, RequestStatus
-from call_copilot.forms.definitions import FORMS, FieldType, Option, options_for, products
-from call_copilot.forms.tables import DraftRow, DraftStatus, Source
+from call_copilot.forms.definitions import (
+    FORMS,
+    Field,
+    FieldType,
+    Option,
+    options_for,
+    products,
+)
+from call_copilot.forms.tables import DraftRow, DraftStatus, FilledField, Source
 
 
 class DraftField(BaseModel):
@@ -57,11 +65,14 @@ async def forget_product(session: AsyncSession, call_id: UUID) -> None:
         draft.fields.pop("product", None)
 
 
-def describe(draft: DraftRow, customer: Customer | None, today: date) -> Draft:
-    fields = []
-    for field in FORMS[draft.kind].fields:
-        filled = draft.fields.get(field.name)
-        fields.append(
+def describe_fields(
+    fields: Sequence[Field], values: Mapping[str, FilledField], customer: Customer | None
+) -> list[DraftField]:
+    """Every field in the order of the form, also those that are still empty."""
+    described = []
+    for field in fields:
+        filled = values.get(field.name)
+        described.append(
             DraftField(
                 name=field.name,
                 label=field.label,
@@ -74,12 +85,16 @@ def describe(draft: DraftRow, customer: Customer | None, today: date) -> Draft:
                 line=filled.line if filled else None,
             )
         )
+    return described
+
+
+def describe(draft: DraftRow, customer: Customer | None, today: date) -> Draft:
     return Draft(
         id=draft.id,
         kind=draft.kind,
         chosen_by=draft.chosen_by,
         status=draft.status,
-        fields=fields,
+        fields=describe_fields(FORMS[draft.kind].fields, draft.fields, customer),
         remarks=_remarks(draft, customer, today) if draft.status is DraftStatus.OPEN else [],
         reference=draft.reference,
     )

@@ -6,16 +6,18 @@ What code can't catch is a wrong reading of words that were really said. That is
 shown with its evidence, and why a person approves.
 """
 
-import unicodedata
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 
 from pydantic import BaseModel
 
-from call_copilot.calls.tables import LineRow
+from call_copilot.calls.tables import LineRow, Speaker
 from call_copilot.directory import Customer, RequestKind
-from call_copilot.forms.definitions import Field, FieldType, Form, options_for, products
+from call_copilot.forms.days import names_day
+from call_copilot.forms.definitions import Field, FieldType, field_named, options_for, products
+from call_copilot.forms.words import words_of
 
 LONGEST_TEXT = 500
 FURTHEST_DAY = timedelta(days=90)
@@ -29,7 +31,7 @@ class Change(BaseModel):
     """What the AI proposes for one field."""
 
     field: str
-    quote: str  # the words that support it
+    quote: str = ""  # the words that support it. Only a summary may do without
     value: str | None  # None: the customer took it back, so empty the field
 
 
@@ -44,8 +46,8 @@ class Suggestion(BaseModel):
 class CheckedChange:
     name: str
     value: str | None
-    quote: str
-    line: int
+    quote: str | None
+    line: int | None
 
 
 def tidy(field: Field, value: str, customer: Customer | None, today: date) -> str:
@@ -76,7 +78,7 @@ def tidy(field: Field, value: str, customer: Customer | None, today: date) -> st
 
 def check_changes(
     changes: Iterable[Change],
-    form: Form,
+    fields: Sequence[Field],
     customer: Customer | None,
     lines: Sequence[LineRow],
     today: date,
@@ -84,24 +86,52 @@ def check_changes(
     """Sorts the AI's proposals into what can be used, and why the rest can't."""
     usable, dropped = [], []
     for change in changes:
-        field = form.field(change.field)
+        field = field_named(fields, change.field)
         if field is None:
             dropped.append(f"{change.field}: not in this form")
             continue
-        line = find_quote(change.quote, lines)
-        if line is None:
+        line = find_quote(change.quote, lines, field.said_by) if field.needs_quote else None
+        if line is None and field.needs_quote:
             dropped.append(f"{field.name}: nobody said that")
             continue
         proposed = change.value
         if proposed and field.type is FieldType.PRODUCT:
             proposed = _full_product(proposed, customer)
+        if proposed and field.type is FieldType.TEXT:
+            proposed = with_dates(proposed, today)
         try:
             value = tidy(field, proposed, customer, today) if proposed else None
         except BadValueError:
             dropped.append(f"{field.name}: value not allowed")
             continue
-        usable.append(CheckedChange(field.name, value, change.quote.strip(), line.number))
+        if value and line and field.type is FieldType.DATE:
+            # The answer to "Shall we call tomorrow?" may only be "After two". So the line before
+            # may name the day as well.
+            nearby = [near.text for near in lines if line.number - 1 <= near.number <= line.number]
+            if not any(names_day(text, date.fromisoformat(value), today) for text in nearby):
+                dropped.append(f"{field.name}: nobody named that day")
+                continue
+        quote = change.quote.strip() if line else None
+        usable.append(CheckedChange(field.name, value, quote, line.number if line else None))
     return usable, dropped
+
+
+def with_dates(text: str, today: date) -> str:
+    """Turns "We call tomorrow" into "We call on 16 January".
+
+    People read this text days later, and then "tomorrow" is another day. The AI is asked to write
+    dates, but it often forgets. Finding these three words is easy, so our code does it.
+    """
+    away = {"yesterday": -1, "today": 0, "tomorrow": 1}
+
+    def replace(found: re.Match[str]) -> str:
+        day = today + timedelta(days=away[found["word"].lower()])
+        # "by tomorrow" becomes "by 16 January", but a bare "tomorrow" needs a word in front.
+        before = found["before"] or ("On " if found["word"][0].isupper() else "on ")
+        return f"{before}{day.day} {day:%B}"
+
+    maybe = r"(?P<before>\b(?:by|for|from|until|till|before|after|on|of|since) )?"
+    return re.sub(maybe + r"\b(?P<word>yesterday|today|tomorrow)\b", replace, text, flags=re.I)
 
 
 def _full_product(value: str, customer: Customer | None) -> str:
@@ -112,27 +142,27 @@ def _full_product(value: str, customer: Customer | None) -> str:
     matches = [
         full
         for full, (_, item) in products(customer).items()
-        if _words(item.title) == _words(value)
+        if words_of(item.title) == words_of(value)
     ]
     return matches[0] if len(matches) == 1 else value
 
 
-def find_quote(quote: str, lines: Sequence[LineRow]) -> LineRow | None:
-    """The last line that contains these words. Capitals and punctuation may differ, words not."""
-    words = _words(quote)
+def find_quote(
+    quote: str, lines: Sequence[LineRow], said_by: Speaker | None = None
+) -> LineRow | None:
+    """The last line that contains these words. Capitals and punctuation may differ, words not.
+
+    With `said_by`, only that person's lines count.
+    """
+    words = words_of(quote)
     if not words:
         return None
     # The spaces around both make sure that whole words match: "kal" is not in "nikal".
     return next(
-        (line for line in reversed(lines) if f" {words} " in f" {_words(line.text)} "), None
+        (
+            line
+            for line in reversed(lines)
+            if said_by in (None, line.speaker) and f" {words} " in f" {words_of(line.text)} "
+        ),
+        None,
     )
-
-
-def _words(text: str) -> str:
-    """Only the words, with one space between them. Works for Hindi letters as well.
-
-    The usual pattern for a word, \\w+, drops the vowel signs of Hindi: "नहीं" would become "नह".
-    So keep every letter (L), mark (M) and number (N), and turn anything else into a space.
-    """
-    letters = (c if unicodedata.category(c)[0] in "LMN" else " " for c in text.casefold())
-    return " ".join("".join(letters).split())

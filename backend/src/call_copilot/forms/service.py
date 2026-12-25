@@ -19,6 +19,7 @@ from call_copilot.forms.checks import BadValueError, Suggestion, check_changes, 
 from call_copilot.forms.definitions import FORMS
 from call_copilot.forms.drafts import newest_draft, open_draft
 from call_copilot.forms.filing import to_request
+from call_copilot.forms.filling import fill, fill_from_ai
 from call_copilot.forms.tables import DraftFieldRow, DraftRow, DraftStatus, Source
 
 log = logging.getLogger(__name__)
@@ -62,7 +63,7 @@ class FormService:
             if value:
                 customer = await self._customer(call)
                 value = tidy(field, value, customer, self._settings.today())
-            _fill(draft, name, value or None, Source.PERSON)
+            fill(draft.fields, DraftFieldRow, name, value or None, Source.PERSON)
         return await self._calls.announce(call_id)
 
     async def approve(self, call_id: UUID, kind: RequestKind, values: dict[str, str]) -> Call:
@@ -94,7 +95,13 @@ class FormService:
             for field in form.fields:
                 saved = draft.fields.get(field.name)
                 if checked.get(field.name) != (saved.value if saved else None):
-                    _fill(draft, field.name, checked.get(field.name), Source.PERSON)
+                    fill(
+                        draft.fields,
+                        DraftFieldRow,
+                        field.name,
+                        checked.get(field.name),
+                        Source.PERSON,
+                    )
 
             # The company's system is not ours, so this can't be undone together with our own
             # changes. If we crash right after it, the person will click again. The draft's id lets
@@ -150,7 +157,7 @@ class FormService:
             said = select(LineRow).where(LineRow.call_id == call_id).order_by(LineRow.number)
             usable, dropped = check_changes(
                 suggestion.changes,
-                FORMS[draft.kind],
+                FORMS[draft.kind].fields,
                 await self._customer(call),
                 list(await session.scalars(said)),
                 self._settings.today(),
@@ -159,10 +166,7 @@ class FormService:
             # has to be discarded before the next call can come in.
             if is_new and usable:
                 session.add(draft)
-            for change in usable:
-                filled = draft.fields.get(change.name)
-                if filled is None or filled.source is Source.AI:
-                    _fill(draft, change.name, change.value, Source.AI, change.quote, change.line)
+            fill_from_ai(draft.fields, DraftFieldRow, usable)
         # Field names and reasons only. What people said stays out of the log.
         log.info("call %s: AI filled %s", call_id, ", ".join(c.name for c in usable) or "nothing")
         if dropped:
@@ -211,20 +215,3 @@ def _change_kind(draft: DraftRow, kind: RequestKind) -> None:
     for name in list(draft.fields):
         if FORMS[kind].field(name) is None:
             del draft.fields[name]
-
-
-def _fill(
-    draft: DraftRow,
-    name: str,
-    value: str | None,
-    source: Source,
-    quote: str | None = None,
-    line: int | None = None,
-) -> None:
-    if value is None and source is Source.AI:
-        draft.fields.pop(name, None)  # back to a field nobody touched
-        return
-    row = draft.fields.get(name)
-    if row is None:
-        row = draft.fields[name] = DraftFieldRow(name=name)
-    row.value, row.source, row.quote, row.line = value, source, quote, line

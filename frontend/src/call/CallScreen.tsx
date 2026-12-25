@@ -3,8 +3,10 @@
 // Nothing about the call is worked out or remembered here. The backend sends the complete call, and
 // this draws it.
 
+import { useState } from "react";
 import type { Call, Customer } from "../api/backend.ts";
 import { FormPanel } from "../form/FormPanel.tsx";
+import { SummaryPanel } from "../wrapup/SummaryPanel.tsx";
 import { CallHeader } from "./CallHeader.tsx";
 import { FindByOrder } from "./FindByOrder.tsx";
 import { History } from "./History.tsx";
@@ -13,12 +15,21 @@ import { SharedNumber } from "./SharedNumber.tsx";
 import { Transcript } from "./Transcript.tsx";
 
 export function CallScreen({ call }: { call: Call }) {
+  // A form you are working on stays on top when the call ends. In every other case the summary goes
+  // first, and then it never gives up that place. The AI may open a form just after the call, and
+  // if that pushed the summary down, a click on Skip could land on the form's Discard.
+  const [summaryFirst, setSummaryFirst] = useState(false);
+  if (!summaryFirst && call.summary && !formOpen(call)) setSummaryFirst(true);
   return (
     <>
       <CallHeader call={call} />
       <div className="columns">
         <div className="left">
-          <FormPanel call={call} />
+          <div className="work">
+            {!summaryFirst && <FormPanel call={call} />}
+            <SummaryPanel call={call} />
+            {summaryFirst && <FormPanel call={call} />}
+          </div>
           <div className="details">
             {call.customer ? (
               <KnownCaller call={call} customer={call.customer} />
@@ -33,8 +44,11 @@ export function CallScreen({ call }: { call: Call }) {
   );
 }
 
-/** After hanging up, who called only still matters if there is a form to finish. */
-const canPickCustomer = (call: Call) => call.status !== "ended" || call.draft?.status === "open";
+const formOpen = (call: Call) => call.draft?.status === "open";
+
+/** After hanging up, who called only still matters if there is something left to finish. */
+const canPickCustomer = (call: Call) =>
+  call.status !== "ended" || formOpen(call) || call.summary?.status === "open";
 
 function KnownCaller({ call, customer }: { call: Call; customer: Customer }) {
   const others = call.same_number.filter((person) => person.id !== customer.id);

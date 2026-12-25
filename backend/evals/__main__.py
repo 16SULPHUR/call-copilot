@@ -5,6 +5,7 @@ From the backend folder:
 uv run python -m evals                               the model from your settings
 uv run python -m evals --model gemini-3.8-flash      another one
 uv run python -m evals --quick                       one question per call, for a first impression
+uv run python -m evals --summaries                   the summaries instead of the forms
 
 How: each call in calls.py goes through the same code as a real one. After every line of the
 customer the AI is asked, and its answer goes through our checks into a form. So this measures what
@@ -20,6 +21,7 @@ import argparse
 import asyncio
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import date
 from uuid import UUID
 
@@ -28,13 +30,15 @@ from call_copilot.calls.tables import Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import Database, migrate
-from call_copilot.directory import Customer, CustomerMatch, NewRequest
+from call_copilot.directory import Contact, Customer, CustomerMatch, NewRequest
 from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import AiError, FormReader, Reading
 from call_copilot.forms.service import FormService
 from call_copilot.forms.tables import DraftStatus
+from call_copilot.wrapup.service import SummaryService
 from evals.calls import CASES, TODAY, Case
 from evals.score import Result, compare, report
+from evals.summaries import SummaryResult, compare_summary, report_summaries
 from tests.conftest import TEST_DATABASE_URL, forget_calls, open_database
 
 TRIES = 6
@@ -63,6 +67,9 @@ class OneCustomer:
     async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
         raise NotImplementedError("Nothing is approved during an exam.")
 
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
+        raise NotImplementedError("Nothing is saved during an exam.")
+
 
 class Examiner:
     def __init__(self, reader: FormReader, settings: Settings, quick: bool) -> None:
@@ -87,12 +94,32 @@ class Examiner:
         assert final.draft is None or final.draft.status is DraftStatus.OPEN  # noqa: S101
         return compare(case, final.draft)
 
+    async def take_summary(self, database: Database, case: Case) -> SummaryResult:
+        """Play the call to its end, let the AI sum it up, and compare."""
+        await forget_calls(database)
+        directory = OneCustomer(case.customer)
+        calls = CallService(database, directory, LiveUpdates(), self._settings)
+        summaries = SummaryService(database, calls, directory, self._settings)
+        call = await calls.answer((await calls.ring("9000000000")).id)
+        for line in case.said:
+            await calls.hear(call.id, line.speaker, line.text)
+        call = await calls.end(call.id)
+        await summaries.write(call.id, await self._patiently(self._reader.sum_up, call))
+        final = await calls.current()
+        return compare_summary(case.name, final.summary if final else None)
+
     async def _ask(self, forms: FormService, call: Call) -> None:
+        await forms.suggest(call.id, await self._patiently(self._reader.read, call))
+
+    async def _patiently[Reply](
+        self, ask: Callable[[Reading], Awaitable[Reply]], call: Call
+    ) -> Reply:
+        """Ask the AI, and ask again if it is too busy to answer."""
         reading = Reading(TODAY, call.customer, call.transcript, call.draft)
         for attempt in range(TRIES):
             started = time.perf_counter()
             try:
-                suggestion = await self._reader.read(reading)
+                reply = await ask(reading)
             except AiError as error:
                 # A long wait means the limit for today is used up.
                 if attempt == TRIES - 1 or error.wait_seconds > 120:
@@ -103,20 +130,36 @@ class Examiner:
                 await asyncio.sleep(wait)
                 continue
             self.seconds.append(time.perf_counter() - started)
-            await forms.suggest(call.id, suggestion)
             await asyncio.sleep(self._settings.ai_pause)
-            return
+            return reply
+        raise AssertionError("The loop above always ends in a reply or an error.")
 
 
 async def exam(
     reader: FormReader, settings: Settings, cases: list[Case], quick: bool
 ) -> list[Result]:
     examiner = Examiner(reader, settings, quick)
-    results: list[Result] = []
+    return await _all(examiner, examiner.take, reader, cases)
+
+
+async def summary_exam(
+    reader: FormReader, settings: Settings, cases: list[Case]
+) -> list[SummaryResult]:
+    examiner = Examiner(reader, settings, quick=True)
+    return await _all(examiner, examiner.take_summary, reader, cases)
+
+
+async def _all[R: (Result, SummaryResult)](
+    examiner: Examiner,
+    take: Callable[[Database, Case], Awaitable[R]],
+    reader: FormReader,
+    cases: list[Case],
+) -> list[R]:
+    results: list[R] = []
     async with open_database() as database:
         try:
             for case in cases:
-                results.append(await examiner.take(database, case))
+                results.append(await take(database, case))
                 print(f"  {case.name}: {len(results[-1].mistakes) or 'no'} mistakes")
         except AiError as error:
             print(f"Stopped after {len(results)} of {len(cases)} calls: {error.cause}. {error}")
@@ -133,6 +176,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m evals")
     parser.add_argument("--model", help="the model to test, instead of the one in your settings")
     parser.add_argument("--quick", action="store_true", help="ask only once, after the last line")
+    parser.add_argument("--summaries", action="store_true", help="test the call summaries")
     parser.add_argument("--only", default="", help="only calls with this text in their name")
     chosen = parser.parse_args()
 
@@ -145,10 +189,14 @@ def main() -> None:
     # Also show what our own checks drop. That's how we found out that the AI had named the right
     # product, but without its order number, and that we were throwing the answer away.
     logging.basicConfig(format="    %(message)s")
-    logging.getLogger("call_copilot.forms.service").setLevel(logging.INFO)
+    for name in ("forms", "wrapup"):
+        logging.getLogger(f"call_copilot.{name}.service").setLevel(logging.INFO)
     print(f"{model}, {len(cases)} calls")
     reader = GeminiReader(settings.gemini_api_key.get_secret_value(), model)
-    print(report(asyncio.run(exam(reader, settings, cases, chosen.quick))))
+    if chosen.summaries:
+        print(report_summaries(asyncio.run(summary_exam(reader, settings, cases))))
+    else:
+        print(report(asyncio.run(exam(reader, settings, cases, chosen.quick))))
 
 
 if __name__ == "__main__":

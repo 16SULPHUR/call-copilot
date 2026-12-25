@@ -60,15 +60,14 @@ class DraftRow(Table):
     )
 
 
-class DraftFieldRow(Table):
-    """One field somebody filled in. A field nobody touched has no row."""
+class FilledField(Table):
+    """One field somebody filled in. A field nobody touched has no row.
 
-    __tablename__ = "draft_fields"
-    __table_args__ = ({"schema": "copilot"},)
+    Not a table itself. Forms and summaries each have their own table with these columns.
+    """
 
-    draft_id: Mapped[UUID] = mapped_column(
-        ForeignKey("copilot.drafts.id", ondelete="CASCADE"), primary_key=True
-    )
+    __abstract__ = True
+
     name: Mapped[str] = mapped_column(String(40), primary_key=True)
     # None means a person emptied the field on purpose. The row stays, so the AI knows to leave it.
     value: Mapped[str | None] = mapped_column(Text)
@@ -76,3 +75,12 @@ class DraftFieldRow(Table):
     # The evidence, only for what the AI filled in: the words, and the transcript line they are in.
     quote: Mapped[str | None] = mapped_column(Text)
     line: Mapped[int | None]
+
+
+class DraftFieldRow(FilledField):
+    __tablename__ = "draft_fields"
+    __table_args__ = ({"schema": "copilot"},)
+
+    draft_id: Mapped[UUID] = mapped_column(
+        ForeignKey("copilot.drafts.id", ondelete="CASCADE"), primary_key=True
+    )

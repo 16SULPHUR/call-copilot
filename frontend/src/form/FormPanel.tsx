@@ -6,14 +6,12 @@ import {
   type Call,
   chooseForm,
   type Draft,
-  type DraftField,
   discardForm,
+  editField,
   type RequestKind,
 } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
-import { SPEAKERS } from "../call/Transcript.tsx";
-import { duration } from "../format.ts";
-import { FieldInput } from "./FieldInput.tsx";
+import { Fields, onScreen } from "./Fields.tsx";
 
 const TITLES: Record<RequestKind, string> = {
   return: "Return",
@@ -41,7 +39,7 @@ function NoForm({ call }: { call: Call }) {
         </p>
       )}
       {draft?.status === "discarded" && <p>Discarded. Nothing was saved.</p>}
-      {!draft && call.ai_problem && <p className="warning">{call.ai_problem}</p>}
+      {!draft && call.ai_problem && call.status !== "ended" && <p className="warning">{call.ai_problem}</p>}
       <p className="small">
         {draft
           ? "Start another one:"
@@ -70,10 +68,7 @@ function OpenForm({ call, draft }: { call: Call; draft: Draft }) {
   const { busy, problem, run } = useAction();
 
   function approve(event: MouseEvent<HTMLButtonElement>) {
-    // Read the values from the inputs themselves, so what gets saved is exactly what is on the
-    // screen, even if an update from the AI is on its way at this very moment.
-    const inputs = new FormData(event.currentTarget.form ?? undefined);
-    const values = Object.fromEntries(inputs) as Record<string, string>;
+    const values = onScreen(event.currentTarget);
     void run(() => approveForm(call.id, draft.kind, values));
   }
 
@@ -112,28 +107,11 @@ function OpenForm({ call, draft }: { call: Call; draft: Draft }) {
           {remark}
         </p>
       ))}
-      <div className="fields">
-        {draft.fields.map((field) => (
-          <FieldInput
-            // React keeps an input, and what is typed in it, for as long as its key stays the same.
-            // So notes survive a change to another form. The product must not survive a change to
-            // another customer, because they never bought it.
-            key={field.type === "product" ? `product of ${call.customer?.id}` : field.name}
-            callId={call.id}
-            field={field}
-            evidence={evidence(call, field)}
-            nothingToPick={call.customer ? "No products" : "Pick the customer first"}
-          />
-        ))}
-      </div>
+      <Fields
+        call={call}
+        fields={draft.fields}
+        save={(name, value) => editField(call.id, name, value)}
+      />
     </form>
   );
-}
-
-/** Where a value comes from: the words the AI heard, or you. */
-function evidence(call: Call, field: DraftField): string | null {
-  if (field.source === "person") return field.value ? "Filled in by you" : "Emptied by you";
-  const line = call.transcript.find(({ number }) => number === field.line);
-  if (!line || !call.answered_at) return null;
-  return `“${field.quote}” · ${SPEAKERS[line.speaker]}, ${duration(call.answered_at, line.said_at)}`;
 }

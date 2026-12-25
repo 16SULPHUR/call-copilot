@@ -351,10 +351,16 @@ main {
   overflow-y: auto;
 }
 
+/* What there is to do: the form, and after the call the summary. */
+.work,
 .details {
   display: grid;
   align-content: start;
   gap: 1.25rem;
+}
+
+.work:empty {
+  display: none;
 }
 
 .panel.transcript {
@@ -429,6 +435,11 @@ main {
   gap: 0.75rem;
 }
 
+.form-top h2 {
+  flex: 1;
+  align-self: center;
+}
+
 .form-top select {
   flex: 1 1 10rem;
   font-weight: 600;
@@ -501,10 +512,7 @@ summary {
     overflow-y: auto;
   }
 
-  .panel.form {
-    align-self: start;
-  }
-
+  .work,
   .details {
     margin: -0.375rem;
     padding: 0.375rem;

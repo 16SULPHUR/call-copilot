@@ -18,6 +18,7 @@ from call_copilot.calls import phone
 from call_copilot.config import Settings
 from call_copilot.directory import (
     CompanyDownError,
+    Contact,
     Customer,
     CustomerMatch,
     NewRequest,
@@ -161,6 +162,9 @@ class ShopifyDirectory:
 
     async def file_request(self, customer_id: int, request: NewRequest, submission: UUID) -> str:
         return await self._help_desk.file_request(customer_id, request, submission)
+
+    async def log_contact(self, customer_id: int, contact: Contact, submission: UUID) -> None:
+        await self._help_desk.log_contact(customer_id, contact, submission)
 
     def _order(self, order: dict[str, Any]) -> Order:
         extra = _extra(order)

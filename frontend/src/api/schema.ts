@@ -177,6 +177,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/calls/{call_id}/summary/field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Edit Summary */
+        post: operations["edit_summary_api_calls__call_id__summary_field_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/summary/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save Summary */
+        post: operations["save_summary_api_calls__call_id__summary_save_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calls/{call_id}/summary/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Summary */
+        post: operations["skip_summary_api_calls__call_id__summary_skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sandbox/callers": {
         parameters: {
             query?: never;
@@ -270,6 +321,7 @@ export interface components {
             /** Transcript */
             transcript: components["schemas"]["Line"][];
             draft: components["schemas"]["Draft"] | null;
+            summary: components["schemas"]["Summary"] | null;
             /** Ai Problem */
             ai_problem: string | null;
         };
@@ -295,7 +347,7 @@ export interface components {
         };
         /**
          * Contact
-         * @description An earlier call, email or message.
+         * @description An earlier call, email or message. The last three are known for calls summed up here.
          */
         Contact: {
             /** Channel */
@@ -307,6 +359,11 @@ export interface components {
              * Format: date
              */
             happened_on: string;
+            outcome?: components["schemas"]["Outcome"] | null;
+            /** Promise */
+            promise?: string | null;
+            /** Promise On */
+            promise_on?: string | null;
         };
         /**
          * Customer
@@ -409,6 +466,13 @@ export interface components {
          * @enum {string}
          */
         FieldType: "product" | "choice" | "date" | "time" | "text";
+        /** FinishedSummary */
+        FinishedSummary: {
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -487,6 +551,12 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "placed" | "shipped" | "delivered" | "returned" | "cancelled";
+        /**
+         * Outcome
+         * @description How a call ended.
+         * @enum {string}
+         */
+        Outcome: "solved" | "follow_up" | "customer" | "unsolved";
         /** Reason */
         Reason: {
             urgency: components["schemas"]["Urgency"];
@@ -556,6 +626,19 @@ export interface components {
             /** Order Number */
             order_number: string;
         };
+        /** Summary */
+        Summary: {
+            status: components["schemas"]["SummaryStatus"];
+            /** Written */
+            written: boolean;
+            /** Fields */
+            fields: components["schemas"]["DraftField"][];
+        };
+        /**
+         * SummaryStatus
+         * @enum {string}
+         */
+        SummaryStatus: "open" | "saved" | "skipped";
         /**
          * Urgency
          * @description Listed from most to least urgent. The sorting below relies on this order.
@@ -862,6 +945,107 @@ export interface operations {
         };
     };
     discard_api_calls__call_id__form_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_summary_api_calls__call_id__summary_field_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditedField"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_summary_api_calls__call_id__summary_save_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                call_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishedSummary"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Call"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_summary_api_calls__call_id__summary_skip_post: {
         parameters: {
             query?: never;
             header?: never;

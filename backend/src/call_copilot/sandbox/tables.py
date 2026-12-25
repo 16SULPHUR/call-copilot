@@ -12,7 +12,7 @@ from sqlalchemy import BigInteger, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from call_copilot.database import Table, choice
-from call_copilot.directory import OrderStatus, RequestKind, RequestStatus
+from call_copilot.directory import OrderStatus, Outcome, RequestKind, RequestStatus
 
 
 class CompanyTable(Table):
@@ -94,3 +94,8 @@ class ContactRow(CompanyTable):
     channel: Mapped[str] = mapped_column(String(40))
     summary: Mapped[str] = mapped_column(Text)
     happened_on: Mapped[date]
+    # Only known for calls that were summed up in the copilot.
+    outcome: Mapped[Outcome | None] = mapped_column(choice(Outcome, "outcome"))
+    promise: Mapped[str | None] = mapped_column(Text)
+    promise_on: Mapped[date | None]
+    submission: Mapped[UUID | None] = mapped_column(unique=True)  # as in RequestRow

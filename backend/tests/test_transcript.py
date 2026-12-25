@@ -13,7 +13,7 @@ from call_copilot.calls.tables import CallRow, LineRow, Speaker
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.sandbox.directory import SandboxDirectory
-from tests.conftest import forget_calls, open_database
+from tests.conftest import forget_calls, open_database, skip_summaries
 
 SUNITA = "9000000001"
 
@@ -57,6 +57,7 @@ def test_lines_are_kept_in_the_order_they_were_said(settings: Settings) -> None:
         ]
         ended = await calls.end(call.id)
         assert len(ended.transcript) == 2  # still there to read after hanging up
+        await skip_summaries()
         assert (await calls.ring(SUNITA)).transcript == []  # and the next call starts empty
 
     run(settings, scenario)

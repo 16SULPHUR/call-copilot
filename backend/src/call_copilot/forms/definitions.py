@@ -5,11 +5,13 @@ per field, the AI is told what each field means, our checks know what is allowed
 draws the inputs. Adding a field here is enough to add it everywhere.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
 from pydantic import BaseModel
 
+from call_copilot.calls.tables import Speaker
 from call_copilot.directory import Customer, Order, OrderItem, RequestKind
 
 
@@ -34,6 +36,14 @@ class Field:
     meaning: str  # tells the AI what belongs here
     required: bool = False
     options: tuple[Option, ...] = ()
+    # The AI must quote the words that support its value. If `said_by` is set, only words of that
+    # person count.
+    needs_quote: bool = True
+    said_by: Speaker | None = None
+
+
+def field_named(fields: Sequence[Field], name: str) -> Field | None:
+    return next((field for field in fields if field.name == name), None)
 
 
 @dataclass(frozen=True)
@@ -43,10 +53,10 @@ class Form:
     fields: tuple[Field, ...]
 
     def field(self, name: str) -> Field | None:
-        return next((field for field in self.fields if field.name == name), None)
+        return field_named(self.fields, name)
 
 
-def _options(**labels: str) -> tuple[Option, ...]:
+def options(**labels: str) -> tuple[Option, ...]:
     return tuple(Option(value=value, label=label) for value, label in labels.items())
 
 
@@ -91,7 +101,7 @@ FORMS: dict[RequestKind, Form] = {
                     FieldType.CHOICE,
                     "Why it goes back",
                     required=True,
-                    options=_options(
+                    options=options(
                         defective="Defective",
                         damaged="Arrived damaged",
                         wrong_item="Wrong item",
@@ -106,7 +116,7 @@ FORMS: dict[RequestKind, Form] = {
                     FieldType.CHOICE,
                     "What the customer wants for it",
                     required=True,
-                    options=_options(refund="Refund", replacement="Replacement"),
+                    options=options(refund="Refund", replacement="Replacement"),
                 ),
                 *_call_back(required=False),
                 _NOTES,
@@ -124,7 +134,7 @@ FORMS: dict[RequestKind, Form] = {
                     FieldType.CHOICE,
                     "What the technician comes to do",
                     required=True,
-                    options=_options(repair="Repair", installation="Installation"),
+                    options=options(repair="Repair", installation="Installation"),
                 ),
                 Field("problem", "Problem", FieldType.TEXT, "What is wrong with the product"),
                 Field("visit_on", "Visit on", FieldType.DATE, "The day that suits the customer"),
@@ -142,7 +152,7 @@ FORMS: dict[RequestKind, Form] = {
                     FieldType.CHOICE,
                     "What the complaint is about",
                     required=True,
-                    options=_options(
+                    options=options(
                         late_delivery="Late delivery",
                         late_refund="Late refund",
                         product="Product quality",

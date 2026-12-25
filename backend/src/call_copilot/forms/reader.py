@@ -12,7 +12,7 @@ from typing import Any, Protocol
 from call_copilot.calls.service import Line
 from call_copilot.calls.tables import Speaker
 from call_copilot.directory import Customer, RequestStatus
-from call_copilot.forms.checks import Suggestion
+from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.definitions import FORMS, Field, FieldType, products
 from call_copilot.forms.drafts import Draft
 from call_copilot.forms.tables import Source
@@ -29,10 +29,14 @@ class Reading:
 
 
 class FormReader(Protocol):
-    """An AI that reads a conversation and proposes what to fill in."""
+    """An AI that reads a conversation, and proposes what to fill in or how to sum it up."""
 
     async def read(self, reading: Reading) -> Suggestion:
         """Raises `AiError` when no usable answer came back."""
+        ...
+
+    async def sum_up(self, reading: Reading) -> list[Change]:
+        """Write the summary of a call that has ended. See wrapup/writer.py."""
         ...
 
     async def close(self) -> None: ...
@@ -50,7 +54,7 @@ class AiError(Exception):
 # ---------- The instructions: the same for every call ----------
 
 
-def _explain_field(field: Field) -> str:
+def explain_field(field: Field) -> str:
     match field.type:
         case FieldType.CHOICE:
             kind = "one of: " + ", ".join(option.value for option in field.options)
@@ -67,7 +71,7 @@ def _explain_field(field: Field) -> str:
 
 def _explain_forms() -> str:
     return "\n".join(
-        "\n".join([f"- {form.kind}: {form.use_when}", *map(_explain_field, form.fields)])
+        "\n".join([f"- {form.kind}: {form.use_when}", *map(explain_field, form.fields)])
         for form in FORMS.values()
     )
 
@@ -123,16 +127,16 @@ def question(reading: Reading) -> str:
     return "\n\n".join(
         f"# {title}\n{text}"
         for title, text in (
-            ("Calendar", _calendar(reading.today)),
+            ("Calendar", calendar(reading.today)),
             ("Products this customer bought", _products(reading.customer)),
             ("Requests that are still open", _open_requests(reading.customer)),
             ("The form so far", _form_so_far(reading.draft)),
-            ("The conversation so far", _conversation(reading.transcript)),
+            ("The conversation so far", conversation(reading.transcript)),
         )
     )
 
 
-def _calendar(today: date) -> str:
+def calendar(today: date) -> str:
     # AI models are weak at calculating dates but good at looking things up. So "Saturday" becomes a
     # matter of finding the right line.
     names = {0: " (today)", 1: " (tomorrow)", 2: " (the day after tomorrow)"}
@@ -172,7 +176,7 @@ def _form_so_far(draft: Draft | None) -> str:
     return "\n".join(lines)
 
 
-def _conversation(transcript: list[Line]) -> str:
+def conversation(transcript: list[Line]) -> str:
     names = {Speaker.CUSTOMER: "Customer", Speaker.SUPPORT: "Support person"}
     return "\n".join(f"{names[line.speaker]}: {line.text}" for line in transcript)
 

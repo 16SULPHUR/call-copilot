@@ -25,6 +25,7 @@ from call_copilot.sandbox import player
 from call_copilot.sandbox.demo_data import SAMPLE_CALLERS
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.sample_calls import SAMPLE_CALLS, script
+from tests.conftest import skip_summaries
 from tests.test_calls import ring
 from tests.test_live import LIVE
 from tests.test_transcript import answered_call, run
@@ -107,6 +108,7 @@ def test_hanging_up_in_the_middle_of_a_line(
         async def hang_up_during_line_3(call_id: UUID, speaker: Speaker, text: str) -> Call:
             if call_id == first.id and text == SAMPLE_CALLS[SUNITA][2].text:
                 assert len((await calls.end(call_id)).transcript) == 2
+                await skip_summaries()
                 await answered_call(calls)  # and she calls again at once
             return await hear(call_id, speaker, text)
 

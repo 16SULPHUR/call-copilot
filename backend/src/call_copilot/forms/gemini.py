@@ -4,13 +4,14 @@ To use another AI, write another class with the same methods, and choose it in a
 """
 
 import re
-from typing import cast
+from collections.abc import Callable
+from typing import Any, cast
 
 from google import genai
 from google.genai import types
 from google.genai.interactions import Interaction
 
-from call_copilot.forms.checks import Suggestion
+from call_copilot.forms.checks import Change, Suggestion
 from call_copilot.forms.reader import (
     ANSWER_SHAPE,
     INSTRUCTIONS,
@@ -19,6 +20,7 @@ from call_copilot.forms.reader import (
     question,
     understand,
 )
+from call_copilot.wrapup import writer
 
 TIMEOUT_SECONDS = 20
 WAIT_WHEN_LIMITED = 30  # used if Gemini doesn't say how long to wait
@@ -42,15 +44,29 @@ class GeminiReader:
         ).aio
 
     async def read(self, reading: Reading) -> Suggestion:
+        return await self._ask(INSTRUCTIONS, question(reading), ANSWER_SHAPE, understand)
+
+    async def sum_up(self, reading: Reading) -> list[Change]:
+        return await self._ask(
+            writer.INSTRUCTIONS, writer.question(reading), writer.ANSWER_SHAPE, writer.understand
+        )
+
+    async def _ask[Answer](
+        self,
+        instructions: str,
+        question: str,
+        shape: dict[str, Any],
+        understand: Callable[[str], Answer],
+    ) -> Answer:
         try:
             reply = await self._client.interactions.create(
                 model=self._model,
-                system_instruction=INSTRUCTIONS,
-                input=question(reading),
+                system_instruction=instructions,
+                input=question,
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
-                    "schema": ANSWER_SHAPE,
+                    "schema": shape,
                 },
                 generation_config={"thinking_level": "low"},
                 store=False,  # otherwise Google keeps the conversation, to continue it later
@@ -71,7 +87,7 @@ class GeminiReader:
         await self._client.aclose()
 
 
-NOT_ANSWERING = "The AI isn't answering, so fill in the form yourself for now. It keeps trying."
+NOT_ANSWERING = "The AI isn't answering, so fill things in yourself for now. It keeps trying."
 
 
 def _explain(error: Exception) -> AiError:
@@ -81,7 +97,7 @@ def _explain(error: Exception) -> AiError:
         # Google's advice looks like "retryDelay": "21s".
         advice = re.search(r"retryDelay\W+(\d+)", str(error))
         wait = float(advice[1]) if advice else WAIT_WHEN_LIMITED
-        message = "The AI has reached its limit, so fill in the form yourself for now."
+        message = "The AI has reached its limit, so fill things in yourself for now."
         return AiError(message, cause, wait)
     if code in (400, 401, 403, 404):
         message = "Gemini refuses our key or model. Check both in backend/.env, then restart."

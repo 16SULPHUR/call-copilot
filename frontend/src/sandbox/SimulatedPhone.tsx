@@ -16,8 +16,9 @@ type Props = {
 
 export function SimulatedPhone({ call, canTalk }: Props) {
   const onCall = call !== null && call.status !== "ended";
-  // The backend refuses a new call until the last one's form is dealt with. Say so up front.
+  // The backend refuses a new call until the last one is dealt with. Say so up front.
   const formOpen = call?.draft?.status === "open";
+  const summaryOpen = call?.summary?.status === "open";
   const [callers, setCallers] = useState<SampleCaller[]>([]);
   const [loadProblem, setLoadProblem] = useState<string | null>(null);
   const ringing = useAction();
@@ -46,9 +47,13 @@ export function SimulatedPhone({ call, canTalk }: Props) {
             ? live
               ? "Answer, and then talk to the customer."
               : "Both sides of the conversation are played for you. End the call to try another caller."
-            : formOpen
-              ? "Approve or discard the form first. Then someone else can call."
-              : "Pick someone to call you."}
+            : formOpen && summaryOpen
+              ? "Finish the form and the call summary first. Then someone else can call."
+              : formOpen
+                ? "Approve or discard the form first. Then someone else can call."
+                : summaryOpen
+                  ? "Save or skip the summary first. Then someone else can call."
+                  : "Pick someone to call you."}
       </p>
       {canTalk && (
         <fieldset disabled={onCall}>
@@ -74,7 +79,7 @@ export function SimulatedPhone({ call, canTalk }: Props) {
           <li key={caller.name}>
             <button
               type="button"
-              disabled={onCall || formOpen || ringing.busy}
+              disabled={onCall || formOpen || summaryOpen || ringing.busy}
               onClick={() => ringing.run(() => callMe(caller.phone))}
             >
               {caller.name}

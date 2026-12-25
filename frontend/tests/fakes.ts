@@ -2,7 +2,7 @@
 
 import { act } from "@testing-library/react";
 import { vi } from "vitest";
-import type { Call, Customer, Draft, DraftField, Line } from "../src/api/backend.ts";
+import type { Call, Customer, Draft, DraftField, Line, Summary } from "../src/api/backend.ts";
 
 /** Replaces the browser's WebSocket. The test decides what the "backend" says, and when. */
 export class FakeSocket extends EventTarget {
@@ -153,7 +153,16 @@ export const asha: Customer = {
       due_on: "2026-06-12",
     },
   ],
-  contacts: [{ channel: "Phone", summary: "Asked where the kettle is", happened_on: "2026-06-11" }],
+  contacts: [
+    {
+      channel: "Phone",
+      summary: "Asked where the kettle is",
+      happened_on: "2026-06-11",
+      outcome: "follow_up",
+      promise: "Call with a delivery date",
+      promise_on: "2026-06-13",
+    },
+  ],
 };
 
 /** A ringing call from a known customer. Pass only what should be different. */
@@ -171,6 +180,7 @@ export function makeCall(changes: Partial<Call> = {}): Call {
     likely_reasons: [{ urgency: "problem", title: "Delivery is 2 days late", detail: "Kettle · HA1" }],
     transcript: [],
     draft: null,
+    summary: null,
     ai_problem: null,
     ...changes,
   };
@@ -224,6 +234,33 @@ export function makeDraft(
     ],
     remarks: [],
     reference: null,
+    ...changes,
+  };
+}
+
+/** An open summary that the AI hasn't written yet. */
+export function makeSummary(
+  changes: Partial<Summary> = {},
+  fields: Record<string, Partial<DraftField>> = {},
+): Summary {
+  const outcomes = [
+    { value: "solved", label: "Solved" },
+    { value: "follow_up", label: "We follow up" },
+  ];
+  return {
+    status: "open",
+    written: false,
+    fields: [
+      makeField("summary", "Summary", { required: true, ...fields.summary }),
+      makeField("outcome", "Outcome", {
+        type: "choice",
+        required: true,
+        options: outcomes,
+        ...fields.outcome,
+      }),
+      makeField("promise", "What we promised", { ...fields.promise }),
+      makeField("promise_on", "By when", { type: "date", ...fields.promise_on }),
+    ],
     ...changes,
   };
 }

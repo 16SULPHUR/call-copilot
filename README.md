@@ -17,6 +17,8 @@ test store, which is optional.
 4. **Voices.** Listen to a recorded call, or answer the phone yourself: you talk into your microphone, and
    Gemini plays the customer.
 5. **A real store.** Customers and orders come from a Shopify test store, if you connect one.
+6. **Call wrap-up.** When a call ends, the AI writes a short summary with what you promised. You correct and save
+   it, and an open promise is shown when the customer calls again.
 
 To understand the code, read these in order:
 
@@ -25,6 +27,7 @@ To understand the code, read these in order:
 - [Reading guide 3: form filling](docs/guide-3-form-filling.md)
 - [Reading guide 4: voices](docs/guide-4-voices.md)
 - [Reading guide 5: a real store](docs/guide-5-shopify.md)
+- [Reading guide 6: call wrap-up](docs/guide-6-call-wrap-up.md)
 
 More background:
 
@@ -64,12 +67,13 @@ uv run --directory backend python -m call_copilot reset
 ```
 
 Run that last command again after an update, or whenever the demo dates look old. The dates are counted from
-the day you run it. It also deletes the calls you made and the forms you approved. With a Shopify store it
+the day you run it. It also deletes the calls you made, and the forms and summaries
+you saved. With a Shopify store it
 takes up to 2 minutes.
 
 ### Add a Gemini key, for form filling and talking yourself
 
-Without a key everything else works: you can hear the recorded calls, and fill in the forms by hand.
+Without a key everything else works: you can hear the recorded calls, and fill in the forms and summaries by hand.
 
 1. Create a free key at https://aistudio.google.com/apikey.
 2. Open your settings file. This command makes it first if it isn't there:
@@ -146,6 +150,12 @@ key, takes about 4 minutes, and asks 30 questions:
 
 ```powershell
 uv run python -m evals --quick
+```
+
+The same for the summaries:
+
+```powershell
+uv run python -m evals --summaries
 ```
 
 After changing what the backend sends or accepts, update the shared description of it, then the
