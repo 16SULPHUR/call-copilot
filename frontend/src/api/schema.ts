@@ -315,6 +315,8 @@ export interface components {
          *     The street address is missing on purpose. Caller ID can be faked, so if the screen showed the
          *     address, someone could be talked into reading it out to a stranger. The email is only a hint,
          *     for the same reason: enough to recognise, not enough to give away.
+         *
+         *     Details marked None are unknown. A real store rarely knows everything about everyone.
          */
         Customer: {
             /** Id */
@@ -322,9 +324,9 @@ export interface components {
             /** Name */
             name: string;
             /** City */
-            city: string;
+            city: string | null;
             /** Languages */
-            languages: string;
+            languages: string | null;
             /** Email Hint */
             email_hint: string | null;
             /**
@@ -349,7 +351,7 @@ export interface components {
             /** Name */
             name: string;
             /** City */
-            city: string;
+            city: string | null;
         };
         /** Draft */
         Draft: {
@@ -462,11 +464,8 @@ export interface components {
              * Format: date
              */
             placed_on: string;
-            /**
-             * Promised On
-             * Format: date
-             */
-            promised_on: string;
+            /** Promised On */
+            promised_on: string | null;
             /** Delivered On */
             delivered_on: string | null;
             /** Items */

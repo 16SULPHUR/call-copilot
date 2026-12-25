@@ -1,7 +1,8 @@
 """Commands you can type:
 
 python -m call_copilot serve      start the backend
-python -m call_copilot reset      create the tables if needed, and rebuild the demo customers
+python -m call_copilot reset      create the tables if needed, and rebuild the demo customers,
+                                  also in the Shopify store if you connected one
 python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
 python -m call_copilot contract   write down the shape of our data for the frontend
 python -m call_copilot record     let Gemini speak new sentences of the sample calls
@@ -17,7 +18,10 @@ import uvicorn
 from call_copilot.app import create_app
 from call_copilot.config import BACKEND_DIR, Settings
 from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
+from call_copilot.directory import CompanyDownError
 from call_copilot.sandbox import demo_data, recordings
+from call_copilot.shopify.client import connect
+from call_copilot.shopify.demo_store import ShopifyDemoStore
 
 CONTRACT_FILE = BACKEND_DIR.parent / "contract" / "openapi.json"
 
@@ -39,9 +43,16 @@ def reset(settings: Settings) -> None:
     migrate(settings.database_url)
 
     async def rebuild() -> None:
-        database = Database(settings.database_url)
-        await demo_data.rebuild(database, settings.today())
-        await database.close()
+        database, shop = Database(settings.database_url), connect(settings)
+        try:
+            store = ShopifyDemoStore(shop, settings.timezone) if shop else None
+            if store:
+                print("Filling the Shopify store. This takes up to 2 minutes.")
+            await demo_data.rebuild(database, settings.today(), store)
+        finally:
+            await database.close()
+            if shop:
+                await shop.close()
 
     asyncio.run(rebuild())
     print("The demo customers are ready.")
@@ -79,7 +90,7 @@ def main() -> None:
     )
     # Alembic, which updates the tables, announces every small step. Only its warnings matter here.
     logging.getLogger("alembic").setLevel(logging.WARNING)
-    # The Gemini library adds a line for each question. Our own lines already say what came of it.
+    # Gemini and Shopify would add a line for each question. Our own lines say what came of it.
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     settings = Settings()
     try:
@@ -94,6 +105,8 @@ def main() -> None:
                 write_contract()
             case "record":
                 record(settings)
+    except CompanyDownError as error:
+        raise SystemExit(str(error)) from None
     except DATABASE_DOWN as error:
         raise SystemExit(
             f"Can't use the database ({type(error).__name__}).\n"

@@ -64,7 +64,8 @@ function OrderItem({ order }: { order: Order }) {
 function orderState(order: Order): string {
   if (order.delivered_on && order.status === "delivered") return `Delivered ${day(order.delivered_on)}`;
   if (order.status === "placed" || order.status === "shipped") {
-    return `${words(order.status)}, promised by ${day(order.promised_on)}`;
+    const promise = order.promised_on && `, promised by ${day(order.promised_on)}`;
+    return words(order.status) + (promise || "");
   }
   return words(order.status);
 }

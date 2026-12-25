@@ -99,6 +99,11 @@ def test_an_order_is_late_only_after_the_promised_day(promised: int, expected: l
     assert titles(customer(orders=[order(OrderStatus.SHIPPED, promised)])) == expected
 
 
+def test_an_order_without_a_promised_day_is_never_late() -> None:
+    unknown = order(OrderStatus.SHIPPED).model_copy(update={"promised_on": None})
+    assert titles(customer(orders=[unknown])) == []
+
+
 @pytest.mark.parametrize("status", [OrderStatus.CANCELLED, OrderStatus.RETURNED])
 def test_a_cancelled_or_returned_order_is_never_late(status: OrderStatus) -> None:
     assert titles(customer(orders=[order(status, promised=-50)])) == []

@@ -45,7 +45,7 @@ then open the others when `ring` uses them.
 |---|---|
 | [calls/phone.py](../backend/src/call_copilot/calls/phone.py) | Put data into one standard form **before** comparing it |
 | [directory.py](../backend/src/call_copilot/directory.py) | A `Protocol` is a list of questions we may ask the company. `service.py` knows only this list, not where the answers come from |
-| [sandbox/directory.py](../backend/src/call_copilot/sandbox/directory.py) | The made-up company's answers. For a real company, you would write another file like this one |
+| [sandbox/directory.py](../backend/src/call_copilot/sandbox/directory.py) | The made-up company's answers. For a real company, you would write another file like this one. [Guide 5](guide-5-shopify.md) does that for Shopify |
 | [calls/reasons.py](../backend/src/call_copilot/calls/reasons.py) | "4 days late" is arithmetic, so it needs no AI. Each rule is a small function |
 | [calls/tables.py](../backend/src/call_copilot/calls/tables.py) | Why the "one call at a time" rule is in the database and not in Python |
 

@@ -20,15 +20,19 @@ from call_copilot.calls.service import CallService, ConflictError, NotFoundError
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.config import Settings
 from call_copilot.database import DATABASE_DOWN, Database
+from call_copilot.directory import CompanyDownError, CustomerDirectory
 from call_copilot.forms.checks import BadValueError
 from call_copilot.forms.filler import FormFiller
 from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import FormReader
 from call_copilot.forms.service import FormService
 from call_copilot.sandbox.directory import SandboxDirectory
+from call_copilot.sandbox.helpdesk import HelpDesk
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.live_customer import Dial, LiveCustomer, gemini
 from call_copilot.sandbox.player import CallPlayer
+from call_copilot.shopify.client import ShopifyClient, connect
+from call_copilot.shopify.directory import ShopifyDirectory
 
 log = logging.getLogger(__name__)
 
@@ -43,17 +47,23 @@ class Job(Protocol):
 
 
 def create_app(
-    settings: Settings | None = None, reader: FormReader | None = None, dial: Dial | None = None
+    settings: Settings | None = None,
+    reader: FormReader | None = None,
+    dial: Dial | None = None,
+    shop: ShopifyClient | None = None,
 ) -> FastAPI:
-    """`reader` fills in forms and `dial` calls a live customer. Both are AI.
+    """`reader` fills in forms and `dial` calls a live customer. Both are AI. `shop` is Shopify.
 
     Tests pass stand-ins; normally the settings decide.
     """
     settings = settings or Settings()
     database = Database(settings.database_url)
     updates = LiveUpdates()
-    # The one place that decides whose customers we use. A real CRM would be plugged in here.
-    directory = SandboxDirectory(database)
+    # The one place that decides whose customers we use. Another company's system would go here.
+    shop = shop or connect(settings)
+    directory: CustomerDirectory = SandboxDirectory(database)
+    if shop:
+        directory = ShopifyDirectory(shop, HelpDesk(database), settings)
     if reader is None and settings.gemini_api_key:
         reader = GeminiReader(settings.gemini_api_key.get_secret_value(), settings.ai_model)
     ai_problem = None if reader else NO_KEY
@@ -77,6 +87,8 @@ def create_app(
             yield  # the app runs here; what follows happens at shutdown
         if reader:
             await reader.close()
+        if shop:
+            await shop.close()
         await database.close()
 
     app = FastAPI(title="Call Copilot", lifespan=lifespan)
@@ -105,6 +117,7 @@ def create_app(
     app.add_exception_handler(NotFoundError, _explain(404))
     app.add_exception_handler(ConflictError, _explain(409))
     app.add_exception_handler(BadValueError, _explain(422))
+    app.add_exception_handler(CompanyDownError, _explain(503))
     for error_type in DATABASE_DOWN:
         app.add_exception_handler(error_type, _database_down)
 

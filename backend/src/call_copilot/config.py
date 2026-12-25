@@ -10,10 +10,10 @@ suit your laptop, so you don't need to set anything to try the project.
 
 from datetime import date, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -21,7 +21,11 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="COPILOT_", env_file=BACKEND_DIR / ".env", extra="ignore"
+        env_prefix="COPILOT_",
+        env_file=BACKEND_DIR / ".env",
+        extra="ignore",
+        # An error message normally quotes what was filled in, and that could be a secret.
+        hide_input_in_errors=True,
     )
 
     # "sandbox" turns on the simulated phone and lets the demo data be rebuilt.
@@ -51,8 +55,22 @@ class Settings(BaseSettings):
     # Seconds between two questions to the AI. A free account allows only a few per minute.
     ai_pause: float = Field(default=4, ge=0)
 
+    # The Shopify store with the customers and orders. Leave all three empty to use the made-up
+    # company's own tables. Our keys are sent to this address, so it must be a Shopify one.
+    shopify_store: str = Field(default="", pattern=r"^([a-z0-9][a-z0-9-]*\.myshopify\.com)?$")
+    shopify_client_id: str = ""
+    shopify_client_secret: SecretStr = SecretStr("")
+
     # Plays the customer when you answer the phone yourself. Only in the sandbox.
     live_model: str = "gemini-4-live"
+
+    @model_validator(mode="after")
+    def _all_of_shopify_or_nothing(self) -> Self:
+        """With one line missing, the app would quietly show other customers than you expect."""
+        lines = (self.shopify_store, self.shopify_client_id, self.shopify_client_secret)
+        if any(lines) and not all(lines):
+            raise ValueError("Fill in all three COPILOT_SHOPIFY_ settings, or none of them.")
+        return self
 
     @property
     def is_sandbox(self) -> bool:

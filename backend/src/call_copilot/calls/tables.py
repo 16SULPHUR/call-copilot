@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from call_copilot.database import Table, choice
@@ -40,8 +40,8 @@ class CallRow(Table):
     # A random id. Counting 1, 2, 3 would let anyone guess the address of another call.
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     phone: Mapped[str | None] = mapped_column(String(16))  # None when the caller hides it
-    # Not linked to the customers table, because in real life that is in another company's system.
-    customer_id: Mapped[int | None]
+    # Not linked to a customers table, because the customers live in the company's own system.
+    customer_id: Mapped[int | None] = mapped_column(BigInteger)
     status: Mapped[CallStatus] = mapped_column(choice(CallStatus, "status"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

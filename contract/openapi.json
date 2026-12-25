@@ -726,11 +726,25 @@
             "title": "Name"
           },
           "city": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "City"
           },
           "languages": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Languages"
           },
           "email_hint": {
@@ -784,7 +798,7 @@
           "contacts"
         ],
         "title": "Customer",
-        "description": "What the support person may see. Every list has the newest first.\n\nThe street address is missing on purpose. Caller ID can be faked, so if the screen showed the\naddress, someone could be talked into reading it out to a stranger. The email is only a hint,\nfor the same reason: enough to recognise, not enough to give away."
+        "description": "What the support person may see. Every list has the newest first.\n\nThe street address is missing on purpose. Caller ID can be faked, so if the screen showed the\naddress, someone could be talked into reading it out to a stranger. The email is only a hint,\nfor the same reason: enough to recognise, not enough to give away.\n\nDetails marked None are unknown. A real store rarely knows everything about everyone."
       },
       "CustomerMatch": {
         "properties": {
@@ -797,7 +811,14 @@
             "title": "Name"
           },
           "city": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "City"
           }
         },
@@ -1112,8 +1133,15 @@
             "title": "Placed On"
           },
           "promised_on": {
-            "type": "string",
-            "format": "date",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Promised On"
           },
           "delivered_on": {

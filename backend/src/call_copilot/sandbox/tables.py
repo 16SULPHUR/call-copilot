@@ -8,7 +8,7 @@ own tables live in another one called `copilot`. Only files in sandbox/ may use 
 from datetime import date
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, String, Text
+from sqlalchemy import BigInteger, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from call_copilot.database import Table, choice
@@ -33,10 +33,8 @@ class CustomerRow(CompanyTable):
     languages: Mapped[str] = mapped_column(String(80))
     customer_since: Mapped[date]
 
-    # Not columns: these fetch the rows of other tables that point here, newest first.
+    # Not a column: this fetches the rows of the orders table that point here, newest first.
     orders: Mapped[list["OrderRow"]] = relationship(order_by="OrderRow.placed_on.desc()")
-    requests: Mapped[list["RequestRow"]] = relationship(order_by="RequestRow.opened_on.desc()")
-    contacts: Mapped[list["ContactRow"]] = relationship(order_by="ContactRow.happened_on.desc()")
 
 
 class OrderRow(CompanyTable):
@@ -67,13 +65,17 @@ class ItemRow(CompanyTable):
     warranty_until: Mapped[date | None]
 
 
+# The two tables below are the help desk (helpdesk.py). They don't point at the tables above,
+# because the customer may live in a Shopify store. Its ids need the bigger kind of number.
+
+
 class RequestRow(CompanyTable):
     __tablename__ = "requests"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     reference: Mapped[str] = mapped_column(String(20), unique=True)
-    customer_id: Mapped[int] = mapped_column(ForeignKey("company.customers.id"), index=True)
-    order_id: Mapped[int | None] = mapped_column(ForeignKey("company.orders.id"))
+    customer_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    order_number: Mapped[str | None] = mapped_column(String(20))
     kind: Mapped[RequestKind] = mapped_column(choice(RequestKind, "kind"))
     status: Mapped[RequestStatus] = mapped_column(choice(RequestStatus, "status"))
     subject: Mapped[str] = mapped_column(String(200))
@@ -83,18 +85,12 @@ class RequestRow(CompanyTable):
     # Filled in when the copilot files a request. Unique, so the same form can't be filed twice.
     submission: Mapped[UUID | None] = mapped_column(unique=True)
 
-    order: Mapped[OrderRow | None] = relationship()
-
-    @property
-    def order_number(self) -> str | None:
-        return self.order.number if self.order else None
-
 
 class ContactRow(CompanyTable):
     __tablename__ = "contacts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    customer_id: Mapped[int] = mapped_column(ForeignKey("company.customers.id"), index=True)
+    customer_id: Mapped[int] = mapped_column(BigInteger, index=True)
     channel: Mapped[str] = mapped_column(String(40))
     summary: Mapped[str] = mapped_column(Text)
     happened_on: Mapped[date]

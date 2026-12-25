@@ -12,7 +12,7 @@ export function CallHeader({ call }: { call: Call }) {
   const facts = [
     call.phone,
     customer?.city,
-    customer && `Speaks ${customer.languages}`,
+    customer?.languages && `Speaks ${customer.languages}`,
     customer?.email_hint,
     customer && `Customer since ${day(customer.customer_since)}`,
   ].filter(Boolean); // leaves out what we don't know

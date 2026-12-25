@@ -75,7 +75,9 @@ def _late_orders(orders: list[Order], today: date) -> list[Reason]:
             detail=_describe(order),
         )
         for order in orders
-        if order.status in (OrderStatus.PLACED, OrderStatus.SHIPPED) and order.promised_on < today
+        if order.status in (OrderStatus.PLACED, OrderStatus.SHIPPED)
+        and order.promised_on
+        and order.promised_on < today
     ]
 
 

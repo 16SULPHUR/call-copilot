@@ -25,7 +25,7 @@ export function SharedNumber({ callId, people, title, children }: Props) {
             disabled={busy}
             onClick={() => run(() => chooseCustomer(callId, person.id))}
           >
-            {person.name}, {person.city}
+            {[person.name, person.city].filter(Boolean).join(", ")}
           </button>
         ))}
       </div>

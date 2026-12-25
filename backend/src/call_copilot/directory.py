@@ -3,10 +3,11 @@
 Why: in real life, customers and orders live in someone else's software. So the rest of the copilot
 never reads the company's tables. It asks a `CustomerDirectory`, and only knows the types below.
 
-How: the made-up company implements `CustomerDirectory` in sandbox/directory.py. A real company
-would get its own version that talks to its CRM, and nothing else here would change.
+How: two classes implement `CustomerDirectory`. sandbox/directory.py answers from our own made-up
+tables, and shopify/directory.py from a Shopify store. app.py picks one, and nothing else changes.
 """
 
+import re
 from datetime import date
 from enum import StrEnum
 from typing import Protocol
@@ -36,6 +37,14 @@ class RequestStatus(StrEnum):
     CLOSED = "closed"
 
 
+class CompanyDownError(ConnectionError):
+    """The company's system can't answer now. The message is shown to the support person.
+
+    A ConnectionError, so the background jobs treat it like a database that is down: wait, then try
+    again. See `DATABASE_DOWN` in database.py.
+    """
+
+
 class Record(BaseModel):
     """Lets the types below be filled from any object that has the same field names."""
 
@@ -47,7 +56,7 @@ class CustomerMatch(Record):
 
     id: int
     name: str
-    city: str
+    city: str | None
 
 
 class OrderItem(Record):
@@ -62,7 +71,7 @@ class Order(Record):
     bought_through: str
     status: OrderStatus
     placed_on: date
-    promised_on: date
+    promised_on: date | None
     delivered_on: date | None
     items: list[OrderItem]
 
@@ -106,9 +115,10 @@ class Customer(CustomerMatch):
     address, someone could be talked into reading it out to a stranger. The email is only a hint,
     for the same reason: enough to recognise, not enough to give away.
 
+    Details marked None are unknown. A real store rarely knows everything about everyone.
     """
 
-    languages: str
+    languages: str | None
     email_hint: str | None
     customer_since: date
     orders: list[Order]
@@ -134,3 +144,16 @@ class CustomerDirectory(Protocol):
         reference of the first one.
         """
         ...
+
+
+def email_hint(email: str | None) -> str | None:
+    """ "sunita@example.com" becomes "s•••@example.com"."""
+    if email is None:
+        return None
+    name, _, domain = email.partition("@")
+    return f"{name[:1]}•••@{domain}"
+
+
+def tidy_order_number(number: str) -> str:
+    """People read numbers out in groups, so "ha 1002", "HA-1002" and "#HA1002" are all the same."""
+    return re.sub(r"[\s#-]", "", number).upper()

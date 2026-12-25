@@ -1,8 +1,9 @@
 # Call Copilot plan
 
-_Version 7, 2026-12-24. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
-([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)) and voices
-([guide 4](guide-4-voices.md)). Still to come: a real store, and functionality 4, call wrap-up._
+_Version 8, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)), voices
+([guide 4](guide-4-voices.md)) and a real store ([guide 5](guide-5-shopify.md)). Next: functionality 4, call
+wrap-up._
 
 ## Goal
 
@@ -77,7 +78,8 @@ call-copilot/
       calls/               the life of a call, and who is calling
       forms/               the forms, and how the AI fills them in
       directory.py         the boundary to the company's data
-      sandbox/             the made-up company, its demo data and the sample calls
+      shopify/             the same company's data, from a Shopify store
+      sandbox/             the made-up company, its help desk, demo data and the sample calls
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
     tests/
@@ -140,13 +142,13 @@ backend, because live updates would then have to travel between the copies.
  frontend (React)                      backend (Python)
  ┌────────────────┐   clicks    ┌──────────────┐     ┌────────────────────┐
  │ support        │ ──────────▶ │ call service │ ──▶ │ customer directory │ ──▶ company data
- │ person's       │             │              │     └────────────────────┘     (sandbox)
+ │ person's       │             │              │     └────────────────────┘     (Shopify or sandbox)
  │ screen         │ ◀────────── │              │ ──▶ AI (from functionality 3)
  └────────────────┘ live updates└──────────────┘
 ```
 
 The **customer directory** is the most important boundary. The rest of the backend asks it questions and
-never touches the company's tables directly, so a real company's system could replace the sandbox later.
+never touches the company's tables directly. That is why a Shopify store could take the place of our own tables.
 
 When a form is approved, it becomes a real request in the company's data. Call again as the same
 customer and it is there. That is what makes the demo work on real backend data and not a script.
@@ -277,27 +279,24 @@ through our backend, which keeps the Gemini key, and is not stored.
 
 **Left for later:** two real people in two browser tabs.
 
-## A real store: Shopify (researched, not built)
+## A real store: Shopify
 
-Today the company's data is a made-up database of ours. The wish is a real store behind it, Shopify if it is
-free, and otherwise [Medusa](https://medusajs.com), which is open source and runs on your own computer.
+Customers, products and orders come from a Shopify development store, which is free and never sells anything for
+real. [Guide 5](guide-5-shopify.md) explains the code. Without a store, our own tables are used, so the project
+still runs without an account.
 
-**Shopify looks possible.** Its [development stores](https://shopify.dev/docs/apps/build/dev-dashboard/stores/development-stores)
-are test stores for developers. Shopify has described them as
-[free, without a time limit](https://www.shopify.com/partners/blog/development-stores). They never sell
-anything for real, and that suits a sandbox.
+**What the real store answered on 25 December 2026:**
 
-**How it fits:** `CustomerDirectory` in `directory.py` is the only door to the company's data. A Shopify
-version takes the place of the sandbox version, and the screens stay as they are. The same made-up customers
-move into the store, so the recorded calls still match.
-
-**Only a real store can settle these:**
-
-| Question | If the answer is no |
+| Question | Result |
 |---|---|
-| May our app read phone numbers and names? Shopify [protects them](https://shopify.dev/docs/apps/launch/protected-customer-data), and reports differ per plan | Shopify can't identify a caller, so we use Medusa |
-| May our app create the demo orders, with dates in the past? | Load them another way, or enter a few by hand |
-| Two customers can't have the same phone number, but the Mehta family shares one | Keep the shared number with their addresses |
+| May our app read phone numbers and names? | Yes. Someone is found by phone number in about half a second |
+| May our app create orders with dates in the past? | Yes, at most five a minute |
+| May two customers have the same phone number? | No. A shared number stays on their addresses, where we find it too |
+| Can it hold service requests and earlier contact? | No. They stay in our own database, as a help desk |
+
+[Medusa](https://medusajs.com) was the second choice. It isn't needed.
+
+**Left for later:** reading orders created more than 60 days ago, which needs an extra permission from Shopify.
 
 ## How the code will explain itself
 

@@ -31,6 +31,18 @@ def test_the_tables_match_the_classes(settings: Settings) -> None:
     command.check(alembic_config(settings.database_url))
 
 
+def test_requests_keep_their_order_when_the_tables_change(settings: Settings) -> None:
+    """Migration 0005 replaced a link to the order by the order's number. Go back, and forth."""
+    config = alembic_config(settings.database_url)
+    try:
+        command.downgrade(config, "0004")
+    finally:
+        command.upgrade(config, "head")
+    customer = ask(lambda d: d.get(4))
+    assert customer is not None
+    assert [r.order_number for r in customer.requests] == ["HA0612", None]
+
+
 def test_finds_everyone_who_shares_a_number(settings: Settings) -> None:
     assert [c.name for c in ask(lambda d: d.find_by_phone("+919000000001"))] == ["Sunita Rao"]
     assert [c.name for c in ask(lambda d: d.find_by_phone("+919000000005"))] == [

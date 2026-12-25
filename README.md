@@ -4,7 +4,8 @@ Helps a human support person during a phone call. The AI never talks to the cust
 information and fills in forms, and the person approves everything.
 
 This is a learning project. It runs in a sandbox: a made-up home appliance company, so no real customer
-data or phone line is needed. Form filling and talking yourself need a key, and it is free.
+data or phone line is needed. Form filling and talking yourself need a key, and it is free. So is a Shopify
+test store, which is optional.
 
 **What works now:**
 
@@ -15,6 +16,7 @@ data or phone line is needed. Form filling and talking yourself need a key, and 
    it came from. You correct it where needed, and nothing is saved until you approve.
 4. **Voices.** Listen to a recorded call, or answer the phone yourself: you talk into your microphone, and
    Gemini plays the customer.
+5. **A real store.** Customers and orders come from a Shopify test store, if you connect one.
 
 To understand the code, read these in order:
 
@@ -22,6 +24,7 @@ To understand the code, read these in order:
 - [Reading guide 2: live transcript](docs/guide-2-live-transcript.md)
 - [Reading guide 3: form filling](docs/guide-3-form-filling.md)
 - [Reading guide 4: voices](docs/guide-4-voices.md)
+- [Reading guide 5: a real store](docs/guide-5-shopify.md)
 
 More background:
 
@@ -61,7 +64,8 @@ uv run --directory backend python -m call_copilot reset
 ```
 
 Run that last command again after an update, or whenever the demo dates look old. The dates are counted from
-the day you run it. It also deletes the calls you made and the forms you approved.
+the day you run it. It also deletes the calls you made and the forms you approved. With a Shopify store it
+takes up to 2 minutes.
 
 ### Add a Gemini key, for form filling and talking yourself
 
@@ -79,6 +83,28 @@ Without a key everything else works: you can hear the recorded calls, and fill i
 
 Treat the key like a password. Git ignores `backend/.env`, so the key stays on your computer. **Never put real
 customer data into this app with a free key:** Google may use what it receives to improve its products.
+
+### Connect a Shopify store, if you want one
+
+Without a store, the made-up customers and orders come from our own database, and everything else works too.
+
+1. In Shopify's [developer dashboard](https://dev.shopify.com/dashboard), create a **development store** and an
+   **app**. Give the app these permissions: read and write customers, orders and products. Under "Protected
+   customer data", select name, email, phone and address. Then install the app in the store.
+2. Put three lines in `backend/.env`. The last two values are on the app's Settings page:
+
+   ```
+   COPILOT_SHOPIFY_STORE=your-store.myshopify.com
+   COPILOT_SHOPIFY_CLIENT_ID=
+   COPILOT_SHOPIFY_CLIENT_SECRET=
+   ```
+
+3. Run the `reset` command above. It puts the demo customers, products and orders into the store. Then restart
+   the backend.
+
+To go back to our own tables, put a `#` in front of the three lines, run `reset` and restart. **Only ever use a
+test store:** `reset` deletes the demo customers it made and their orders. It refuses a store that isn't a
+development store.
 
 ## Run
 
@@ -115,7 +141,7 @@ uv run --directory backend python -m call_copilot record
 | `uv run mypy` | `npm run typecheck` | The pieces fit together |
 | `uv run ruff check .` | `npm run lint` | Common mistakes |
 
-Those checks never contact Gemini. To measure how often the AI is right, run this in `backend/`. It needs a
+Those checks never contact Gemini or Shopify. To measure how often the AI is right, run this in `backend/`. It needs a
 key, takes about 4 minutes, and asks 30 questions:
 
 ```powershell

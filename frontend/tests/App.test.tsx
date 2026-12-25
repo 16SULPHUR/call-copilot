@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App.tsx";
-import {
+import { asha,
   FakeSocket,
   fakeFetch,
   makeCall,
@@ -48,6 +48,16 @@ test("waits for a call, then shows who is ringing and why", async () => {
   ]) {
     expect(page()).toContain(text);
   }
+});
+
+test("leaves out what a store doesn't know about someone", () => {
+  render(<App />);
+  const order = { ...asha.orders[0]!, promised_on: null };
+  const customer = { ...asha, city: null, languages: null, email_hint: null, orders: [order] };
+  FakeSocket.latest.send(makeCall({ customer }));
+  expect(screen.getByText("+91 90000 00001 · Customer since 9 Mar 2024")).toBeDefined();
+  expect(screen.getByText("Shipped")).toBeDefined();
+  expect(page()).not.toContain("null");
 });
 
 test("answers and ends the call", async () => {
