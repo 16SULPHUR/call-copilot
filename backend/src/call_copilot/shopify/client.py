@@ -12,7 +12,7 @@ from typing import Any
 import httpx2
 
 from call_copilot.config import Settings
-from call_copilot.directory import CompanyDownError
+from call_copilot.directory import CompanyDownError, KeysRefusedError
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ TIMEOUT_SECONDS = 5
 SIGN_IN_AGAIN_BEFORE = 300  # seconds before the pass runs out
 
 NO_ANSWER = "The Shopify store isn't responding. Try again in a moment."
-KEYS_REFUSED = "The Shopify store refuses our keys. Check the Shopify lines in backend/.env."
+KEYS_REFUSED = "The Shopify store refuses our keys. An admin can enter new ones under Connections."
 NOT_ALLOWED = "The Shopify store doesn't let our app read this. Check what the app may access."
 
 
@@ -97,7 +97,7 @@ class ShopifyClient:
                 reply = await self._post("oauth/access_token", data=form)
                 if 400 <= reply.status_code < 429:
                     log.error("Shopify refused our keys: status %s", reply.status_code)
-                    raise CompanyDownError(KEYS_REFUSED)
+                    raise KeysRefusedError(KEYS_REFUSED)
                 granted = _content(reply)
                 self._pass = str(granted["access_token"])
                 self._pass_ends = time.monotonic() + granted["expires_in"] - SIGN_IN_AGAIN_BEFORE

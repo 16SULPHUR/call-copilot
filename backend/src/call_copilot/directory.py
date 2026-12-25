@@ -6,10 +6,12 @@ never reads the company's tables. It asks a `CustomerDirectory`, and only knows 
 How: a company usually has two systems, and each of them can be swapped on its own.
 
   customers and orders     sandbox/directory.py (our made-up tables) or shopify/directory.py
-  requests and contact     sandbox/helpdesk.py  (our made-up tables) or hubspot/helpdesk.py
+  requests and contact     sandbox/helpdesk.py  (our made-up tables), hubspot/helpdesk.py or
+                           zoho/helpdesk.py
 
 The first kind is a `CompanyDirectory`. It has a `HelpDesk`, the second kind, and passes on what
-belongs there. app.py picks one of each, and nothing else in the copilot notices which.
+belongs there. Each company chooses one of each on the Connections page, see connections/. Nothing
+else in the copilot notices which.
 """
 
 import re
@@ -44,6 +46,10 @@ class CompanyDownError(ConnectionError):
     A ConnectionError, so the background jobs treat it like a database that is down: wait, then try
     again. See `DATABASE_DOWN` in database.py.
     """
+
+
+class KeysRefusedError(CompanyDownError):
+    """The company's system doesn't accept our keys, so trying again won't help."""
 
 
 class Record(BaseModel):

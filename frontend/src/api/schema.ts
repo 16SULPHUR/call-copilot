@@ -220,6 +220,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_connections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect */
+        post: operations["connect_api_connections__service__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{kind}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_api_connections__kind__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/connections/{kind}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disconnect */
+        post: operations["disconnect_api_connections__kind__disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/overview": {
         parameters: {
             query?: never;
@@ -688,19 +756,14 @@ export interface components {
             /** Active */
             active: boolean;
         };
-        /**
-         * Check
-         * @description What the policy says about one thing the customer has.
-         */
-        Check: {
-            /** Title */
-            title: string;
-            /** Number */
-            number: string;
-            /** Holds */
-            holds: boolean;
-            /** Because */
-            because: string;
+        /** Choice */
+        Choice: {
+            kind: components["schemas"]["Kind"];
+            now: components["schemas"]["Now"] | null;
+            /** Falls Back To */
+            falls_back_to: string | null;
+            /** Offers */
+            offers: components["schemas"]["Offer"][];
         };
         /** ChosenCompany */
         ChosenCompany: {
@@ -775,6 +838,13 @@ export interface components {
             name: string;
             /** Order Number */
             order_number: string;
+        };
+        /** ConnectionsPage */
+        ConnectionsPage: {
+            /** Can Save */
+            can_save: boolean;
+            /** Choices */
+            choices: components["schemas"]["Choice"][];
         };
         /**
          * Contact
@@ -1087,6 +1157,38 @@ export interface components {
             live: boolean;
         };
         /**
+         * Input
+         * @description One field for the admin to fill in.
+         */
+        Input: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /**
+             * Hint
+             * @default
+             */
+            hint: string;
+            /**
+             * Secret
+             * @default false
+             */
+            secret: boolean;
+            /**
+             * Options
+             * @default {}
+             */
+            options: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "store" | "help_desk";
+        /**
          * Line
          * @description One thing somebody said.
          */
@@ -1150,6 +1252,44 @@ export interface components {
             profile: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * Now
+         * @description What is connected. Never the keys, not even a part of them.
+         */
+        Now: {
+            /** Service */
+            service: string;
+            /** Name */
+            name: string;
+            /** Account */
+            account: string | null;
+            /** Since */
+            since: string | null;
+            /** By */
+            by: string | null;
+        };
+        /**
+         * Offer
+         * @description A service in the words of the Connections page. See `Service`.
+         */
+        Offer: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** About */
+            about: string;
+            /** Address */
+            address: string;
+            /** Steps */
+            steps: string[];
+            /** Allow */
+            allow: string;
+            /** Inputs */
+            inputs: components["schemas"]["Input"][];
+            /** Fits */
+            fits: boolean;
         };
         /** OpenedCall */
         OpenedCall: {
@@ -1344,7 +1484,7 @@ export interface components {
             /** Line */
             line: number | null;
             /** Checks */
-            checks: components["schemas"]["Check"][];
+            checks: components["schemas"]["call_copilot__policies__view__Check"][];
         };
         /**
          * PossibleAction
@@ -1600,6 +1740,13 @@ export interface components {
             /** Reference */
             reference?: string | null;
         };
+        /** Typed */
+        Typed: {
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
         /**
          * Urgency
          * @description Listed from most to least urgent. calls/reasons.py relies on this order.
@@ -1618,6 +1765,27 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Check */
+        call_copilot__connections__manager__Check: {
+            /** Works */
+            works: boolean;
+            /** Message */
+            message: string;
+        };
+        /**
+         * Check
+         * @description What the policy says about one thing the customer has.
+         */
+        call_copilot__policies__view__Check: {
+            /** Title */
+            title: string;
+            /** Number */
+            number: string;
+            /** Holds */
+            holds: boolean;
+            /** Because */
+            because: string;
         };
     };
     responses: never;
@@ -2028,6 +2196,123 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketField"][];
+                };
+            };
+        };
+    };
+    read_api_connections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsPage"];
+                };
+            };
+        };
+    };
+    connect_api_connections__service__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Typed"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_connections__kind__check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["Kind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["call_copilot__connections__manager__Check"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_api_connections__kind__disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: components["schemas"]["Kind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

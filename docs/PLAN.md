@@ -1,13 +1,14 @@
 # Call Copilot plan
 
-_Version 11, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+_Version 12, 2026-12-26. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
 ([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)), voices
 ([guide 4](guide-4-voices.md)), a real store ([guide 5](guide-5-shopify.md)), call wrap-up
 ([guide 6](guide-6-call-wrap-up.md)), login with the new screens ([guide 7](guide-7-login-and-screens.md)), a help desk
-([guide 8](guide-8-help-desk.md)), settings and a second company ([guide 9](guide-9-a-company-is-data.md)), and rules
-and actions ([guide 10](guide-10-rules-and-actions.md)).
-A real, free HubSpot account is connected since 25 December 2026. Next we choose between a side panel inside the help desk, hosting on AWS and
-a real phone line._
+([guide 8](guide-8-help-desk.md)), settings and a second company ([guide 9](guide-9-a-company-is-data.md)), rules
+and actions ([guide 10](guide-10-rules-and-actions.md)), and a Connections page with a second help desk, Zoho Desk
+([guide 11](guide-11-connections.md)).
+A real, free HubSpot account is connected since 25 December 2026. Next we choose between a side panel inside the help
+desk, hosting on AWS and a real phone line._
 
 ## Goal
 
@@ -92,6 +93,8 @@ call-copilot/
       directory.py         the boundary to the company's data
       shopify/             the same company's data, from a Shopify store
       hubspot/             requests and earlier contact, in a HubSpot help desk
+      zoho/                requests, in a Zoho Desk help desk
+      connections/         which systems each company uses, and their keys, encrypted
       sandbox/             the made-up companies, their help desk, the sample calls and the open demo
       api/                 the web addresses the frontend uses
     migrations/            versioned database changes
@@ -107,6 +110,7 @@ call-copilot/
       call/                the call screen
       form/                the form that fills itself in
       settings/            where an admin changes how the company works
+      connections/         where an admin connects a store or a help desk
       wrapup/              the summary after a call
       sandbox/             the simulated phone
     tests/
@@ -375,6 +379,40 @@ Real companies already have systems, and each works differently.
 - The AI only points at a rule. The company writes the text, and our code works out whether it holds.
 - No search with AI over documents. A company's rules fit into the question itself, so that would only add a step.
 - Shopify cancels an order without a word when it can't give the money back. So we look whether it did.
+
+## Connections: every company brings its own systems
+
+Until now, the keys for Shopify and HubSpot were lines in `backend/.env`. Only we could change them, and they worked
+for one company only. Now each company's admin connects its own store and help desk on a page in the app.
+
+| Question | Decision | Why |
+|---|---|---|
+| Who may connect? | Admins. Not support people, and not visitors of the demo | The keys open the company's own systems |
+| Where are the keys? | In our database, encrypted. The key that opens them, `COPILOT_SECRET_KEY`, is only in `backend/.env` | Whoever steals the database alone can't use them |
+| Can the page show a key again? | No. It shows which account is connected, since when and by whom | What is never sent can't leak |
+| When is a key checked? | Before it is saved, by asking the service itself | A typing mistake is noticed now and not during a call |
+| What if somebody is on the phone? | The change has to wait. After it, all screens of that company connect again by themselves | A form must not end up in a different system from the one it started with |
+| What if the secret key is lost? | The backend doesn't start, and says how to go on | Showing made-up customers instead would be worse |
+| What about the lines in `backend/.env`? | They still work, for the first team. The page wins, and after disconnecting there they are used again | Nothing you set up is lost |
+| Which address may a key go to? | Only the service's own. The person can't type a web address | Otherwise the page could be used to reach other machines from our server |
+
+**How a company connects.** The admin makes a key in the service's own settings and pastes it. That works from a laptop.
+A button such as "Connect with Zoho" needs an app registered with each service and a public web address, so it comes
+with hosting.
+
+### The second help desk: Zoho Desk
+
+| Candidate | Free? | Can our app use it for free? |
+|---|---|---|
+| **Zoho Desk, chosen** | Free for 3 people, without an end | Yes, 5,000 requests. Popular in India |
+| Freshdesk | 6 months for 2 people | No, its free plan has no access for apps |
+| Jira Service Management | Free for 3 people | Yes, but it is made for a company's own staff more than for its customers |
+
+Zoho's free edition has no fields of your own and no list of calls. HubSpot has both, and we store our own details there.
+So for Zoho, our database remembers which ticket belongs to which form, and keeps the summaries of calls. Tickets
+themselves live in Zoho. When a colleague closes one there, the support person sees that during the next call.
+
+[Guide 11](guide-11-connections.md) explains the code.
 
 ## How the code will explain itself
 

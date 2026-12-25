@@ -11,6 +11,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
+import httpx2
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -19,6 +20,7 @@ from call_copilot.actions.service import ActionService
 from call_copilot.api import actions as actions_api
 from call_copilot.api import calls as calls_api
 from call_copilot.api import company as company_api
+from call_copilot.api import connections as connections_api
 from call_copilot.api import forms as forms_api
 from call_copilot.api import info, pages, sandbox, session, summary, team
 from call_copilot.api.security import OriginGuard
@@ -28,32 +30,27 @@ from call_copilot.calls.service import CallService
 from call_copilot.calls.updates import LiveUpdates
 from call_copilot.company.store import Companies
 from call_copilot.config import Settings
+from call_copilot.connections.choices import connections
 from call_copilot.database import DATABASE_DOWN, Database
 from call_copilot.desk import Desk, Desks, Job, start, stop
-from call_copilot.directory import CompanyDirectory, CompanyDownError, HelpDesk
+from call_copilot.directory import CompanyDirectory, CompanyDownError
 from call_copilot.errors import BadValueError, ConflictError, NotFoundError
 from call_copilot.forms.filler import FormFiller
 from call_copilot.forms.gemini import GeminiReader
 from call_copilot.forms.reader import FormReader
 from call_copilot.forms.service import FormService
 from call_copilot.forms.shared import SharedAi
-from call_copilot.hubspot import client as hubspot
 from call_copilot.hubspot.client import HubSpotClient
-from call_copilot.hubspot.helpdesk import HubSpotHelpDesk
 from call_copilot.people.sessions import NotSignedInError, Person, Sessions
-from call_copilot.people.tables import TEAM
 from call_copilot.people.team import Team
 from call_copilot.people.throttle import TooOftenError
 from call_copilot.sandbox.companies import COMPANIES, standard_profile
 from call_copilot.sandbox.directory import SandboxDirectory
-from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.sandbox.line import PhoneLine
 from call_copilot.sandbox.live_customer import Dial, LiveCustomer, gemini
 from call_copilot.sandbox.player import CallPlayer
 from call_copilot.sandbox.visitors import Visitors
-from call_copilot.shopify import client as shopify
 from call_copilot.shopify.client import ShopifyClient
-from call_copilot.shopify.directory import ShopifyDirectory
 from call_copilot.wrapup.service import SummaryService
 
 log = logging.getLogger(__name__)
@@ -68,9 +65,10 @@ def create_app(
     dial: Dial | None = None,
     shop: ShopifyClient | None = None,
     hub: HubSpotClient | None = None,
+    internet: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
-    """`reader` fills in forms and `dial` calls a live customer. Both are AI. `shop` is Shopify,
-    and `hub` is HubSpot.
+    """`reader` fills in forms and `dial` calls a live customer. Both are AI. `shop` is Shopify and
+    `hub` is HubSpot, both for the first team. What others connect is reached through `internet`.
 
     Tests pass stand-ins; normally the settings decide.
     """
@@ -79,15 +77,6 @@ def create_app(
     key = settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None
 
     # ---------- What everybody shares ----------
-    # The one place that decides which systems the first team works with. Another shop or help
-    # desk would go here. Any help desk works together with any shop.
-    shop, hub = shop or shopify.connect(settings), hub or hubspot.connect(settings)
-    help_desk: HelpDesk = SandboxHelpDesk(database, TEAM)
-    if hub:
-        help_desk = HubSpotHelpDesk(hub, settings)
-    first_team: CompanyDirectory = SandboxDirectory(database, TEAM, help_desk)
-    if shop:
-        first_team = ShopifyDirectory(shop, help_desk, settings)
     if reader is None and key:
         reader = GeminiReader(key, settings.ai_model)
     ai = SharedAi(reader, database, settings) if reader else None
@@ -95,15 +84,18 @@ def create_app(
         dial = gemini(key, settings.live_model)
     sessions = Sessions(database)
     companies = Companies(database, standard_profile)
+    connected = connections(database, settings, companies, shop=shop, hub=hub, internet=internet)
 
     # ---------- What each person gets for themselves ----------
-    def set_up(person: Person) -> Desk:
+    async def find_directory(person: Person) -> CompanyDirectory:
+        # A visitor of the demo only sees their own copy of a made-up company.
+        if person.is_visitor:
+            return SandboxDirectory(database, person.workspace_id)
+        return await connected.directory(person.workspace_id)
+
+    def set_up(person: Person, theirs: CompanyDirectory) -> Desk:
         updates, phone_line = LiveUpdates(), PhoneLine()
         company, sample = companies.of(person.workspace_id), COMPANIES[person.company]
-        # The keys in our settings are for the first team's store and help desk. Everybody else,
-        # such as a visitor of the demo, only sees their own copy of a made-up company.
-        is_first = person.workspace_id == TEAM
-        theirs = first_team if is_first else SandboxDirectory(database, person.workspace_id)
         problem = None if ai else NO_KEY
         calls = CallService(person.id, database, theirs, company, updates, settings, problem)
         forms = FormService(database, calls, theirs, company, settings)
@@ -120,6 +112,7 @@ def create_app(
             listener = ai.for_person(person)
             jobs.append(FormFiller(listener, calls, forms, summaries, updates, company, settings))
         return Desk(
+            person.workspace_id,
             updates,
             calls,
             forms,
@@ -132,7 +125,7 @@ def create_app(
             jobs,
         )
 
-    desks = Desks(set_up)
+    desks = Desks(find_directory, set_up)
     visitors = Visitors(database, sessions, settings) if settings.has_demo else None
 
     @asynccontextmanager
@@ -143,10 +136,7 @@ def create_app(
         await desks.close()
         if reader:
             await reader.close()
-        if shop:
-            await shop.close()
-        if hub:
-            await hub.close()
+        await connected.close()
         await database.close()
 
     app = FastAPI(title="Call Copilot", lifespan=lifespan)
@@ -156,6 +146,7 @@ def create_app(
     app.state.sessions = sessions
     app.state.team = Team(database, sessions)
     app.state.desks = desks
+    app.state.connections = connected
     app.state.visitors = visitors
     app.state.history = History(database, settings)
 
@@ -187,6 +178,7 @@ def create_app(
     app.include_router(session.router)
     app.include_router(team.router)
     app.include_router(company_api.router)
+    app.include_router(connections_api.router)
     app.include_router(pages.router)
     app.include_router(calls_api.router)
     app.include_router(forms_api.router)

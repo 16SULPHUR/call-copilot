@@ -69,7 +69,7 @@ class PretendHub:
         self._last_number = 500
 
     def client(self) -> HubSpotClient:
-        return HubSpotClient(KEY, httpx2.MockTransport(self._answer))
+        return HubSpotClient(KEY, httpx2.MockTransport(self.answer))
 
     def add(self, kind: str, contact: str | None = None, **properties: Any) -> str:
         """Somebody types this into HubSpot, without the copilot."""
@@ -91,7 +91,7 @@ class PretendHub:
 
     # ---------- Answering ----------
 
-    def _answer(self, request: httpx2.Request) -> httpx2.Response:
+    def answer(self, request: httpx2.Request) -> httpx2.Response:
         assert request.url.host == "api.hubapi.com"
         path = request.url.path
         self.requests.append(f"{request.method} {path}")
@@ -115,6 +115,8 @@ class PretendHub:
     def _handle(
         self, method: str, path: str, query: dict[str, str], body: dict[str, Any]
     ) -> tuple[int, Any]:
+        if path == "/account-info/v3/details":
+            return 200, {"portalId": 4711}
         if path == "/crm/v3/pipelines/tickets":
             return 200, {"results": self.pipelines}
         if found := re.fullmatch(r"/crm/v3/properties/(\w+)(/groups)?", path):
@@ -126,6 +128,8 @@ class PretendHub:
         if found := re.fullmatch(r"/crm/v3/objects/(\w+)/search", path):
             return 200, {"results": self._search(found[1], body)}
         if found := re.fullmatch(r"/crm/v3/objects/(\w+)", path):
+            if method == "GET":
+                return 200, {"results": [{"id": number} for number in self.records[found[1]]]}
             return self._create(found[1], body)
         found = re.fullmatch(r"/crm/v3/objects/(\w+)/([\w-]+)", path)
         assert found, path

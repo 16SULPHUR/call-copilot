@@ -35,11 +35,12 @@ from call_copilot.directory import (
 )
 from call_copilot.hubspot import fields as our
 from call_copilot.hubspot.client import HubSpotClient, RefusedError
-from call_copilot.memory import Memory
+from call_copilot.memory import Histories
 
 log = logging.getLogger(__name__)
 
 type Properties = dict[str, Any]
+type History = tuple[list[ServiceRequest], list[Contact]]
 
 TICKET_FIELDS = [
     "subject",
@@ -65,7 +66,6 @@ CALL_FIELDS = [
 TICKET_TO_CONTACT, CALL_TO_CONTACT = 16, 194
 
 SHOW_AT_MOST = 100
-REST_SECONDS = 20  # after HubSpot failed to answer. See `history`
 
 
 class HubSpotHelpDesk:
@@ -73,14 +73,14 @@ class HubSpotHelpDesk:
 
     name = "HubSpot"
 
-    def __init__(self, hub: HubSpotClient, settings: Settings) -> None:
+    def __init__(self, hub: HubSpotClient, settings: Settings, pipeline: str = "") -> None:
+        """`pipeline` is the list of steps for new tickets. Empty means the first one."""
         self._hub = hub
-        self._pipeline_id = settings.hubspot_pipeline
+        self._pipeline_id = pipeline
         self._country = settings.phone_country
         self._zone = ZoneInfo(settings.timezone)
         self._stages: Stages | None = None
-        self._histories: Memory[int, tuple[list[ServiceRequest], list[Contact]]] = Memory()
-        self._resting_until = 0.0
+        self._histories: Histories[History] = Histories(self.name)
         self._ticked_off = TickedOff()
 
     async def ticket_fields(self) -> list[TicketField]:
@@ -91,24 +91,11 @@ class HubSpotHelpDesk:
 
     # ---------- Reading ----------
 
-    async def history(self, who: Identity) -> tuple[list[ServiceRequest], list[Contact]]:
+    async def history(self, who: Identity) -> History:
         """See `HelpDesk.history`."""
+        return await self._histories.get(who.customer_id, lambda: self._history(who))
 
-        async def ask(_: int) -> tuple[list[ServiceRequest], list[Contact]]:
-            # The screen wants to know this again after every spoken line. If each line first waited
-            # for a HubSpot that doesn't answer, the transcript would fall behind the conversation.
-            if time.monotonic() < self._resting_until:
-                raise CompanyDownError(NO_HISTORY)
-            try:
-                return await self._history(who)
-            except CompanyDownError as error:
-                self._resting_until = time.monotonic() + REST_SECONDS
-                log.warning("no history from HubSpot: %s", error)
-                raise CompanyDownError(NO_HISTORY) from None
-
-        return await self._histories.get(who.customer_id, ask)
-
-    async def _history(self, who: Identity) -> tuple[list[ServiceRequest], list[Contact]]:
+    async def _history(self, who: Identity) -> History:
         contact = await self._find_contact(who)
         if contact is None:
             return [], []
@@ -379,7 +366,6 @@ class HubSpotHelpDesk:
         return datetime.fromisoformat(moment).astimezone(self._zone).date()
 
 
-NO_HISTORY = "HubSpot isn't responding, so requests and earlier contact are missing."
 _SEARCHABLE = {"phone": "phone_number", "mobilephone": "mobile_number"}
 
 

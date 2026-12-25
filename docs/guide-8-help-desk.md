@@ -28,15 +28,17 @@ This follows one approved form until it is a ticket in HubSpot, and back again o
 ## 1. The boundary moved
 
 Read `HelpDesk` in [directory.py](../backend/src/call_copilot/directory.py). It is a list of eight things a help desk
-has to be able to do, and nothing about how. Two classes can do them:
+has to be able to do, and nothing about how. Three classes can do them:
 
 | Class | Keeps requests in | Used |
 |---|---|---|
-| [sandbox/helpdesk.py](../backend/src/call_copilot/sandbox/helpdesk.py) | Our own tables | In the demo, and without a key |
-| [hubspot/helpdesk.py](../backend/src/call_copilot/hubspot/helpdesk.py) | A HubSpot account | With `COPILOT_HUBSPOT_KEY` |
+| [sandbox/helpdesk.py](../backend/src/call_copilot/sandbox/helpdesk.py) | Our own tables | In the demo, and when nothing is connected |
+| [hubspot/helpdesk.py](../backend/src/call_copilot/hubspot/helpdesk.py) | A HubSpot account | When an admin has connected it |
+| [zoho/helpdesk.py](../backend/src/call_copilot/zoho/helpdesk.py) | A Zoho Desk account | When an admin has connected it |
 
 The store (Shopify or our tables) and the help desk are two separate choices, because real companies mix them too.
-Zendesk or Freshdesk would be a third class, and nothing else would change.
+An admin connects them on the Connections page, or for the first team with a line in `backend/.env`.
+[Guide 11](guide-11-connections.md) tells how that works, how Zoho Desk differs, and how to add another one.
 
 ## 2. Our words and theirs
 
@@ -47,8 +49,9 @@ Zendesk or Freshdesk would be a third class, and nothing else would change.
 | Earlier contact, a saved summary | Call |
 
 HubSpot doesn't know which form a ticket came from, or what was promised. Like most help desks, it lets a company
-add fields. [fields.py](../backend/src/call_copilot/hubspot/fields.py) lists ours, and the command
-`connect-hubspot` adds them. It only adds what is missing, so you can run it as often as you like.
+add fields. [fields.py](../backend/src/call_copilot/hubspot/fields.py) lists ours. They are added when you connect
+HubSpot on the page, or by the command `connect-hubspot`. Only what is missing is added, so you can do it as often as
+you like.
 
 ## 3. Never twice
 

@@ -8,13 +8,16 @@ for example COPILOT_DATABASE_URL. A file named `.env` in the backend folder work
 suit your laptop, so you don't need to set anything to try the project.
 """
 
+import base64
 from datetime import date, datetime
 from pathlib import Path
 from typing import Literal, Self
 from zoneinfo import ZoneInfo
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from call_copilot.connections.safe import KEY_BYTES
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -54,6 +57,10 @@ class Settings(BaseSettings):
     # Seconds between two questions to the AI. A free account allows only a few per minute.
     ai_pause: float = Field(default=4, ge=0)
 
+    # Opens the keys that companies save on the Connections page, see connections/safe.py. Without
+    # it, nothing can be saved there. `python -m call_copilot secret-key` makes one.
+    secret_key: SecretStr | None = None
+
     # The Shopify store with the customers and orders. Leave all three empty to use the made-up
     # company's own tables. Our keys are sent to this address, so it must be a Shopify one.
     shopify_store: str = Field(default="", pattern=r"^([a-z0-9][a-z0-9-]*\.myshopify\.com)?$")
@@ -75,6 +82,19 @@ class Settings(BaseSettings):
     demo_per_hour: int = Field(default=10, ge=0)  # new demos from one internet address
     demo_ai_per_visitor: int = Field(default=60, ge=0)
     demo_ai_per_day: int = Field(default=200, ge=0)  # for all visitors together
+
+    @field_validator("secret_key")
+    @classmethod
+    def _is_a_real_key(cls, key: SecretStr | None) -> SecretStr | None:
+        if key is None or not key.get_secret_value():
+            return None
+        try:
+            fits = len(base64.urlsafe_b64decode(key.get_secret_value())) == KEY_BYTES
+        except ValueError:
+            fits = False
+        if not fits:
+            raise ValueError("Make it with `python -m call_copilot secret-key`, not by hand.")
+        return key
 
     @model_validator(mode="after")
     def _all_of_shopify_or_nothing(self) -> Self:

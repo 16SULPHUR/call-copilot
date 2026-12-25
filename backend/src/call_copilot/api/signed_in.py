@@ -63,7 +63,7 @@ async def get_admin(person: Annotated[Person, Depends(get_person)]) -> Person:
 
 
 async def get_desk(request: Request, person: Annotated[Person, Depends(get_person)]) -> Desk:
-    return cast(Desks, request.app.state.desks).of(person)
+    return await cast(Desks, request.app.state.desks).of(person)
 
 
 Anyone = Annotated[Person, Depends(get_anyone)]
@@ -101,8 +101,14 @@ async def desk_for(socket: WebSocket) -> AsyncIterator[Desk | None]:
         yield None
         return
 
-    desk = cast(Desks, socket.app.state.desks).of(person)
-    checking = asyncio.create_task(_keep_checking(socket, sessions, secret))
+    try:
+        desk = await cast(Desks, socket.app.state.desks).of(person)
+    except DATABASE_DOWN as error:  # or the company's system can't be used, which is one as well
+        log.error("live connection closed, no desk: %s", type(error).__name__)
+        await socket.close(TRY_LATER)
+        yield None
+        return
+    checking = asyncio.create_task(_keep_checking(socket, sessions, secret, desk))
     try:
         with desk.in_use(), suppress(WebSocketDisconnect):
             yield desk
@@ -110,10 +116,17 @@ async def desk_for(socket: WebSocket) -> AsyncIterator[Desk | None]:
         checking.cancel()
 
 
-async def _keep_checking(socket: WebSocket, sessions: Sessions, secret: str | None) -> None:
+async def _keep_checking(
+    socket: WebSocket, sessions: Sessions, secret: str | None, desk: Desk
+) -> None:
     """A connection can stay open for days. Whoever is switched off must not keep listening."""
     while True:
-        await asyncio.sleep(CHECK_AGAIN)
+        with suppress(TimeoutError):
+            await asyncio.wait_for(desk.cleared.wait(), CHECK_AGAIN)
+            # An admin has connected another system. The page comes back by itself, to a new desk.
+            with suppress(RuntimeError, WebSocketDisconnect):
+                await socket.close(TRY_LATER)
+            return
         try:
             await sessions.who(secret)
         except NotSignedInError:

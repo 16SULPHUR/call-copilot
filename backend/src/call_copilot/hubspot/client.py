@@ -12,7 +12,7 @@ from typing import Any
 import httpx2
 
 from call_copilot.config import Settings
-from call_copilot.directory import CompanyDownError
+from call_copilot.directory import CompanyDownError, KeysRefusedError
 
 log = logging.getLogger(__name__)
 
@@ -23,8 +23,8 @@ WAIT_SECONDS = 1.0  # after too many requests, and twice that the second time
 
 NO_ANSWER = "HubSpot isn't responding. Try again in a moment."
 REFUSED = "HubSpot didn't accept this. The backend's window shows what kind of problem it was."
-KEY_REFUSED = "HubSpot refuses our key. Check COPILOT_HUBSPOT_KEY in backend/.env, then restart."
-NOT_ALLOWED = "Our HubSpot key may not do this. The README lists what it has to be allowed to do."
+KEY_REFUSED = "HubSpot refuses our key. An admin can enter a new one under Connections."
+NOT_ALLOWED = "Our HubSpot key may not do this. Connections lists the permissions it needs."
 
 
 def connect(settings: Settings) -> "HubSpotClient | None":
@@ -87,7 +87,7 @@ class HubSpotClient:
         log.error("HubSpot answered %s with status %s", method, reply.status_code)
         match reply.status_code:
             case 401:
-                raise CompanyDownError(KEY_REFUSED)
+                raise KeysRefusedError(KEY_REFUSED)
             case 403:
                 if missing := _missing_permissions(reply):
                     log.error("The HubSpot key also needs one of: %s", ", ".join(missing))

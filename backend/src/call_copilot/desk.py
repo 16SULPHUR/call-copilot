@@ -12,7 +12,7 @@ while. Nothing gets lost then, because everything that matters is in the databas
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -41,6 +41,7 @@ class Job(Protocol):
 
 @dataclass
 class Desk:
+    workspace_id: int
     updates: LiveUpdates
     calls: CallService
     forms: FormService
@@ -53,6 +54,8 @@ class Desk:
     jobs: Sequence[Job]  # the recorded callers, the live customer, and the AI that listens
 
     screens: int = 0  # how many are open right now
+    # Set when the desk is taken away while screens are open. Then they have to connect again.
+    cleared: asyncio.Event = field(default_factory=asyncio.Event)
     last_used: float = field(default_factory=time.monotonic)
     tasks: list[asyncio.Task[None]] = field(default_factory=list)
 
@@ -68,14 +71,23 @@ class Desk:
 
 
 class Desks:
-    def __init__(self, set_up: Callable[[Person], Desk]) -> None:
+    def __init__(
+        self,
+        find_directory: Callable[[Person], Awaitable[CompanyDirectory]],
+        set_up: Callable[[Person, CompanyDirectory], Desk],
+    ) -> None:
+        self._find_directory = find_directory
         self._set_up = set_up
         self._desks: dict[int, Desk] = {}  # by the person's id
 
-    def of(self, person: Person) -> Desk:
+    async def of(self, person: Person) -> Desk:
         desk = self._desks.get(person.id)
         if desk is None:
-            desk = self._desks[person.id] = self._set_up(person)
+            directory = await self._find_directory(person)
+            # Their page asks for several things at once, so another request may have been quicker.
+            desk = self._desks.get(person.id)
+        if desk is None:
+            desk = self._desks[person.id] = self._set_up(person, directory)
             desk.tasks = start(desk.jobs)
         desk.last_used = time.monotonic()
         return desk
@@ -89,6 +101,14 @@ class Desks:
                     # Out of the list first. Whoever comes back while we wait gets a new desk.
                     del self._desks[person_id]
                     await stop(desk.tasks)
+
+    async def clear(self, workspace_id: int) -> None:
+        """Everybody in this company gets a new desk, because their systems were changed."""
+        people = [who for who, desk in self._desks.items() if desk.workspace_id == workspace_id]
+        desks = [self._desks.pop(person_id) for person_id in people]
+        for desk in desks:
+            desk.cleared.set()
+        await stop([task for desk in desks for task in desk.tasks])
 
     async def close(self) -> None:
         tasks = [task for desk in self._desks.values() for task in desk.tasks]

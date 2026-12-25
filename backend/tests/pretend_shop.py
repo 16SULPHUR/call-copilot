@@ -32,10 +32,10 @@ class PretendShop:
         self._last_id = 31713621278890  # as long as real ones: they don't fit in a small number
 
     def client(self) -> ShopifyClient:
-        network = httpx2.MockTransport(self._answer)
+        network = httpx2.MockTransport(self.answer)
         return ShopifyClient("pretend.myshopify.com", "our-id", "our-secret", network)
 
-    def _answer(self, request: httpx2.Request) -> httpx2.Response:
+    def answer(self, request: httpx2.Request) -> httpx2.Response:
         assert request.url.host == "pretend.myshopify.com"
         if self.down:
             raise httpx2.ConnectTimeout("no answer")
@@ -63,6 +63,9 @@ class PretendShop:
         return f"gid://shopify/{kind}/{self._last_id}"
 
     # ---------- Questions ----------
+
+    def _WhichShop(self) -> Any:
+        return {"shop": {"name": "Pretend shop"}}
 
     def _FindCustomers(self, search: str) -> Any:
         # Returns everyone, like a search that is far too generous. Our code must check for itself.

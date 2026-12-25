@@ -11,6 +11,7 @@ import "./styles/app.css";
 import "./styles/call.css";
 import "./styles/landing.css";
 import "./styles/settings.css";
+import "./styles/connections.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html must contain an element with the id 'root'");

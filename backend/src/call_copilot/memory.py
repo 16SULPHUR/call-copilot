@@ -9,6 +9,7 @@ from call_copilot.directory import CompanyDownError
 log = logging.getLogger(__name__)
 
 REMEMBER_SECONDS = 60
+REST_SECONDS = 20  # after a system failed to answer. See `Histories`
 
 
 class Memory[Key, Answer]:
@@ -51,3 +52,34 @@ class Memory[Key, Answer]:
         if len(self._known) > self.SIZE:
             del self._known[next(iter(self._known))]
         return answer
+
+
+class Histories[Answer]:
+    """What a help desk told us about each customer, by the customer's id."""
+
+    def __init__(self, help_desk: str) -> None:
+        self._help_desk = help_desk
+        self._memory: Memory[int, Answer] = Memory()
+        self._resting_until = 0.0
+
+    def forget(self, customer_id: int) -> None:
+        self._memory.forget(customer_id)
+
+    async def get(self, customer_id: int, ask: Callable[[], Awaitable[Answer]]) -> Answer:
+        missing = (
+            f"{self._help_desk} isn't responding, so requests and earlier contact are missing."
+        )
+
+        async def try_it(_: int) -> Answer:
+            # The screen wants to know this again after every spoken line. If each line first waited
+            # for a system that doesn't answer, the transcript would fall behind the conversation.
+            if time.monotonic() < self._resting_until:
+                raise CompanyDownError(missing)
+            try:
+                return await ask()
+            except CompanyDownError as error:
+                self._resting_until = time.monotonic() + REST_SECONDS
+                log.warning("no history from %s: %s", self._help_desk, error)
+                raise CompanyDownError(missing) from None
+
+        return await self._memory.get(customer_id, try_it)

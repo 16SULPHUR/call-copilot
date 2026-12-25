@@ -6,6 +6,7 @@ from typing import Protocol
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from call_copilot.connections.tables import ConnectionRow
 from call_copilot.database import Database, Table
 from call_copilot.people.tables import TEAM, PersonRow, SessionRow, WorkspaceRow
 from call_copilot.sandbox.companies import COMPANIES
@@ -21,8 +22,8 @@ class DemoStore(Protocol):
         ...
 
 
-# Who may sign in. Rebuilding the made-up company doesn't touch your accounts.
-KEEP = {WorkspaceRow.__tablename__, PersonRow.__tablename__, SessionRow.__tablename__}
+# Who may sign in, and what they have connected. Rebuilding the made-up company doesn't touch that.
+KEEP = {table.__tablename__ for table in (WorkspaceRow, PersonRow, SessionRow, ConnectionRow)}
 
 
 async def rebuild(database: Database, today: date, store: DemoStore | None = None) -> None:

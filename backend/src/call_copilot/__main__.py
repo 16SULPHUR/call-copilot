@@ -7,6 +7,11 @@ python -m call_copilot add-admin  make an account for yourself, or choose a new 
                                   With --company internet, at that sample company
 python -m call_copilot connect-hubspot
                                   add the fields we need to your HubSpot account, once
+python -m call_copilot secret-key add a secret key to backend/.env, so that the Connections page can
+                                  save the keys of other systems
+python -m call_copilot forget-connections
+                                  throw away connections that can't be opened any more, because
+                                  the secret key is gone
 python -m call_copilot migrate    only bring the tables up to date (what a real deployment runs)
 python -m call_copilot contract   write down the shape of our data for the frontend
 python -m call_copilot record     let Gemini speak new sentences of the sample calls
@@ -17,21 +22,27 @@ import asyncio
 import getpass
 import json
 import logging
+from pathlib import Path
 
 import uvicorn
 
 from call_copilot.app import create_app
 from call_copilot.config import BACKEND_DIR, Settings
+from call_copilot.connections.choices import connections, safe_of
+from call_copilot.connections.manager import forget, unreadable
+from call_copilot.connections.safe import new_secret_key
+from call_copilot.connections.tables import Kind
 from call_copilot.database import DATABASE_DOWN, Database, is_up_to_date, migrate
 from call_copilot.directory import CompanyDownError
 from call_copilot.errors import BadValueError, ConflictError
 from call_copilot.hubspot import client as hubspot
 from call_copilot.hubspot.fields import prepare
 from call_copilot.people.sessions import Sessions
+from call_copilot.people.tables import TEAM
 from call_copilot.people.team import Team
 from call_copilot.sandbox import demo_data, recordings
 from call_copilot.sandbox.companies import COMPANIES
-from call_copilot.shopify.client import connect
+from call_copilot.shopify.connection import ShopifyLink
 from call_copilot.shopify.demo_store import ShopifyDemoStore
 
 CONTRACT_FILE = BACKEND_DIR.parent / "contract" / "openapi.json"
@@ -45,7 +56,39 @@ def serve(settings: Settings) -> None:
             "From the project folder, run:\n"
             "  uv run --directory backend python -m call_copilot reset"
         )
+    if asyncio.run(_unreadable(settings)):
+        raise SystemExit(
+            "Some saved connections can't be opened, because COPILOT_SECRET_KEY is missing or not "
+            "the one they were saved with.\n"
+            "Put the old key back into backend/.env. If it is lost, this forgets them, and you can "
+            "connect them again:\n"
+            "  uv run --directory backend python -m call_copilot forget-connections"
+        )
     uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+
+
+async def _unreadable(settings: Settings, forget_them: bool = False) -> int:
+    """How many connections can't be opened. `forget_them` also deletes these."""
+    database = Database(settings.database_url)
+    try:
+        found = await unreadable(database, safe_of(settings.secret_key))
+        if forget_them:
+            await forget(database, found)
+        return len(found)
+    finally:
+        await database.close()
+
+
+def secret_key(settings: Settings, file: Path = BACKEND_DIR / ".env") -> None:
+    """Adds the key to the settings file. It is never shown, so it can't end up in a chat."""
+    if settings.secret_key:
+        print("There is a secret key already. Connections saved with it need it, so it stays.")
+        return
+    before = file.read_text(encoding="utf-8") if file.exists() else ""
+    start = "" if not before or before.endswith("\n") else "\n"
+    with file.open("a", encoding="utf-8", newline="\n") as end:
+        end.write(f"{start}COPILOT_SECRET_KEY={new_secret_key()}\n")
+    print("Added a secret key to backend/.env. Keep a copy of that file. Now restart the backend.")
 
 
 def reset(settings: Settings) -> None:
@@ -54,16 +97,19 @@ def reset(settings: Settings) -> None:
     migrate(settings.database_url)
 
     async def rebuild() -> None:
-        database, shop = Database(settings.database_url), connect(settings)
+        database = Database(settings.database_url)
+        connected = connections(database, settings)
         try:
-            store = ShopifyDemoStore(shop, settings.timezone) if shop else None
+            link = await connected.link(TEAM, Kind.STORE)
+            store = None
+            if isinstance(link, ShopifyLink):
+                store = ShopifyDemoStore(link.shop, settings.timezone)
             if store:
                 print("Filling the Shopify store. This takes up to 2 minutes.")
             await demo_data.rebuild(database, settings.today(), store)
         finally:
+            await connected.close()
             await database.close()
-            if shop:
-                await shop.close()
 
     asyncio.run(rebuild())
     print("The demo customers are ready.")
@@ -148,6 +194,8 @@ def main() -> None:
             "reset",
             "add-admin",
             "connect-hubspot",
+            "secret-key",
+            "forget-connections",
             "migrate",
             "contract",
             "record",
@@ -177,6 +225,11 @@ def main() -> None:
                 add_admin(settings, arguments.company)
             case "connect-hubspot":
                 connect_hubspot(settings)
+            case "secret-key":
+                secret_key(settings)
+            case "forget-connections":
+                gone = asyncio.run(_unreadable(settings, forget_them=True))
+                print(f"Forgot {gone} connections. The others stay.")
             case "migrate":
                 migrate(settings.database_url)
             case "contract":

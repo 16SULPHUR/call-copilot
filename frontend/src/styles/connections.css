@@ -1,0 +1,127 @@
+/* The page where an admin connects the company's own systems. */
+
+.connections > section,
+.note {
+  display: grid;
+  gap: 1rem;
+}
+
+.connections > .small {
+  max-width: 80ch;
+}
+
+.note,
+.connected {
+  padding: 1.25rem;
+  border: 1.5px solid var(--text);
+  border-radius: var(--round);
+}
+
+.connected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+
+.connected > p:first-child {
+  display: grid;
+  flex: 1 1 16rem;
+}
+
+.connected > p:first-child strong {
+  font-size: 1.375rem;
+}
+
+.connected .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+/* What came of a click gets a line of its own. */
+.connected > :is(output, [role="alert"]) {
+  flex-basis: 100%;
+}
+
+.connected > output {
+  color: light-dark(#0f7a42, #6fd39b); /* --go is made for white letters on top of it */
+  font-weight: 600;
+}
+
+.connected > output:empty {
+  display: contents; /* takes no space, but screen readers still know it */
+}
+
+.offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 0.75rem;
+}
+
+.offers li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.125rem 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round);
+}
+
+.offers strong {
+  font-size: 1.1875rem;
+}
+
+.offers button {
+  margin-top: auto;
+}
+
+/* ---------- The window that asks for the keys ---------- */
+
+.steps {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
+.steps li::marker {
+  font-weight: 700;
+}
+
+.permissions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.permissions > :is(.to-copy, output) {
+  grid-column: 1 / -1;
+}
+
+.to-copy {
+  display: block;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--soft);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  user-select: all; /* one click selects all of it */
+  white-space: pre-wrap;
+}
+
+.key-field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.key-field label {
+  font-weight: 600;
+}
+
+.key-field :is(input, select) {
+  width: 100%;
+  font-weight: 400;
+}

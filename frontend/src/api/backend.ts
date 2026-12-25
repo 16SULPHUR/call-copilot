@@ -29,6 +29,12 @@ export type PolicyNote = Schemas["PolicyNote"];
 export type PossibleAction = Schemas["PossibleAction"];
 export type TicketField = Schemas["TicketField"];
 export type Todo = Schemas["Todo"];
+export type ConnectionsPage = Schemas["ConnectionsPage"];
+export type Choice = Schemas["Choice"];
+export type Offer = Schemas["Offer"];
+export type ConnectionInput = Schemas["Input"];
+// The rules of a policy also have a "Check". With two of the same name, the backend writes where each is from.
+export type ConnectionCheck = Schemas["call_copilot__connections__manager__Check"];
 export type Call = Schemas["Call"];
 export type Customer = Schemas["Customer"];
 export type CustomerMatch = Schemas["CustomerMatch"];
@@ -79,6 +85,16 @@ export const saveCompany = (profile: Profile, version: number) =>
   send<Company>("POST", "/api/company", { profile, version });
 export const resetCompany = (version: number) => send<Company>("POST", "/api/company/reset", { version });
 export const getTicketFields = () => send<TicketField[]>("GET", "/api/company/ticket-fields");
+
+// The company's own store and help desk. The backend only lets admins do this, and never sends a key back.
+export const getConnections = () => send<ConnectionsPage>("GET", "/api/connections");
+/** `values` are the keys, by the name of the input. */
+export const connectService = (service: string, values: Record<string, string>) =>
+  send<ConnectionsPage>("POST", `/api/connections/${service}`, { values });
+export const checkConnection = (kind: Choice["kind"]) =>
+  send<ConnectionCheck>("POST", `/api/connections/${kind}/check`);
+export const disconnectService = (kind: Choice["kind"]) =>
+  send<ConnectionsPage>("POST", `/api/connections/${kind}/disconnect`);
 
 // The pages beside the call.
 export const getOverview = () => send<Overview>("GET", "/api/overview");

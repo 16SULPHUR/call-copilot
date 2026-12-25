@@ -456,6 +456,149 @@
         }
       }
     },
+    "/api/connections": {
+      "get": {
+        "summary": "Read",
+        "operationId": "read_api_connections_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/{service}": {
+      "post": {
+        "summary": "Connect",
+        "operationId": "connect_api_connections__service__post",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Service"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Typed"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/{kind}/check": {
+      "post": {
+        "summary": "Check",
+        "operationId": "check_api_connections__kind__check_post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/call_copilot__connections__manager__Check"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connections/{kind}/disconnect": {
+      "post": {
+        "summary": "Disconnect",
+        "operationId": "disconnect_api_connections__kind__disconnect_post",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionsPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/overview": {
       "get": {
         "summary": "Home",
@@ -1678,34 +1821,48 @@
         ],
         "title": "ChangedColleague"
       },
-      "Check": {
+      "Choice": {
         "properties": {
-          "title": {
-            "type": "string",
-            "title": "Title"
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
           },
-          "number": {
-            "type": "string",
-            "title": "Number"
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Now"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "holds": {
-            "type": "boolean",
-            "title": "Holds"
+          "falls_back_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Falls Back To"
           },
-          "because": {
-            "type": "string",
-            "title": "Because"
+          "offers": {
+            "items": {
+              "$ref": "#/components/schemas/Offer"
+            },
+            "type": "array",
+            "title": "Offers"
           }
         },
         "type": "object",
         "required": [
-          "title",
-          "number",
-          "holds",
-          "because"
+          "kind",
+          "now",
+          "falls_back_to",
+          "offers"
         ],
-        "title": "Check",
-        "description": "What the policy says about one thing the customer has."
+        "title": "Choice"
       },
       "ChosenCompany": {
         "properties": {
@@ -1898,6 +2055,27 @@
         ],
         "title": "ConfirmedAction",
         "description": "Sent after the second click. What it does is in the company's settings, not in here."
+      },
+      "ConnectionsPage": {
+        "properties": {
+          "can_save": {
+            "type": "boolean",
+            "title": "Can Save"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "can_save",
+          "choices"
+        ],
+        "title": "ConnectionsPage"
       },
       "Contact": {
         "properties": {
@@ -2716,6 +2894,51 @@
         ],
         "title": "IncomingCall"
       },
+      "Input": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint",
+            "default": ""
+          },
+          "secret": {
+            "type": "boolean",
+            "title": "Secret",
+            "default": false
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Options",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "Input",
+        "description": "One field for the admin to fill in."
+      },
+      "Kind": {
+        "type": "string",
+        "enum": [
+          "store",
+          "help_desk"
+        ],
+        "title": "Kind"
+      },
       "Line": {
         "properties": {
           "number": {
@@ -2866,6 +3089,117 @@
           "profile"
         ],
         "title": "NewProfile"
+      },
+      "Now": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "name",
+          "account",
+          "since",
+          "by"
+        ],
+        "title": "Now",
+        "description": "What is connected. Never the keys, not even a part of them."
+      },
+      "Offer": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "title": "About"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "allow": {
+            "type": "string",
+            "title": "Allow"
+          },
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/Input"
+            },
+            "type": "array",
+            "title": "Inputs"
+          },
+          "fits": {
+            "type": "boolean",
+            "title": "Fits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "about",
+          "address",
+          "steps",
+          "allow",
+          "inputs",
+          "fits"
+        ],
+        "title": "Offer",
+        "description": "A service in the words of the Connections page. See `Service`."
       },
       "OpenedCall": {
         "properties": {
@@ -3349,7 +3683,7 @@
           },
           "checks": {
             "items": {
-              "$ref": "#/components/schemas/Check"
+              "$ref": "#/components/schemas/call_copilot__policies__view__Check"
             },
             "type": "array",
             "title": "Checks"
@@ -4002,6 +4336,22 @@
         "title": "Todo",
         "description": "Something we owe a customer: a promise from a call, or an open request."
       },
+      "Typed": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "values"
+        ],
+        "title": "Typed"
+      },
       "Urgency": {
         "type": "string",
         "enum": [
@@ -4051,6 +4401,53 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "call_copilot__connections__manager__Check": {
+        "properties": {
+          "works": {
+            "type": "boolean",
+            "title": "Works"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "works",
+          "message"
+        ],
+        "title": "Check"
+      },
+      "call_copilot__policies__view__Check": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "holds": {
+            "type": "boolean",
+            "title": "Holds"
+          },
+          "because": {
+            "type": "string",
+            "title": "Because"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "number",
+          "holds",
+          "because"
+        ],
+        "title": "Check",
+        "description": "What the policy says about one thing the customer has."
       }
     }
   }

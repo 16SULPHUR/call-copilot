@@ -5,7 +5,7 @@ information and fills in forms, and the person approves everything.
 
 This is a learning project. It runs in a sandbox with two made-up companies, a home appliance shop and an internet
 provider, so no real customer data or phone line is needed. Form filling and talking yourself need a key, and it is
-free. A Shopify test store and a HubSpot help desk are optional.
+free. A Shopify test store and a help desk in HubSpot or Zoho Desk are optional.
 
 **What works now:**
 
@@ -23,11 +23,13 @@ free. A Shopify test store and a HubSpot help desk are optional.
    everything without an account, in a small company of their own, with a guided tour.
 8. **The pages around it.** A home page with what is still to do, past calls, customers, a quick search (Ctrl+K),
    shortcuts and dark mode.
-9. **A real help desk.** Approved forms become tickets in HubSpot, if you connect it.
+9. **A real help desk.** Approved forms become tickets in HubSpot or Zoho Desk, if you connect one.
 10. **Settings.** Forms, rules and outcomes belong to the company, not to the code. An admin adds a field, describes it
     for the AI in one sentence, and the next call uses it.
 11. **Rules and actions.** The right policy appears when the customer asks about it, with the answer worked out. One
     click and one confirmation cancels an order, or switches an internet line back on.
+12. **Connections.** Each company connects its own store and help desk on a page in the app. The keys are saved
+    encrypted.
 
 To understand the code, read these in order:
 
@@ -41,6 +43,7 @@ To understand the code, read these in order:
 - [Reading guide 8: a real help desk](docs/guide-8-help-desk.md)
 - [Reading guide 9: a company is data](docs/guide-9-a-company-is-data.md)
 - [Reading guide 10: rules and actions](docs/guide-10-rules-and-actions.md)
+- [Reading guide 11: every company connects its own systems](docs/guide-11-connections.md)
 
 More background:
 
@@ -111,34 +114,35 @@ Without a key everything else works: you can hear the recorded calls, and fill i
 Treat the key like a password. Git ignores `backend/.env`, so the key stays on your computer. **Never put real
 customer data into this app with a free key:** Google may use what it receives to improve its products.
 
-### Connect a Shopify store, if you want one
+### Connect a store or a help desk, if you want one
 
-Without a store, the made-up customers and orders come from our own database, and everything else works too.
+Without them, everything is kept in our own database, and all of the app works too. Admins connect them on the
+**Connections** page, each company its own. Support people and visitors of the demo don't see that page.
+
+First make the key that encrypts what you enter there. You do this once, and it is not shown to you:
+
+```powershell
+uv run --directory backend python -m call_copilot secret-key
+```
+
+It adds a line to `backend/.env`. Keep a copy of that file, because without this line the saved connections can't be
+opened any more. Restart the backend, sign in as an admin, and open **Connections**. Each service lists its steps and
+the permissions it needs there. In short:
+
+**Shopify,** for customers and orders. Only for the appliance shop.
 
 1. In Shopify's [developer dashboard](https://dev.shopify.com/dashboard), create a **development store** and an
    **app**. Give the app these permissions: read and write customers, orders and products. Under "Protected
    customer data", select name, email, phone and address. Then install the app in the store.
-2. Put three lines in `backend/.env`. The last two values are on the app's Settings page:
+2. On the Connections page, enter the store's address, and the client ID and client secret from the app's Settings page.
+3. Run the `reset` command above, if you want the demo customers, products and orders in the store. It also deletes
+   the calls you made.
 
-   ```
-   COPILOT_SHOPIFY_STORE=your-store.myshopify.com
-   COPILOT_SHOPIFY_CLIENT_ID=
-   COPILOT_SHOPIFY_CLIENT_SECRET=
-   ```
+**Only ever use a test store.** `reset` deletes the demo customers it made and their orders. It refuses a store that
+isn't a development store. With a store connected, the button **Cancel order** really cancels the order there and gives
+the money back. In a test store, both are pretend.
 
-3. Run the `reset` command above. It puts the demo customers, products and orders into the store. Then restart
-   the backend.
-
-To go back to our own tables, put a `#` in front of the three lines, run `reset` and restart. **Only ever use a
-test store:** `reset` deletes the demo customers it made and their orders. It refuses a store that isn't a
-development store.
-
-With a store connected, the button **Cancel order** really cancels the order there and gives the money back. In a test
-store, both are pretend.
-
-### Connect a HubSpot help desk, if you want one
-
-Without it, requests and earlier contact stay in our own database.
+**HubSpot,** for requests and earlier contact.
 
 1. Create a free HubSpot account. In it, open **Development**, then **Keys** and **Service keys**, and create a key.
    Give it these eight permissions, and no more. Calls need none of their own:
@@ -150,17 +154,36 @@ Without it, requests and earlier contact stay in our own database.
    crm.schemas.tickets.read      crm.schemas.tickets.write
    ```
 
-2. In `backend/.env`, find the line `# COPILOT_HUBSPOT_KEY=`, remove the `# ` in front, and paste the key after the `=`.
-3. Add the extra fields that we need. This is safe to run again:
+2. Paste the key on the Connections page. The extra fields that we need are added for you.
 
-   ```powershell
-   uv run --directory backend python -m call_copilot connect-hubspot
-   ```
+**Zoho Desk,** for requests. It is free for up to 3 people. Summaries of calls stay in our own database.
 
-4. Restart the backend.
+1. Sign up for [Zoho Desk](https://www.zoho.com/desk/), and open it once so that Zoho sets it up.
+2. Open `api-console.zoho.in`, or `api-console.zoho.com` outside India. Choose **Self Client** and **Create**. Copy the
+   client ID and the client secret.
+3. On the tab **Generate Code**, paste the permissions from our Connections page, choose 10 minutes, and write any
+   description. Click **Create** and choose your Zoho Desk.
+4. Enter the code on the Connections page before the 10 minutes are over. It works only once. If something goes wrong,
+   make a new one.
 
-Shopify and HubSpot belong to the appliance shop's team. The internet provider and visitors of the demo always work
-with our own tables.
+Zoho may send your customers an email when a ticket is made or closed. That depends on the notification settings in your
+Zoho account. So only try it with made-up customers whose addresses end in `example.com`, such as the demo customers.
+
+A connection can't be changed while somebody of the company is on the phone.
+
+**Without the page.** The first team, which is the appliance shop, can also have its keys in `backend/.env`. What is
+connected on the page wins.
+
+- For Shopify, fill in `COPILOT_SHOPIFY_STORE`, `COPILOT_SHOPIFY_CLIENT_ID` and `COPILOT_SHOPIFY_CLIENT_SECRET`. Then
+  run `reset`.
+- For HubSpot, fill in `COPILOT_HUBSPOT_KEY`. Then add the extra fields. This is safe to run again:
+
+  ```powershell
+  uv run --directory backend python -m call_copilot connect-hubspot
+  ```
+
+Restart the backend after changing the file. To go back to our own tables, put a `#` in front of the lines and
+disconnect on the page. If it was a store, run `reset` as well.
 
 ## Run
 
@@ -198,7 +221,7 @@ uv run --directory backend python -m call_copilot record
 | `uv run mypy` | `npm run typecheck` | The pieces fit together |
 | `uv run ruff check .` | `npm run lint` | Common mistakes |
 
-Those checks never contact Gemini or Shopify. To measure how often the AI is right, run this in `backend/`. It needs a
+Those checks never contact Gemini, Shopify, HubSpot or Zoho. To measure how often the AI is right, run this in `backend/`. It needs a
 key, takes about 8 minutes, and asks 40 questions. With `--company internet` it only takes the calls to that company:
 
 ```powershell

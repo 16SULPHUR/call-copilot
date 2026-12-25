@@ -46,6 +46,9 @@ DELIVERED = "Delivered on"
 RETURNED = "Returned"  # "Yes"
 WARRANTY = "Warranty until"  # on one item of an order
 
+# What can be the matter with an order here. A company's profile has to have words for all of them.
+STATES = {"placed", "shipped", "delivered", "returned", "cancelled"}
+
 # The $name parts are blanks. The values are sent separately, see `ShopifyClient.ask`.
 FIND_CUSTOMERS = """
 query FindCustomers($search: String!) {
@@ -350,7 +353,7 @@ def _item(item: dict[str, Any]) -> OrderItem:
 
 
 def _status(order: dict[str, Any], delivered_on: date | None) -> str:
-    """One of the states in sandbox/companies/appliances/profile.py. Any shop needs these five."""
+    """One of STATES."""
     if order["cancelledAt"]:
         return "cancelled"
     if order["returnStatus"] == "RETURNED" or _extra(order).get(RETURNED) == "Yes":

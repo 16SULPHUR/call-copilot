@@ -20,6 +20,7 @@ import { useAction } from "../api/useAction.ts";
 import { useLoaded } from "../api/useLoaded.ts";
 import { callerName, CallScreen } from "../call/CallScreen.tsx";
 import { CompanyContext, useCompany } from "../company.ts";
+import { ConnectionsPage } from "../connections/ConnectionsPage.tsx";
 import { CustomerPage, CustomersPage } from "../customers/CustomersPage.tsx";
 import { HomePage } from "../home/HomePage.tsx";
 import { PastCallPage, PastCallsPage } from "../past/PastCallsPage.tsx";
@@ -44,6 +45,7 @@ const PAGES: { path: string; name: string; icon: IconName; for?: "admins" | "edi
   { path: "/calls", name: "Past calls", icon: "calls" },
   { path: "/customers", name: "Customers", icon: "customers" },
   { path: "/settings", name: "Settings", icon: "settings", for: "editors" },
+  { path: "/connections", name: "Connections", icon: "plug", for: "admins" },
   { path: "/team", name: "Team", icon: "team", for: "admins" },
 ];
 
@@ -52,14 +54,14 @@ type Props = { me: Me; info: AppInfo; onChanged: (me: Me) => void };
 export function Workspace(props: Props) {
   const { call, connection } = useLiveCall();
   // Loaded again for every call, because an admin may have changed the forms since the last one.
-  const { data, problem } = useLoaded(getCompany, call?.id ?? "no call");
+  const { data, problem, reload } = useLoaded(getCompany, call?.id ?? "no call");
   const [saved, setSaved] = useState<Company | null>(null);
   // Whichever is newer: what was loaded, or what this person has just saved.
   const company = saved && data && saved.version > data.version ? saved : data;
   if (!company) return problem && <p role="alert">{problem}</p>;
   return (
     <CompanyContext value={company}>
-      <Pages {...props} call={call} connection={connection} onSaved={setSaved} />
+      <Pages {...props} call={call} connection={connection} onSaved={setSaved} onConnected={reload} />
     </CompanyContext>
   );
 }
@@ -68,9 +70,10 @@ type PagesProps = Props & {
   call: Call | null;
   connection: Connection;
   onSaved: (company: Company) => void;
+  onConnected: () => void;
 };
 
-function Pages({ me, info, onChanged, call, connection, onSaved }: PagesProps) {
+function Pages({ me, info, onChanged, call, connection, onSaved, onConnected }: PagesProps) {
   const path = usePath();
   const { profile, may_change } = useCompany();
   const line = usePhoneLine(call, info.sandbox);
@@ -189,6 +192,8 @@ function Pages({ me, info, onChanged, call, connection, onSaved }: PagesProps) {
             <CustomerPage key={path} id={Number(path.slice("/customers/".length))} />
           ) : path === "/settings" && may_change ? (
             <SettingsPage onSaved={onSaved} />
+          ) : path === "/connections" && me.role === "admin" ? (
+            <ConnectionsPage onChanged={onConnected} />
           ) : path === "/team" && me.role === "admin" ? (
             <TeamPage me={me} />
           ) : path === "/account" ? (
