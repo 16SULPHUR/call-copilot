@@ -22,6 +22,7 @@ TRIES = 3
 WAIT_SECONDS = 1.0  # after too many requests, and twice that the second time
 
 NO_ANSWER = "HubSpot isn't responding. Try again in a moment."
+REFUSED = "HubSpot didn't accept this. The backend's window shows what kind of problem it was."
 KEY_REFUSED = "HubSpot refuses our key. Check COPILOT_HUBSPOT_KEY in backend/.env, then restart."
 NOT_ALLOWED = "Our HubSpot key may not do this. The README lists what it has to be allowed to do."
 
@@ -92,8 +93,17 @@ class HubSpotClient:
                     log.error("The HubSpot key also needs one of: %s", ", ".join(missing))
                 raise CompanyDownError(NOT_ALLOWED)
             case 400 | 409:
-                raise RefusedError(NO_ANSWER)
+                if kind := _kind_of_problem(reply):
+                    log.error("HubSpot's name for the problem: %s", kind)
+                raise RefusedError(REFUSED)
         raise CompanyDownError(NO_ANSWER)
+
+
+def _kind_of_problem(reply: httpx2.Response) -> str:
+    """HubSpot's own short name for it, such as "PropertyValidationError.INVALID_DATE". The names
+    never contain anything about a customer, and they can be looked up."""
+    names = re.findall(r'"(?:category|subCategory|code)":\s*"([A-Za-z_.]+)"', reply.text)
+    return ", ".join(sorted(set(names)))
 
 
 def _missing_permissions(reply: httpx2.Response) -> list[str]:

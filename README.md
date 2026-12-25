@@ -23,7 +23,7 @@ free. A Shopify test store and a HubSpot help desk are optional.
    everything without an account, in a small company of their own, with a guided tour.
 8. **The pages around it.** A home page with what is still to do, past calls, customers, a quick search (Ctrl+K),
    shortcuts and dark mode.
-9. **A real help desk.** Approved forms become tickets in HubSpot, if you connect it. Not tried with a real account yet.
+9. **A real help desk.** Approved forms become tickets in HubSpot, if you connect it.
 10. **Settings.** Forms, rules and outcomes belong to the company, not to the code. An admin adds a field, describes it
     for the AI in one sentence, and the next call uses it.
 11. **Rules and actions.** The right policy appears when the customer asks about it, with the answer worked out. One
@@ -141,9 +141,15 @@ store, both are pretend.
 Without it, requests and earlier contact stay in our own database.
 
 1. Create a free HubSpot account. In it, open **Development**, then **Keys** and **Service keys**, and create a key.
-   Give it these permissions: `crm.objects.contacts.read`, `crm.objects.contacts.write`, `crm.objects.tickets.read`,
-   `crm.objects.tickets.write`, `crm.schemas.contacts.read` and `crm.schemas.contacts.write`. HubSpot's list doesn't say
-   which one calls and extra ticket fields need. If one is missing, the backend's window shows its name.
+   Give it these eight permissions, and no more. Calls need none of their own:
+
+   ```text
+   crm.objects.contacts.read     crm.objects.contacts.write
+   crm.objects.tickets.read      crm.objects.tickets.write
+   crm.schemas.contacts.read     crm.schemas.contacts.write
+   crm.schemas.tickets.read      crm.schemas.tickets.write
+   ```
+
 2. In `backend/.env`, find the line `# COPILOT_HUBSPOT_KEY=`, remove the `# ` in front, and paste the key after the `=`.
 3. Add the extra fields that we need. This is safe to run again:
 

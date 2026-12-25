@@ -1,7 +1,8 @@
 """A pretend HubSpot that lives in memory. The counterpart of pretend_shop.py.
 
 It is as strict as the real one where that matters to us: it refuses fields that nobody added, a
-second record with the same unique value, and its search is slow to notice new records.
+second record with the same unique value and a second field with the same label. Its search is slow
+to notice new records.
 """
 
 import json
@@ -41,6 +42,8 @@ class PretendHub:
         self.fields = {kind: set(names) for kind, names in KNOWN.items()}
         self.unique: dict[str, set[str]] = {kind: set() for kind in PLURAL}
         self.groups: set[str] = set()
+        # A real account comes with hundreds of fields. These have labels that we might want too.
+        self.labels = {kind: {"Form": "its own", "Call": "its own"} for kind in PLURAL}
         self.described: dict[str, dict[str, Any]] = {}  # of tickets, by name
         self.requests: list[str] = []
         self.pipelines = [
@@ -157,6 +160,11 @@ class PretendHub:
             self.groups.add(kind)
             return 201, {}
         assert body["groupName"] == "call_copilot" and kind in self.groups
+        owner = self.labels[kind].get(body["label"])
+        if owner == "its own" or owner in self.fields[kind]:  # a removed field frees its label
+            problem = "PropertyValidationError.NON_UNIQUE_PROPERTY_LABEL"
+            return 400, {"message": "Property labels must be unique", "subCategory": problem}
+        self.labels[kind][body["label"]] = body["name"]
         self.fields[kind].add(body["name"])
         if body.get("hasUniqueValue"):
             self.unique[kind].add(body["name"])
@@ -179,7 +187,8 @@ class PretendHub:
         for name in self.unique[kind] | {"email"}:
             for number, other in self.records[kind].items():
                 if name in its and number != itself and other["properties"].get(name) == its[name]:
-                    return 409, {"message": "exists"}
+                    # The real one has a different answer for an email address that exists already.
+                    return (409 if name == "email" else 400), {"message": "exists"}
         return None
 
     def _one(

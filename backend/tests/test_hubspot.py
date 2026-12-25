@@ -19,6 +19,7 @@ from call_copilot.directory import (
     RequestStatus,
 )
 from call_copilot.hubspot import client as client_module
+from call_copilot.hubspot.client import RefusedError
 from call_copilot.hubspot.fields import prepare
 from call_copilot.hubspot.helpdesk import HubSpotHelpDesk
 from tests.pretend_hub import PretendHub
@@ -66,6 +67,15 @@ async def test_adding_our_fields_twice_does_no_harm(hub: PretendHub) -> None:
     assert await prepare(hub.client()) == 1
 
 
+async def test_a_label_that_is_taken_says_what_is_wrong(
+    hub: PretendHub, caplog: pytest.LogCaptureFixture
+) -> None:
+    field = {"name": "form", "label": "Form", "groupName": "call_copilot"}
+    with pytest.raises(RefusedError, match="didn't accept this"):
+        await hub.client().post("/crm/v3/properties/tickets", field)
+    assert "NON_UNIQUE_PROPERTY_LABEL" in caplog.text
+
+
 async def test_a_form_becomes_a_ticket_of_a_new_contact(
     hub: PretendHub, desk: HubSpotHelpDesk
 ) -> None:
@@ -89,6 +99,7 @@ async def test_a_ticket_also_gets_the_companys_own_fields(
     hub.describe("weight", "Weight", "number", "number")
     hub.describe("hs_num_times_contacted", "Times contacted", "string", "text")
     hub.describe("hs_ticket_priority", "Priority", "enumeration", "select", HIGH="High")
+    hub.describe("hubspot_owner_id", "Ticket owner", "enumeration", "select")  # no options
     fields = await desk.ticket_fields()
     assert [(field.name, field.type) for field in fields] == [
         ("city_office", "choice"),

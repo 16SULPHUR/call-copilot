@@ -6,8 +6,8 @@ from there.
 
 This follows one approved form until it is a ticket in HubSpot, and back again on the next call.
 
-> **Not tried with a real account yet.** It was built from HubSpot's documentation, and tested against a small
-> pretend HubSpot. The last part of this guide lists what still has to be checked.
+> **Tried with a real, free account on 25 December 2026.** It was built from HubSpot's documentation and a small
+> pretend HubSpot first. The last part of this guide tells what the real one did differently.
 
 ## The whole trip
 
@@ -55,7 +55,7 @@ add fields. [fields.py](../backend/src/call_copilot/hubspot/fields.py) lists our
 Networks fail at bad moments: HubSpot makes the ticket, and the answer gets lost. We don't know if it worked. Trying
 again could make two tickets, and not trying could make none.
 
-The way out is a field called "Form". It holds the number of our draft, and HubSpot refuses two tickets with the same
+The way out is a field called "Copilot form". It holds the number of our draft, and HubSpot refuses two tickets with the same
 value there. So we simply try again, and if it is refused, we fetch the ticket that already exists. Many payment
 systems do the same, and call it an "idempotency key".
 
@@ -73,13 +73,25 @@ systems do the same, and call it an "idempotency key".
 [pretend_hub.py](../backend/tests/pretend_hub.py) is a HubSpot in 240 lines. It keeps tickets, refuses doubles and can
 be told to break. [test_hubspot.py](../backend/tests/test_hubspot.py) uses it, so no test needs an account.
 
-A pretend service only knows what we believe about the real one. That is its weakness, and the reason for the list
-below.
+A pretend service only knows what we believe about the real one. That is its weakness. So before you trust it, try the
+real one once, as we did here.
 
-## Still to check with a real account
+## What the real HubSpot taught us
 
-1. Does a free account offer service keys?
-2. Which permission do calls need? HubSpot's list names some for contacts and tickets, and none for calls. If one is
-   missing, the backend's window shows its name.
-3. May we add fields of our own to calls?
-4. Does it refuse a double the way we expect?
+| We wondered | The answer |
+|---|---|
+| Does a free account offer service keys? | Yes |
+| Which permission do calls need? | None of their own. The ones for contacts are enough |
+| May we add fields of our own to calls? | Yes |
+| Does it refuse a double? | Yes, for tickets, calls and contacts |
+| How far is the search behind? | Up to about 6 seconds in our try |
+
+Two things were different from what we believed, and both are corrected:
+
+1. **Every label must be unique.** HubSpot has a field of its own with the label "Form", so it refused ours, and the
+   command only said "HubSpot isn't responding". Now all our labels start with "Copilot", and the backend's window
+   shows HubSpot's own name for the problem.
+2. **"Ticket owner" is a list without choices.** The settings page offered it for linking, but nobody could have picked
+   anything. Lists without choices are left out now.
+
+The pretend HubSpot now refuses a label that is taken, and answers a double with the same code as the real one.

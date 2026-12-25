@@ -6,7 +6,7 @@ _Version 11, 2026-12-25. Built so far: caller lookup ([guide 1](guide-1-caller-l
 ([guide 6](guide-6-call-wrap-up.md)), login with the new screens ([guide 7](guide-7-login-and-screens.md)), a help desk
 ([guide 8](guide-8-help-desk.md)), settings and a second company ([guide 9](guide-9-a-company-is-data.md)), and rules
 and actions ([guide 10](guide-10-rules-and-actions.md)).
-Next: connect a real HubSpot account. Then we choose between a side panel inside the help desk, hosting on AWS and
+A real, free HubSpot account is connected since 25 December 2026. Next we choose between a side panel inside the help desk, hosting on AWS and
 a real phone line._
 
 ## Goal
@@ -365,7 +365,7 @@ Real companies already have systems, and each works differently.
 
 | Step | What it means | State on 25 December 2026 |
 |---|---|---|
-| 1. A real help desk | Approved forms become HubSpot tickets | Built and tested against a pretend HubSpot. A real account is next |
+| 1. A real help desk | Approved forms become HubSpot tickets | Done, and tried with a real, free HubSpot account |
 | 2. Settings instead of code | An admin changes forms, outcomes, rules and the notes for the AI | Done |
 | 3. A second company | An internet provider, only by describing it | Done |
 | 4. Rules and actions | The right policy with the answer worked out, and one click to cancel an order | Done, and tried in the Shopify test store |

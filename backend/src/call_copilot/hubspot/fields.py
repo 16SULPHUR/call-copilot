@@ -23,6 +23,10 @@ PROMISE_ON = "copilot_promise_on"
 KEPT_ON = "copilot_promise_kept_on"
 
 
+# HubSpot refuses a second field with the same label, and it has hundreds of its own. One of them is
+# called "Form", for example. So all our labels start with a word that theirs don't.
+
+
 def _text(name: str, label: str, unique: bool = False) -> dict[str, Any]:
     # "unique" makes HubSpot refuse a second record with the same value. It also lets us fetch a
     # record by this field instead of by HubSpot's own number.
@@ -35,21 +39,21 @@ def _day(name: str, label: str) -> dict[str, Any]:
 
 
 EXTRA: dict[str, list[dict[str, Any]]] = {
-    "contacts": [_text(CUSTOMER, "Customer number", unique=True)],
+    "contacts": [_text(CUSTOMER, "Copilot customer number", unique=True)],
     "tickets": [
-        _text(SUBMISSION, "Form", unique=True),
-        _text(CUSTOMER, "Customer number"),
-        _text(KIND, "Kind of form"),
-        _text(ORDER, "Order number"),
-        _day(DUE_ON, "Due on"),
+        _text(SUBMISSION, "Copilot form", unique=True),
+        _text(CUSTOMER, "Copilot customer number"),
+        _text(KIND, "Copilot kind of form"),
+        _text(ORDER, "Copilot order number"),
+        _day(DUE_ON, "Copilot due on"),
     ],
     "calls": [
-        _text(SUBMISSION, "Call", unique=True),
-        _text(CUSTOMER, "Customer number"),
-        _text(OUTCOME, "Outcome"),
-        _text(PROMISE, "What we promised"),
-        _day(PROMISE_ON, "Promised by"),
-        _day(KEPT_ON, "Promise kept on"),
+        _text(SUBMISSION, "Copilot call", unique=True),
+        _text(CUSTOMER, "Copilot customer number"),
+        _text(OUTCOME, "Copilot outcome"),
+        _text(PROMISE, "Copilot promise"),
+        _day(PROMISE_ON, "Copilot promised by"),
+        _day(KEPT_ON, "Copilot promise kept on"),
     ],
 }
 
@@ -102,6 +106,8 @@ def ticket_field(its: dict[str, Any]) -> TicketField | None:
                 for option in its.get("options", [])
                 if not option.get("hidden")
             }
+            if not options:
+                return None  # such as the ticket's owner: HubSpot keeps that list somewhere else
             return TicketField(name=name, label=its["label"], type="choice", options=options)
         case "date", _:
             return TicketField(name=name, label=its["label"], type="date")
