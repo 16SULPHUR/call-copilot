@@ -51,6 +51,11 @@ After signing in, the browser gets a long random secret in a cookie, and sends i
 | `samesite="lax"` | Another website clicking around in our app with your cookie |
 | `secure`, once we are online | The secret travelling without encryption |
 
+**The address matters.** The browser only keeps this cookie if the page and the backend are the same website. On
+your laptop both are `localhost`. With the backend at `127.0.0.1`, which is the same computer but another name, the
+browser throws the cookie away without a word: signing in succeeds, and the next request says you are signed out.
+See [.env.development](../frontend/.env.development).
+
 The database only has a fingerprint of the secret. So a stolen copy of the database can't be used to sign in.
 
 **Why not a JWT?** That is a signed ticket that needs no lookup, and many tutorials use it. But it stays valid until
