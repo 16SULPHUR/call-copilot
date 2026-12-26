@@ -237,7 +237,7 @@ export function resetBackend() {
 }
 
 export function setInfo(changes: object) {
-  const info = { samples: [shop], sandbox: true, demo: true, needs_admin: false, ...changes };
+  const info = { samples: [shop], sandbox: true, demo: true, ...changes };
   replies.set("/api/info", () => Response.json(info));
 }
 

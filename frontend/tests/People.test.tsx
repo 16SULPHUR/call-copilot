@@ -62,11 +62,10 @@ test("after signing in, you are on the page you wanted", async () => {
   );
 });
 
-test("the very first time, it says how to make an account", async () => {
-  setInfo({ needs_admin: true, demo: false });
+test("without a demo, the sign-in page doesn't offer one", async () => {
+  setInfo({ demo: false });
   arrive("/sign-in");
-  await screen.findByText("Nobody has an account yet.");
-  expect(page()).toContain("add-admin");
+  await heading("Sign in");
   expect(screen.queryByRole("button", { name: "Try the demo" })).toBeNull();
 });
 

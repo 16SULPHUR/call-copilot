@@ -696,8 +696,6 @@ export interface components {
             sandbox: boolean;
             /** Demo */
             demo: boolean;
-            /** Needs Admin */
-            needs_admin: boolean;
         };
         /** ApprovedForm */
         ApprovedForm: {

@@ -58,15 +58,6 @@ export function SignIn({ info, problem: noBackend, onSignedIn, tryDemo }: Props)
         </button>
         {(problem ?? noBackend) && <p role="alert">{problem ?? noBackend}</p>}
       </form>
-      {info?.needs_admin && (
-        <div className="hint">
-          <p>
-            <strong>Nobody has an account yet.</strong> Make the first one with this command, in the
-            project folder:
-          </p>
-          <code>uv run --directory backend python -m call_copilot add-admin</code>
-        </div>
-      )}
       <p className="small">Forgot your password? An admin of your team can give you a new one.</p>
       {info?.demo && (
         <div className="or">

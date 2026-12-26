@@ -763,18 +763,6 @@ body[data-tour="summary"] [data-key="finish"] {
   justify-self: start;
 }
 
-.hint {
-  display: grid;
-  gap: 0.5rem;
-  padding: 1rem 1.25rem;
-  border-radius: var(--round);
-  background: var(--soft);
-}
-
-.hint code {
-  overflow-wrap: anywhere;
-}
-
 .or {
   display: grid;
   justify-items: start;

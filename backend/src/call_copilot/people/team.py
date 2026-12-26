@@ -60,11 +60,6 @@ class Team:
                 for row, calls in await session.execute(query)
             ]
 
-    async def has_admin(self) -> bool:
-        admin = select(PersonRow.id).where(PersonRow.role == Role.ADMIN, PersonRow.active).limit(1)
-        async with self._database.session() as session:
-            return await session.scalar(admin) is not None
-
     async def invite(self, admin: Person, name: str, email: str, role: Role) -> NewPassword:
         """There is no invitation by email. The admin passes the temporary password on."""
         person_id = await self.add(admin.workspace_id, name, email, role)

@@ -1607,18 +1607,13 @@
           "demo": {
             "type": "boolean",
             "title": "Demo"
-          },
-          "needs_admin": {
-            "type": "boolean",
-            "title": "Needs Admin"
           }
         },
         "type": "object",
         "required": [
           "samples",
           "sandbox",
-          "demo",
-          "needs_admin"
+          "demo"
         ],
         "title": "AppInfo"
       },
