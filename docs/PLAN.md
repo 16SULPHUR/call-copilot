@@ -1,14 +1,14 @@
 # Call Copilot plan
 
-_Version 12, 2026-12-26. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
+_Version 13, 2026-12-26. Built so far: caller lookup ([guide 1](guide-1-caller-lookup.md)), the live transcript
 ([guide 2](guide-2-live-transcript.md)), form filling ([guide 3](guide-3-form-filling.md)), voices
 ([guide 4](guide-4-voices.md)), a real store ([guide 5](guide-5-shopify.md)), call wrap-up
 ([guide 6](guide-6-call-wrap-up.md)), login with the new screens ([guide 7](guide-7-login-and-screens.md)), a help desk
 ([guide 8](guide-8-help-desk.md)), settings and a second company ([guide 9](guide-9-a-company-is-data.md)), rules
 and actions ([guide 10](guide-10-rules-and-actions.md)), and a Connections page with a second help desk, Zoho Desk
-([guide 11](guide-11-connections.md)).
+([guide 11](guide-11-connections.md)). It is online on AWS ([guide 12](guide-12-hosting.md)).
 A real, free HubSpot account is connected since 25 December 2026. Next we choose between a side panel inside the help
-desk, hosting on AWS and a real phone line._
+desk and a real phone line._
 
 ## Goal
 
@@ -29,7 +29,7 @@ companies whose customers, orders and policies are the data the backend really w
 | Sample calls | Hinglish |
 | Comments in the code | They explain why and how |
 | Pace | One functionality at a time |
-| Hosting | AWS, later. Not part of the work below |
+| Hosting | AWS, on one small server |
 | Left out | Telegram, marketplace integrations, "what to say" suggestions |
 
 ## Rules
@@ -128,25 +128,17 @@ What makes separate hosting work:
   from that. If the two stop matching, a check fails before anyone sees a broken screen.
 - **Secrets stay in the backend.** The AI key never reaches the browser.
 
-### Hosting on AWS, later
+### Hosting on AWS
 
-We don't build any of this now. The choices above already fit it:
+Since 26 December 2026 the app runs on one small server that holds everything: nginx, the backend and PostgreSQL. That
+costs about $9 a month. [Guide 12](guide-12-hosting.md) explains it.
 
-| Part | Likely home on AWS |
-|---|---|
-| Frontend, which builds to plain files | S3 with CloudFront |
-| Backend, packed as a container | ECS Fargate behind a load balancer, which supports live connections |
-| PostgreSQL | RDS |
-| Keys and passwords | Secrets Manager |
+A company with real customers would split it up, and nothing in the code has to change for that: the screens on S3 with
+CloudFront, the backend in containers behind a load balancer, PostgreSQL on RDS with backups, and the keys in Secrets
+Manager.
 
-Login adds four things to remember then:
-
-- **Both parts need addresses of the same site,** such as `app.example.com` and `api.example.com`. Browsers don't
-  send the sign-in cookie to a backend on a different site.
-- **The load balancer has to pass on the visitor's address,** and the backend has to trust only the load balancer
-  for it. Otherwise all visitors look like one, and share one limit.
-- **CloudFront has to answer every path with `index.html`,** because pages such as `/calls` only exist in the
-  browser.
+- **Both parts need addresses of the same site.** Browsers don't send the sign-in cookie to a backend on a different
+  site. We use one address for both.
 - **One copy of the backend.** Desks and limits on tries live in its memory.
 
 ## Tools
@@ -428,8 +420,7 @@ themselves live in Zoho. When a colleague closes one there, the support person s
 **From the start:** automated tests, type checks, versioned database changes, settings outside the code,
 logs without personal data, and clear errors on screen.
 
-**Since functionality 5:** login, roles and limits on use. The app still only accepts connections from your
-laptop, until we host it.
+**Since functionality 5:** login, roles and limits on use.
 
 **Since rules and actions:** everything done with a click in the company's system is written down, with the time.
 

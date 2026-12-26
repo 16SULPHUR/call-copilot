@@ -15,3 +15,9 @@ test("the page and the backend are the same website, so the browser keeps the co
   expect(new URL(settings.VITE_BACKEND_URL ?? "").hostname).toBe("localhost");
   vi.unstubAllEnvs();
 });
+
+test("online, the screens ask the backend at their own address", () => {
+  vi.stubEnv("VITE_BACKEND_URL", undefined);
+  expect(loadEnv("production", ".", "VITE_").VITE_BACKEND_URL).toBe("/");
+  vi.unstubAllEnvs();
+});

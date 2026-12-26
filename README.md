@@ -45,6 +45,7 @@ To understand the code, read these in order:
 - [Reading guide 9: a company is data](docs/guide-9-a-company-is-data.md)
 - [Reading guide 10: rules and actions](docs/guide-10-rules-and-actions.md)
 - [Reading guide 11: every company connects its own systems](docs/guide-11-connections.md)
+- [Reading guide 12: online, on one small server](docs/guide-12-hosting.md)
 
 More background:
 

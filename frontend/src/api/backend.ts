@@ -51,7 +51,8 @@ export type Summary = Schemas["Summary"];
 
 const address: string | undefined = import.meta.env.VITE_BACKEND_URL;
 if (!address) throw new Error("Set VITE_BACKEND_URL to the address of the backend");
-export const BACKEND_URL = address;
+// "/" means: at the same address as this page. That is how it is online, see hosting/cloudfront.json.
+export const BACKEND_URL = address === "/" ? location.origin : address;
 
 /** Something went wrong, described in words that can be shown on the screen. */
 export class BackendError extends Error {}
