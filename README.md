@@ -3,7 +3,7 @@
 Helps a human support person during a phone call. The AI never talks to the customer. It finds
 information and fills in forms, and the person approves everything.
 
-This is a learning project. It runs in a sandbox with two made-up companies, a home appliance shop and an internet
+It runs in a sandbox with two made-up companies, a home appliance shop and an internet
 provider, so no real customer data or phone line is needed. Form filling and talking yourself need a key, and it is
 free. A Shopify test store and a help desk in HubSpot or Zoho Desk are optional.
 
