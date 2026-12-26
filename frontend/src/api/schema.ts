@@ -1656,15 +1656,27 @@ export interface components {
         };
         /**
          * Shown
-         * @description One ticket or one order.
+         * @description One ticket or one order. The page draws it the way that system would.
          */
         Shown: {
             /** Number */
             number: string;
             /** Title */
             title: string;
-            /** Details */
-            details: string;
+            /** Customer */
+            customer: string | null;
+            /** State */
+            state: string;
+            /** Status */
+            status: string;
+            /** Since */
+            since: string;
+            /** Due */
+            due?: string | null;
+            /** Notes */
+            notes: string;
+            /** Price Paise */
+            price_paise?: number | null;
         };
         /** SignIn */
         SignIn: {

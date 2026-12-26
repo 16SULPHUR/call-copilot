@@ -181,12 +181,17 @@ tickets or orders. Who sees what is the interesting part:
 
 | Who | Where | The records | Whether it works |
 |---|---|---|---|
-| Admin | Connections | Real ones, from the company's own systems | They could be read just now |
+| Admin | Home and Connections | Real ones, from the company's own systems | They could be read just now |
 | Visitor of the demo | Home | Their own made-up ones, marked "as an example" | Our real test account was asked |
 
 Why does a visitor not see the real tickets? The demo is open to everybody. A stranger could read what is in your
 HubSpot, or fill it with nonsense. So nothing a visitor does leaves their own copy. And why do we say "as an example"?
 Because a made-up ticket under the name HubSpot would otherwise look like a real one.
+
+Each card is drawn like the system it stands for, and a click opens the ticket or order. The drawings are in
+[platforms/](../frontend/src/platforms/Platform.tsx), and [looks.ts](../frontend/src/platforms/looks.ts) lists what
+differs: Shopify says "Unfulfilled", HubSpot "New", Zoho "Open". That is also why the backend sends each fact on its
+own, and not a finished sentence. The first page of the app uses the same drawings with fixed examples.
 
 The question "does it work?" is asked at most every ten minutes, and all visitors share the answer. Zoho's free account
 only allows 5,000 requests a day. In production, visitors aren't told how anybody's account is doing.

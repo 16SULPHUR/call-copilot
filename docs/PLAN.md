@@ -103,7 +103,8 @@ call-copilot/
   frontend/                TypeScript and React. Hosted on its own.
     src/
       api/                 the only place that talks to the backend
-      landing/             the page that explains the idea
+      landing/             the page that explains the idea, with the moving flow
+      platforms/           tickets and orders, drawn like Shopify, HubSpot and Zoho Desk
       people/              signing in, your account and the team
       shell/               the frame around every page: menu, search, shortcuts, tour
       home/ past/ customers/   the pages beside the call

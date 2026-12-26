@@ -4127,19 +4127,68 @@
             "type": "string",
             "title": "Title"
           },
-          "details": {
+          "customer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer"
+          },
+          "state": {
             "type": "string",
-            "title": "Details"
+            "title": "State"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "since": {
+            "type": "string",
+            "title": "Since"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "notes": {
+            "type": "string",
+            "title": "Notes"
+          },
+          "price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Paise"
           }
         },
         "type": "object",
         "required": [
           "number",
           "title",
-          "details"
+          "customer",
+          "state",
+          "status",
+          "since",
+          "notes"
         ],
         "title": "Shown",
-        "description": "One ticket or one order."
+        "description": "One ticket or one order. The page draws it the way that system would."
       },
       "SignIn": {
         "properties": {

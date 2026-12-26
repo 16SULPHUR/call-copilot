@@ -124,7 +124,7 @@ because the call lives in the frame and not in a page.
 
 | What you see | Where | What is interesting |
 |---|---|---|
-| The page that explains the idea | [landing/](../frontend/src/landing/) | The small call plays by itself. It needs no backend and no AI |
+| The page that explains the idea | [landing/](../frontend/src/landing/) | A small call plays by itself, and `Flow.tsx` shows the way of a call through the whole system. `useSteps.ts` is their clock: it stands still while nobody can see it. No backend and no AI needed |
 | The guided tour | [Tour.tsx](../frontend/src/shell/Tour.tsx) | It doesn't count steps. It looks at the call and says what fits, so it can't get out of step |
 | Words marked in yellow | [evidence.ts](../frontend/src/call/evidence.ts) | The same quotes as in guide 3, now shown where they were said |
 | Home | [overview.py](../backend/src/call_copilot/overview.py) | Counting and sorting, no AI |

@@ -1,8 +1,9 @@
 // A short call that plays by itself on the first page. Nothing here is real: no backend, no AI. It only
 // shows, in twenty seconds, what the real thing does.
 
-import { useEffect, useState } from "react";
+import { useRef } from "react";
 import { Icon } from "../shell/Icon.tsx";
+import { useSteps } from "./useSteps.ts";
 
 type Line = { you?: true; text: string; mark?: string; english: string };
 
@@ -40,23 +41,20 @@ const STEP_MS = 1500;
 const REST_STEPS = 4; // stay on the finished form for a while before starting again
 
 export function MiniCall() {
-  // Somebody who asked their computer for less motion sees the finished form right away.
-  const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [playing, setPlaying] = useState(!calm);
-  const [step, setStep] = useState(calm ? STEPS : 1);
-
-  useEffect(() => {
-    if (!playing) return;
-    const ticking = setInterval(() => setStep((now) => (now + 1) % (STEPS + REST_STEPS)), STEP_MS);
-    return () => clearInterval(ticking);
-  }, [playing]);
+  const figure = useRef<HTMLElement>(null);
+  const { step, playing, setPlaying } = useSteps(figure, {
+    count: STEPS + REST_STEPS,
+    ms: STEP_MS,
+    first: 1,
+    last: STEPS,
+  });
 
   const said = Math.min(LINES.length, Math.ceil(step / 2));
   const understood = Math.floor(step / 2);
   const done = step >= STEPS;
 
   return (
-    <figure className={`mini ${playing ? "playing" : ""}`}>
+    <figure className={`mini ${playing ? "playing" : ""}`} ref={figure}>
       <div className="mini-top">
         <div>
           <span>{done ? "Call ended" : "On call"}</span>

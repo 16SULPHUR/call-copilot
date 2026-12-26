@@ -1,0 +1,407 @@
+/* Drawings of Shopify, HubSpot and Zoho Desk. Each has its own colours, corners and letters, so the
+   three are never mistaken for each other, or for a part of our app.
+
+   The colours here are fixed, and not the ones from base.css: these systems are light in dark mode,
+   too. */
+
+.brand-logo {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.brand-logo.brand-logo.wide {
+  width: 2.75em;
+}
+
+.platform {
+  --bar: #2e3f50;
+  --back: #f5f8fa;
+  --ink: #213343;
+  --faint: #516f90;
+  --edge: #cbd6e2;
+  --link: #00758a;
+  --corner: 0.25rem;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 0.875rem;
+  background: var(--back);
+  box-shadow: 0 0.75rem 1.75rem light-dark(#0000001a, #00000066);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.platform.shopify {
+  --bar: #1a1a1a;
+  --back: #f1f1f1;
+  --ink: #303030;
+  --faint: #616161;
+  --edge: #dcdcdc;
+  --link: #005bd3;
+  --corner: 0.75rem;
+}
+
+.platform.zoho {
+  --bar: #ffffff;
+  --back: #ffffff;
+  --ink: #1f2a37;
+  --faint: #5b6675;
+  --edge: #e1e5ea;
+  --link: #1a66c9;
+  --corner: 0.375rem;
+}
+
+/* ---------- The bar at the top ---------- */
+
+.platform-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--edge);
+  background: var(--bar);
+}
+
+.platform:not(.zoho) .platform-bar {
+  border-color: transparent;
+}
+
+.platform-bar .brand-logo {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.shopify .platform-bar .brand-logo path {
+  fill: #95bf47;
+}
+
+.platform-search {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 16rem;
+  margin-inline: auto;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--corner);
+  background: #ffffff24;
+  color: #ffffffd0;
+  font-size: 0.8125rem;
+}
+
+.zoho .platform-search {
+  background: #f0f2f5;
+  color: var(--faint);
+}
+
+.platform-search .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.platform-bar > i {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #ff5c35;
+}
+
+.shopify .platform-bar > i {
+  border-radius: 0.5rem;
+  background: #36d399;
+}
+
+.zoho .platform-bar > i {
+  background: #4b7bec;
+}
+
+/* ---------- The list ---------- */
+
+.platform-body {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  min-width: 0;
+  padding: 0.875rem;
+}
+
+.platform-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.platform-title span {
+  margin-left: 0.25rem;
+  color: var(--faint);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.platform-empty,
+.platform .faint {
+  color: var(--faint);
+}
+
+.platform .faint {
+  font-size: 0.8125rem;
+}
+
+.platform ul {
+  display: grid;
+}
+
+.platform li > button {
+  display: grid;
+  justify-content: stretch;
+  justify-items: stretch;
+  gap: 0.1875rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.platform li > button:active:enabled {
+  transform: none;
+}
+
+.platform li > button:hover {
+  background: #f6f9fc;
+}
+
+.row-ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 0.75rem;
+}
+
+.row-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.platform em {
+  align-self: center;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: #e6e8eb;
+  color: #3c4654;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #4f6d8c;
+  color: #ffffff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+/* Shopify: one white sheet with rounded corners, and thin lines between the orders. */
+.shopify ul {
+  overflow: hidden;
+  border-radius: var(--corner);
+  background: #ffffff;
+  box-shadow: 0 1px 2px #00000024;
+}
+
+.shopify li + li {
+  border-top: 1px solid #ebebeb;
+}
+
+.shopify b {
+  font-weight: 600;
+}
+
+.shopify em {
+  border-radius: 0.5rem;
+  background: #ebebeb;
+  color: #616161;
+}
+
+.shopify em.waiting {
+  background: #ffef9d;
+  color: #4f4700;
+}
+
+/* HubSpot: loose cards on a board, with the ticket's name as a link. */
+.platform.hubspot ul {
+  gap: 0.5rem;
+}
+
+.hubspot li > button {
+  justify-items: start;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+}
+
+.hubspot li strong {
+  color: var(--link);
+}
+
+.hubspot em {
+  align-self: start;
+  border-radius: 0.1875rem;
+  background: #e5f5f8;
+  color: #00596b;
+}
+
+.hubspot em.in_progress {
+  background: #fef0db;
+  color: #7a4a00;
+}
+
+.hubspot .platform-title::after {
+  content: "Create ticket" / ""; /* only drawn, so it is not read out */
+  float: right;
+  padding: 0.1875rem 0.625rem;
+  border-radius: var(--corner);
+  background: #d9400f;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Zoho Desk: dense rows from edge to edge, with a face in front. */
+.platform.zoho:not(.open) .platform-body {
+  padding-inline: 0;
+}
+
+.zoho:not(.open) .platform-title {
+  padding-inline: 0.875rem;
+}
+
+.zoho li {
+  border-top: 1px solid var(--edge);
+}
+
+.zoho li > button {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.625rem;
+  padding-inline: 0.875rem;
+}
+
+.zoho .face {
+  width: 2rem;
+  height: 2rem;
+  background: #3f6fd1;
+  font-size: 0.75rem;
+}
+
+.zoho li:nth-child(2) .face {
+  background: #22795a;
+}
+
+.zoho li:nth-child(3) .face {
+  background: #94479f;
+}
+
+.row-text {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.zoho em {
+  border: 1px solid currentcolor;
+  border-radius: 0.1875rem;
+  background: none;
+  color: #17734d;
+}
+
+.zoho em.in_progress {
+  color: #96500a;
+}
+
+.platform em.closed,
+.platform em.over {
+  color: #5a6370;
+}
+
+/* ---------- One ticket or order, opened ---------- */
+
+.platform-window {
+  width: min(50rem, calc(100vw - 2rem));
+}
+
+.platform.open {
+  box-shadow: none;
+  font-size: 0.9375rem;
+}
+
+.platform.open .platform-body {
+  gap: 1rem;
+  padding: 1.125rem;
+}
+
+.open-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+}
+
+.open-title strong {
+  font-size: 1.25rem;
+}
+
+.open-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.875rem;
+}
+
+.open-parts section {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--corner);
+  background: #ffffff;
+}
+
+.open-parts h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.open-parts dl {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.open-parts dt {
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.open-notes {
+  white-space: pre-line;
+}
+
+@media (max-width: 38rem) {
+  .open-parts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -42,11 +42,17 @@ STATUS = {
 
 
 class Shown(BaseModel):
-    """One ticket or one order."""
+    """One ticket or one order. The page draws it the way that system would."""
 
     number: str
     title: str
-    details: str
+    customer: str | None
+    state: str  # for the page, such as "open" or "shipped"
+    status: str  # the same for people, in the system's own words
+    since: str  # the day it was made
+    due: str | None = None
+    notes: str
+    price_paise: int | None = None  # only an order has one
 
 
 class Preview(BaseModel):
@@ -142,11 +148,12 @@ async def _requests(
         Shown(
             number=request.reference,
             title=request.subject,
-            details=_line(
-                names.get(customer_id),
-                words[request.status],
-                f"Due {readable_day(request.due_on)}" if request.due_on else None,
-            ),
+            customer=names.get(customer_id),
+            state=request.status,
+            status=words[request.status],
+            since=readable_day(request.opened_on),
+            due=readable_day(request.due_on) if request.due_on else None,
+            notes=request.notes,
         )
         for customer_id, request in newest
     ]
@@ -163,11 +170,17 @@ async def _orders(
     for customer in customers:
         if customer and customer.orders:
             order = present(customer, profile, settings.today()).orders[0]
-            items = ", ".join(item.title for item in order.items)
-            details = _line(customer.name, order.line)
-            shown.append(Shown(number=order.number, title=items, details=details))
+            state = profile.things.state(order.status)
+            shown.append(
+                Shown(
+                    number=order.number,
+                    title=", ".join(item.title for item in order.items),
+                    customer=customer.name,
+                    state=order.status,
+                    status=state.label if state else order.status,
+                    since=readable_day(order.started_on),
+                    notes=order.line,
+                    price_paise=sum(item.price_paise * item.quantity for item in order.items),
+                )
+            )
     return shown
-
-
-def _line(*parts: str | None) -> str:
-    return " · ".join(filter(None, parts))

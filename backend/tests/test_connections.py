@@ -340,7 +340,9 @@ def test_an_admin_sees_what_really_arrived(
     assert (hubspot["works"], hubspot["is_example"]) == (True, False)
     (ticket,) = hubspot["records"]
     assert ticket["number"] == reference
-    assert "Sunita Rao · Open · Due" in ticket["details"]
+    assert (ticket["customer"], ticket["status"]) == ("Sunita Rao", "Open")
+    assert "Delivery date" in ticket["notes"]
+    assert ticket["due"]
     internet.hub.down = True
     (hubspot,) = previews(client).values()
     assert (hubspot["works"], hubspot["records"]) == (False, [])
@@ -364,13 +366,14 @@ def test_a_visitor_sees_examples_and_nothing_of_the_real_accounts(
         "zoho": None,
     }
     assert all(its["is_example"] for its in shown.values())
-    assert len(shown["shopify"]["records"]) == 3
+    orders = shown["shopify"]["records"]
+    assert len(orders) == 3
+    assert all(order["price_paise"] > 0 and order["customer"] for order in orders)
     assert "Account 4711" not in str(shown)
     # It is their own ticket, in the words of each help desk.
     first = {key: shown[key]["records"][0] for key in ("hubspot", "zoho")}
     assert {its["number"] for its in first.values()} == {theirs}
-    assert "· New ·" in first["hubspot"]["details"]
-    assert "· Open ·" in first["zoho"]["details"]
+    assert (first["hubspot"]["status"], first["zoho"]["status"]) == ("New", "Open")
     # The next visitor doesn't make us ask HubSpot again.
     asked = len(internet.hub.requests)
     previews(visitor)

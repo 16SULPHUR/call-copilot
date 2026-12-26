@@ -1,0 +1,425 @@
+/* The way of one call, as a picture that moves. See landing/Flow.tsx.
+
+   On a wide screen, the boxes lie on a stage of fixed proportions, and one picture draws the lines
+   between them. On a narrow one, the boxes stand below each other, and the lines are short and
+   straight. */
+
+.landing .flow-band {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: clamp(3.5rem, 7vw, 6rem);
+  background: light-dark(#111111, #1b1b1f);
+  color: #f5f5f0;
+}
+
+.flow-band > p {
+  max-width: 42rem;
+  font-size: 1.3125rem;
+}
+
+.flow {
+  --edge: #4a4a52;
+  --box: #242429;
+  --dim: #b9b9b2;
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 0.5rem;
+}
+
+.flow button {
+  border-color: var(--edge);
+  background: none;
+  color: inherit;
+}
+
+.flow button:hover:enabled {
+  border-color: #ffffff;
+}
+
+.flow-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.flow-tabs button[aria-pressed="true"] {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #111111;
+}
+
+.flow .flow-play {
+  margin-left: auto;
+  padding: 0.5rem;
+}
+
+.flow-stage {
+  position: relative;
+  height: 25rem;
+}
+
+.flow-wires {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+.wire {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Dots that travel along the line, in the direction in which something is sent. */
+.wire.on {
+  stroke: var(--pen);
+  stroke-dasharray: 2 12;
+  stroke-linecap: round;
+  stroke-width: 6px;
+  animation: travel 0.6s linear infinite;
+}
+
+.wire.back {
+  animation-direction: reverse;
+}
+
+@keyframes travel {
+  to {
+    stroke-dashoffset: -14;
+  }
+}
+
+.flow-stage > div,
+.flow-systems li {
+  border: 2px solid var(--edge);
+  border-radius: 1.25rem;
+  background: var(--box);
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+
+.flow-stage > .on,
+.flow-systems .on {
+  border-color: var(--pen);
+  box-shadow: 0 0 0 0.375rem #ffe14a2e;
+}
+
+.flow-people,
+.flow-copilot,
+.flow-you {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.flow-people {
+  display: grid;
+  gap: 0.875rem;
+  width: 21.5%;
+  padding: 1.125rem;
+}
+
+.flow-person {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.flow-person.you {
+  justify-content: flex-end;
+}
+
+.flow-bubble {
+  min-height: 5.25rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 1rem 1rem 1rem 0.25rem;
+  background: #ffffff;
+  color: #111111;
+  font-weight: 600;
+  line-height: 1.3;
+  opacity: 0;
+  transform: translateY(0.375rem) scale(0.97);
+  transition:
+    opacity 0.35s,
+    transform 0.35s;
+}
+
+.flow-bubble.shown {
+  opacity: 1;
+  transform: none;
+}
+
+.flow-copilot {
+  left: 28.5%;
+  display: grid;
+  align-content: space-between;
+  gap: 0.5rem;
+  width: 27%;
+  height: 100%;
+  padding: 1.25rem;
+}
+
+.flow-copilot > strong {
+  font-size: 1.5rem;
+  font-stretch: 125%;
+  font-weight: 800;
+}
+
+.flow-slot {
+  display: grid;
+  padding: 0.625rem 0.875rem;
+  border: 1.5px dashed var(--edge);
+  border-radius: 0.875rem;
+  transition:
+    background 0.35s,
+    color 0.35s;
+}
+
+.flow-slot span {
+  color: var(--dim);
+  font-size: 0.9375rem;
+}
+
+.flow-slot.filled {
+  border-style: solid;
+  background: #36363d;
+}
+
+.flow-slot.filled.ai {
+  border-color: var(--pen);
+  background: var(--pen);
+  color: var(--on-pen);
+}
+
+.flow-slot.ai.filled span {
+  color: inherit;
+}
+
+.flow-slot.lit {
+  border-color: #ffffff;
+}
+
+.flow-stage > .flow-you {
+  left: 63%;
+  display: grid;
+  place-items: center;
+  width: 11.5%;
+  min-height: 4.5rem;
+  padding: 0.75rem;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.flow-you span {
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.flow-stage > .flow-you.on {
+  background: #ffffff;
+  color: #111111;
+  animation: press 0.5s 0.9s;
+}
+
+.flow-stage > .flow-you.past {
+  border-color: #ffffff;
+}
+
+@keyframes press {
+  50% {
+    transform: translateY(-50%) scale(0.9);
+  }
+}
+
+.flow-systems {
+  position: absolute;
+  left: 81%;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+  width: 19%;
+  height: 100%;
+}
+
+.flow-systems li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  gap: 0.375rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-color: transparent;
+  background: #ffffff;
+  color: #111111;
+}
+
+.flow-systems .brand-logo,
+.flow-systems .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.flow-slip {
+  grid-column: 1 / -1;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  background: #ecece6;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.25;
+  animation: land 0.45s 0.35s backwards ease-out;
+}
+
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: translateX(-1.5rem);
+  }
+}
+
+/* ---------- The steps, and what happens in each ---------- */
+
+.flow-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.flow-steps button {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0.25rem;
+  color: var(--dim);
+  text-align: left;
+}
+
+.flow-steps button > span {
+  width: 100%;
+  height: 0.3125rem;
+  border-radius: 1rem;
+  background: var(--edge);
+}
+
+.flow-steps [aria-current] {
+  color: #ffffff;
+}
+
+.flow-steps [aria-current] > span {
+  background: linear-gradient(var(--pen), var(--pen)) no-repeat 0 0 / 100% 100% var(--edge);
+}
+
+.flow-steps .flow-time {
+  animation: fill-up 3.2s linear;
+}
+
+@keyframes fill-up {
+  from {
+    background-size: 0 100%;
+  }
+}
+
+.flow figcaption {
+  display: grid;
+  max-width: 48rem;
+  font-size: 1.3125rem;
+  line-height: 1.4;
+}
+
+.flow figcaption span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.flow figcaption .shown {
+  visibility: visible;
+}
+
+@media (max-width: 62rem) {
+  .flow-stage {
+    display: grid;
+    gap: 1.75rem;
+    height: auto;
+  }
+
+  .flow-wires {
+    display: none;
+  }
+
+  .flow-people,
+  .flow-copilot,
+  .flow-stage > .flow-you,
+  .flow-systems {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+    transform: none;
+  }
+
+  .flow-bubble {
+    min-height: 0;
+  }
+
+  .flow-stage > .flow-you {
+    justify-self: center;
+    width: auto;
+    min-width: 11rem;
+    min-height: 3.5rem;
+  }
+
+  .flow-stage > .flow-you.on {
+    animation: none;
+  }
+
+  /* A short line from each box down to the next one. */
+  .flow-stage > :not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: calc(50% - 1.5px);
+    width: 3px;
+    height: 1.75rem;
+    background: var(--edge);
+  }
+
+  .flow-stage > .on::after {
+    background: var(--pen);
+  }
+
+  .flow-systems {
+    grid-template-rows: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    min-height: 8.5rem;
+  }
+
+  .flow-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 34rem) {
+  .flow-systems {
+    gap: 0.5rem;
+  }
+
+  .flow-systems li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: 0.625rem 0.375rem;
+    font-size: 0.9375rem;
+    text-align: center;
+  }
+
+  .flow-slip {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+}

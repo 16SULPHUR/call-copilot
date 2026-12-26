@@ -187,7 +187,17 @@ test.each(["support", "visitor"])("a %s has no such page", async (role) => {
   expect(screen.queryByRole("link", { name: "Connections" })).toBeNull();
 });
 
-const ticket = { number: "101", title: "Repair visit", details: "Asha Nair · Open" };
+const ticket = {
+  number: "101",
+  title: "Repair visit",
+  customer: "Asha Nair",
+  state: "open",
+  status: "Open",
+  since: "11 Jun 2026",
+  due: "13 Jun 2026",
+  notes: "Problem: No water comes out",
+  price_paise: null,
+};
 
 test("an admin sees the newest records, and which system doesn't answer", async () => {
   replies.set("/api/connections/previews", () =>
@@ -200,8 +210,14 @@ test("an admin sees the newest records, and which system doesn't answer", async 
   const text = (await screen.findByRole("region", { name: "What arrives there" })).textContent;
   expect(text).toContain("ShopifyDoesn't answer");
   expect(text).not.toContain("No orders yet");
-  expect(text).toContain("HubSpotWorksNewest tickets");
-  expect(text).toContain("Repair visit101 · Asha Nair · Open");
+  expect(text).toContain("We can't look inside right now.");
+  expect(text).toContain("HubSpotWorks");
+  expect(text).toContain("OpenRepair visitTicket 101");
+  await userEvent.click(screen.getByRole("button", { name: /Repair visit/ }));
+  const opened = within(screen.getByRole("dialog", { name: "Ticket 101 in HubSpot", hidden: true }));
+  opened.getByText("Problem: No water comes out");
+  opened.getByText("Asha Nair", { selector: "dd" });
+  opened.getByText(/a real one from your account/);
 });
 
 test("a visitor sees examples on the home page, and nothing says that they are real", async () => {
@@ -214,12 +230,18 @@ test("a visitor sees examples on the home page, and nothing says that they are r
   );
   await openApp("/");
   const section = await screen.findByRole("region", { name: "In the systems a company already has" });
-  expect(section.textContent).toContain("HubSpotWorksTickets, as an example");
+  expect(section.textContent).toContain("HubSpotWorks");
   expect(section.textContent).toContain("Zoho DeskNo account connected");
   expect(section.textContent).toContain("Approve a form in a call");
+  await userEvent.click(screen.getByRole("button", { name: /Repair visit/ }));
+  screen.getByText(/An example with made-up data/);
+  // First what the systems say, then the work of the day.
+  const todos = screen.getByRole("heading", { name: "What we owe our customers" });
+  expect(section.compareDocumentPosition(todos)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 });
 
-test("the team's own home page has no examples", async () => {
+test("a support person's home page doesn't ask for them, because only an admin may see them", async () => {
+  replies.set("/api/session", () => Response.json({ ...tess, role: "support" }));
   await openApp("/");
   await screen.findByRole("heading", { level: 1 });
   expect(questions.join()).not.toContain("/api/connections/previews");

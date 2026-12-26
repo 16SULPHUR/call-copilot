@@ -30,6 +30,17 @@ export function HomePage({ me }: { me: Me }) {
               : "Nothing left to do"}
         </h1>
       </header>
+      {me.role === "visitor" && (
+        <Previews title="In the systems a company already has" keepRoom>
+          Your own demo orders and requests, the way they arrive there. Click on one to open it. “Works” is real:
+          we ask our test account.
+        </Previews>
+      )}
+      {me.role === "admin" && (
+        <Previews title="What arrives in your systems" keepRoom>
+          The newest records in your connected systems. Click on one to open it.
+        </Previews>
+      )}
       <div className="two">
         <Todos todos={data.todos} today={data.today} />
         <div className="stack">
@@ -37,12 +48,6 @@ export function HomePage({ me }: { me: Me }) {
           <Week overview={data} />
         </div>
       </div>
-      {me.role === "visitor" && (
-        <Previews title="In the systems a company already has">
-          Your own demo orders and requests, the way they would arrive there. Whether a system works is real: we
-          ask our test account.
-        </Previews>
-      )}
     </div>
   );
 }

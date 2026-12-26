@@ -32,6 +32,18 @@
   font-weight: 700;
 }
 
+.landing-top nav {
+  display: flex;
+  gap: 1.75rem;
+  margin-left: auto;
+  margin-right: 1.75rem;
+}
+
+/* A click on a link in the header glides there. */
+html:has(.landing) {
+  scroll-behavior: smooth;
+}
+
 .landing h1 {
   font-size: clamp(2.5rem, 1.25rem + 4.6vw, 5.25rem);
   line-height: 0.98;
@@ -88,6 +100,28 @@
 .hero .start [role="alert"] {
   flex-basis: 100%;
   color: inherit;
+}
+
+.works-with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.works-with li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.875rem 0.375rem 0.625rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111111;
+  font-weight: 600;
+}
+
+.works-with .brand-logo {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* ---------- The call that plays by itself ---------- */
@@ -256,7 +290,9 @@
 /* ---------- The rest of the story ---------- */
 
 .why,
-.inside,
+.more,
+.systems,
+.questions,
 .end {
   padding-block: clamp(3.5rem, 7vw, 6.5rem);
 }
@@ -275,7 +311,7 @@
 .steps {
   display: grid;
   gap: clamp(2.5rem, 5vw, 4.5rem);
-  padding-bottom: clamp(3.5rem, 7vw, 6.5rem);
+  padding-block: clamp(3.5rem, 7vw, 6.5rem);
 }
 
 .steps article {
@@ -381,6 +417,140 @@
   font-weight: 700;
 }
 
+.more {
+  display: grid;
+  gap: 2rem;
+  padding-top: 0;
+}
+
+.more ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem 1.25rem;
+}
+
+.more li {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 0.75rem;
+}
+
+.more h3 {
+  margin: 0.5rem 0 0;
+  font-size: 1.5rem;
+  font-stretch: 112%;
+  line-height: 1.15;
+}
+
+.more li > p {
+  font-size: 1.125rem;
+}
+
+.tile-picture {
+  display: grid;
+  align-content: center;
+  min-height: 15rem;
+  padding: 1.5rem;
+  border-radius: 1.75rem;
+  background: var(--soft);
+}
+
+.tile-picture strong {
+  font-size: 1.1875rem;
+}
+
+.rule-answer {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.375rem;
+  padding: 0.25rem 0.875rem 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: var(--go);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.one-click {
+  justify-items: start;
+}
+
+.one-click span {
+  padding: 0.5rem 1.125rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.one-click .second {
+  border-color: transparent;
+  background: var(--stop);
+  color: #ffffff;
+}
+
+.typed {
+  justify-self: start;
+  font-weight: 600;
+}
+
+.systems {
+  display: grid;
+  gap: 1.75rem;
+  background: var(--soft);
+}
+
+.systems > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem clamp(2rem, 4vw, 4rem);
+  font-size: 1.1875rem;
+}
+
+.systems h2 {
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 3rem);
+  font-stretch: 122%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.systems > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.5rem 1.25rem;
+}
+
+.systems > ul > li {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.75rem;
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 1.5rem clamp(2rem, 4vw, 4rem);
+}
+
+.questions details {
+  border-bottom: 1.5px solid var(--line);
+}
+
+.questions summary {
+  padding-block: 1.125rem;
+  cursor: pointer;
+  font-size: 1.3125rem;
+  font-weight: 700;
+}
+
+.questions details p {
+  max-width: 42rem;
+  padding: 0 0 1.375rem 1.25rem;
+  font-size: 1.125rem;
+}
+
 .never {
   display: grid;
   gap: 2.5rem;
@@ -406,36 +576,6 @@
   font-size: 1.5rem;
   font-stretch: 112%;
   line-height: 1.15;
-}
-
-.inside {
-  display: grid;
-  gap: 2.5rem;
-}
-
-.inside ol {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.inside li {
-  padding: 1.25rem;
-  border-radius: var(--round);
-  background: var(--soft);
-  font-size: 1.125rem;
-  line-height: 1.35;
-}
-
-/* The step that belongs to the AI is yellow, as everywhere. */
-.inside li:nth-child(3) {
-  background: var(--pen);
-  color: var(--on-pen);
-}
-
-.inside li:last-child {
-  background: var(--strong);
-  color: var(--on-strong);
 }
 
 .end {
@@ -464,7 +604,8 @@
   .why,
   .steps article,
   .never ul,
-  .inside ol {
+  .more ul,
+  .questions {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -489,5 +630,92 @@
 
   .mini-wave i:nth-child(n + 8) {
     display: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  .landing-top nav {
+    display: none; /* on a phone, scrolling is as quick */
+  }
+
+  .systems > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Things move into place as you scroll to them. A browser that can't do this, and a person who asked for
+   less motion, sees everything where it belongs. */
+@media (prefers-reduced-motion: no-preference) {
+  .ring {
+    animation: ring 1.6s infinite;
+  }
+
+  .typed {
+    animation: type 6s steps(27) infinite;
+    clip-path: inset(0 100% 0 0);
+  }
+
+  @supports (animation-timeline: view()) {
+    .steps .picture,
+    .more li,
+    .systems > ul > li,
+    .never li {
+      animation: arrive linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+
+    /* The highlighter runs over the words. */
+    .steps mark {
+      background: linear-gradient(var(--pen), var(--pen)) no-repeat 0 0 / 0 100%;
+      color: inherit;
+      animation: highlight linear both;
+      animation-timeline: view();
+      animation-range: cover 20% cover 45%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.landing) {
+    scroll-behavior: auto;
+  }
+}
+
+@keyframes ring {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+
+  10%,
+  30% {
+    transform: rotate(-1.2deg);
+  }
+
+  20% {
+    transform: rotate(1.2deg);
+  }
+}
+
+@keyframes type {
+  50%,
+  95% {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0.2;
+    transform: translateY(3rem);
+  }
+}
+
+@keyframes highlight {
+  to {
+    background-size: 100% 100%;
+    color: var(--on-pen);
   }
 }

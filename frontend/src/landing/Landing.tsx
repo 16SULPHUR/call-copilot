@@ -1,13 +1,19 @@
 // What a stranger sees first. It has to answer one question: what is this for?
 //
-// The answer is shown more than told. MiniCall plays a short call, and you watch the form fill in.
+// The answer is shown more than told. MiniCall plays a short call, and you watch the form fill in. Flow
+// shows the way of a call through the whole system. The platforms can be clicked.
 
 import { type ReactNode, useEffect } from "react";
 import type { AppInfo, Me } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 import { link, navigate } from "../router.ts";
+import { BrandLogo } from "../platforms/BrandLogo.tsx";
+import { Platform } from "../platforms/Platform.tsx";
+import { Icon } from "../shell/Icon.tsx";
 import { Logo } from "../shell/Logo.tsx";
 import { DemoButtons } from "./DemoButtons.tsx";
+import { EXAMPLES } from "./examples.ts";
+import { Flow } from "./Flow.tsx";
 import { MiniCall } from "./MiniCall.tsx";
 
 type Props = {
@@ -27,6 +33,11 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
     <div className="landing">
       <header className="landing-top">
         <Logo />
+        <nav aria-label="On this page">
+          <a href="#flow">How it works</a>
+          <a href="#systems">Your systems</a>
+          <a href="#questions">Questions</a>
+        </nav>
         {me ? <a {...link("/")}>Back to the app</a> : <a {...link("/sign-in")}>Sign in</a>}
       </header>
       <main>
@@ -38,6 +49,14 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
               the forms and writes the notes. The talking stays with a person.
             </p>
             {start}
+            <ul className="works-with" aria-label="Works with">
+              {EXAMPLES.map(({ service, name }) => (
+                <li key={service}>
+                  <BrandLogo service={service} />
+                  {name}
+                </li>
+              ))}
+            </ul>
           </div>
           <MiniCall />
         </section>
@@ -49,6 +68,15 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
             of their attention goes to the screen. The copilot takes over the screen, and gives them back to
             the customer.
           </p>
+        </section>
+
+        <section className="flow-band" id="flow" aria-labelledby="flow-title">
+          <h2 id="flow-title">Follow a call through the system</h2>
+          <p>
+            Choose what the customer calls about. The AI only writes proposals. Between it and your systems stand
+            our own checks, and you.
+          </p>
+          <Flow />
         </section>
 
         <section className="steps" aria-label="One call, from start to end">
@@ -70,6 +98,48 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
           </Step>
         </section>
 
+        <section className="more" aria-labelledby="more-title">
+          <h2 id="more-title">It works by your rules</h2>
+          <ul>
+            <Tile title="The right rule at the right moment" picture={<Rule />}>
+              “Can I send it back?” Your own policy appears, word for word, with the answer worked out for this
+              order.
+            </Tile>
+            <Tile title="One click gets it done" picture={<OneClick />}>
+              Cancel an order, or switch an internet line back on, without leaving the call. It always asks you a
+              second time.
+            </Tile>
+            <Tile title="Your forms, not ours" picture={<NewField />}>
+              Add a field and describe it for the AI in one sentence. The next call already uses it.
+            </Tile>
+          </ul>
+        </section>
+
+        <section className="systems" id="systems" aria-labelledby="systems-title">
+          <div>
+            <h2 id="systems-title">It lands where your team already works</h2>
+            <p>
+              Customers and orders come from Shopify. Approved forms become tickets in HubSpot or Zoho Desk. Each
+              company connects its own on one page, and the keys are saved encrypted.
+            </p>
+          </div>
+          <ul>
+            {EXAMPLES.map((example) => (
+              <li key={example.service}>
+                <p className="preview-head">
+                  <BrandLogo service={example.service} />
+                  <strong>{example.name}</strong>
+                </p>
+                <Platform preview={example} />
+              </li>
+            ))}
+          </ul>
+          <p className="small">
+            Drawings with made-up data. Click on a ticket or an order to open it. The names and logos belong to
+            their companies, and none of them has anything to do with this project.
+          </p>
+        </section>
+
         <section className="never">
           <h2>What it never does</h2>
           <ul>
@@ -77,7 +147,8 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
               <strong>It never talks to the customer.</strong> It doesn't tell you what to say, either.
             </li>
             <li>
-              <strong>It never saves anything on its own.</strong> It proposes, and you press Approve.
+              <strong>It never does anything on its own.</strong> It proposes. Saving a form or cancelling an
+              order takes your click.
             </li>
             <li>
               <strong>It never keeps the sound.</strong> Only the written conversation is stored.
@@ -85,15 +156,31 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
           </ul>
         </section>
 
-        <section className="inside">
-          <h2>What happens to a sentence</h2>
-          <ol>
-            <li>The customer says it.</li>
-            <li>It appears as text on your screen.</li>
-            <li>Google's Gemini reads it, and proposes values for the form.</li>
-            <li>Our own code checks each one. Were those words really said? Is that a real date?</li>
-            <li>You see it, and you decide.</li>
-          </ol>
+        <section className="questions" id="questions" aria-labelledby="questions-title">
+          <h2 id="questions-title">Questions</h2>
+          <div>
+            <Question title="Which language can the customer speak?">
+              The sample calls are in Hinglish, the mix of Hindi and English that many people in India use on the
+              phone. The forms and notes are written in English, and each value shows the customer's own words.
+            </Question>
+            <Question title="Which AI is behind it?">
+              Google's Gemini reads the conversation and writes the proposals. What it writes is checked by our own
+              code first: were those words really said, is that a real date, does this product exist?
+            </Question>
+            <Question title="What if the AI is wrong, or doesn't answer?">
+              You correct the field like any other. Without the AI, the app still shows who is calling and why, and
+              you fill in the form by hand.
+            </Question>
+            <Question title="Can I try it with my own company?">
+              Not in the demo. There you get a made-up company of your own for 24 hours, and you can change its
+              forms and rules. Nobody else sees that, and afterwards it is deleted. A team with an account connects
+              its own Shopify, HubSpot or Zoho Desk.
+            </Question>
+            <Question title="Is it only for online shops?">
+              No. The same app runs a shop for home appliances and an internet provider. Only their settings differ:
+              what customers own, which forms there are, and which rules apply.
+            </Question>
+          </div>
         </section>
 
         <section className="end">
@@ -104,8 +191,8 @@ export function Landing({ info, me, problem, tryDemo }: Props) {
       </main>
       <footer>
         <p>
-          A learning project. The companies and their customers are made up. The voices are
-          computer voices.
+          A learning project. The companies and their customers are made up, and the systems behind them are
+          test accounts. The voices are computer voices.
         </p>
       </footer>
     </div>
@@ -157,6 +244,55 @@ function Step({ title, picture, children }: StepProps) {
     </article>
   );
 }
+
+type TileProps = { title: string; picture: ReactNode; children: string };
+
+const Tile = ({ title, picture, children }: TileProps) => (
+  <li>
+    <div className="tile-picture" aria-hidden="true">
+      {picture}
+    </div>
+    <h3>{title}</h3>
+    <p>{children}</p>
+  </li>
+);
+
+/** The browser's own way to fold a text. It works with the keyboard, and the search on the page finds it. */
+const Question = ({ title, children }: { title: string; children: string }) => (
+  <details name="questions">
+    <summary>{title}</summary>
+    <p>{children}</p>
+  </details>
+);
+
+const Rule = () => (
+  <div className="card">
+    <strong>Returns within 10 days</strong>
+    <span className="rule-answer">
+      <Icon name="check" />
+      Can go back
+    </span>
+    <span className="small">Delivered 3 days ago</span>
+  </div>
+);
+
+const OneClick = () => (
+  <div className="card one-click">
+    <span className="first">Cancel order</span>
+    <span className="second">Yes, cancel and refund ₹2,999</span>
+  </div>
+);
+
+const NewField = () => (
+  <div className="card">
+    <span className="small">New field, described for the AI</span>
+    <span className="typed">Colour the customer prefers</span>
+    <div className="value">
+      <span>Colour</span>
+      <strong>Red</strong>
+    </div>
+  </div>
+);
 
 const Ringing = () => (
   <div className="card ring">
