@@ -79,14 +79,14 @@
 
 /* ---------- The window that asks for the keys ---------- */
 
-.steps {
+.key-steps {
   display: grid;
   gap: 0.5rem;
   padding-left: 1.5rem;
   list-style: decimal;
 }
 
-.steps li::marker {
+.key-steps li::marker {
   font-weight: 700;
 }
 

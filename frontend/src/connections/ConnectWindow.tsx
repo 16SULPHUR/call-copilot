@@ -30,7 +30,7 @@ export function ConnectWindow({ offer, onClose, onConnected }: Props) {
         </a>{" "}
         in a new tab, and follow these steps there. This window stays open.
       </p>
-      <ol className="steps">
+      <ol className="key-steps">
         {offer.steps.map((step) => (
           <li key={step}>{step}</li>
         ))}
