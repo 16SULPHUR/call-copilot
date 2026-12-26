@@ -474,6 +474,28 @@
         }
       }
     },
+    "/api/connections/previews": {
+      "get": {
+        "summary": "Show Previews",
+        "operationId": "show_previews_api_connections_previews_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Preview"
+                  },
+                  "type": "array",
+                  "title": "Response Show Previews Api Connections Previews Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/connections/{service}": {
       "post": {
         "summary": "Connect",
@@ -3728,6 +3750,53 @@
         "title": "PossibleAction",
         "description": "A button. The warning is shown before it really happens."
       },
+      "Preview": {
+        "properties": {
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "is_example": {
+            "type": "boolean",
+            "title": "Is Example"
+          },
+          "works": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Works"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Shown"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "service",
+          "name",
+          "kind",
+          "is_example",
+          "works",
+          "records"
+        ],
+        "title": "Preview"
+      },
       "Profile": {
         "properties": {
           "name": {
@@ -4040,6 +4109,30 @@
         ],
         "title": "ServiceRequest",
         "description": "Something the company has to do for the customer, such as a repair visit."
+      },
+      "Shown": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "details"
+        ],
+        "title": "Shown",
+        "description": "One ticket or one order."
       },
       "SignIn": {
         "properties": {

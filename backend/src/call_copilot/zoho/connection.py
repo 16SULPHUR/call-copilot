@@ -1,6 +1,6 @@
 """Lets a company connect its Zoho Desk account on the Connections page."""
 
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx2
 
@@ -9,6 +9,7 @@ from call_copilot.connections.safe import Keys
 from call_copilot.connections.service import Connected, HelpDeskLink, Input, Service
 from call_copilot.connections.tables import Kind
 from call_copilot.database import Database
+from call_copilot.directory import RequestStatus
 from call_copilot.errors import BadValueError
 from call_copilot.sandbox.helpdesk import SandboxHelpDesk
 from call_copilot.zoho.client import PLACES, ZohoClient, ZohoKeys, trade_code
@@ -61,6 +62,7 @@ class ZohoService(Service):
             "tickets.UPDATE",
         )
     )
+    statuses: ClassVar[dict[RequestStatus, str]] = {RequestStatus.IN_PROGRESS: "On Hold"}
     inputs = (
         Input(
             name="place",

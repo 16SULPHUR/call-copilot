@@ -237,6 +237,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connections/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Show Previews */
+        get: operations["show_previews_api_connections_previews_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connections/{service}": {
         parameters: {
             query?: never;
@@ -1500,6 +1517,20 @@ export interface components {
             /** Warning */
             warning: string;
         };
+        /** Preview */
+        Preview: {
+            /** Service */
+            service: string;
+            /** Name */
+            name: string;
+            kind: components["schemas"]["Kind"];
+            /** Is Example */
+            is_example: boolean;
+            /** Works */
+            works: boolean | null;
+            /** Records */
+            records: components["schemas"]["Shown"][];
+        };
         /** Profile */
         Profile: {
             /** Name */
@@ -1622,6 +1653,18 @@ export interface components {
             opened_on: string;
             /** Due On */
             due_on: string | null;
+        };
+        /**
+         * Shown
+         * @description One ticket or one order.
+         */
+        Shown: {
+            /** Number */
+            number: string;
+            /** Title */
+            title: string;
+            /** Details */
+            details: string;
         };
         /** SignIn */
         SignIn: {
@@ -2216,6 +2259,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionsPage"];
+                };
+            };
+        };
+    };
+    show_previews_api_connections_previews_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"][];
                 };
             };
         };

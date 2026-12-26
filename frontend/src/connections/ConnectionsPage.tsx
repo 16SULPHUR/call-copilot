@@ -17,6 +17,7 @@ import { useAction } from "../api/useAction.ts";
 import { useLoaded } from "../api/useLoaded.ts";
 import { day } from "../format.ts";
 import { ConnectWindow } from "./ConnectWindow.tsx";
+import { Previews } from "./Previews.tsx";
 
 const TITLES: Record<Choice["kind"], string> = {
   store: "Customers and orders",
@@ -43,6 +44,12 @@ export function ConnectionsPage({ onChanged }: { onChanged: () => void }) {
       {page?.choices.map((choice) => (
         <Section key={choice.kind} choice={choice} canSave={page.can_save} onChanged={show} />
       ))}
+      {page && (
+        // The key makes it load again after another system was connected.
+        <Previews key={page.choices.map(({ now }) => `${now?.service} ${now?.since}`).join()} title="What arrives there">
+          The newest records in your own systems, so that you can see that it works.
+        </Previews>
+      )}
       {page?.can_save && (
         <p className="small">
           Keys are saved encrypted, and nobody can look at them again, not even you. A change has to wait while

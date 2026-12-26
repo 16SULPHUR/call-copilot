@@ -174,7 +174,24 @@ other form? Then that is ours. Only if there is none, we make a new one.
 notification settings in the Zoho account, and not on us. So for trying it out, only use made-up customers with
 addresses such as `sunita@example.com`. Nobody can receive those.
 
-## 8. How to add another service
+## 8. How you see that it works
+
+[previews.py](../backend/src/call_copilot/connections/previews.py) draws a card for each system, with the newest
+tickets or orders. Who sees what is the interesting part:
+
+| Who | Where | The records | Whether it works |
+|---|---|---|---|
+| Admin | Connections | Real ones, from the company's own systems | They could be read just now |
+| Visitor of the demo | Home | Their own made-up ones, marked "as an example" | Our real test account was asked |
+
+Why does a visitor not see the real tickets? The demo is open to everybody. A stranger could read what is in your
+HubSpot, or fill it with nonsense. So nothing a visitor does leaves their own copy. And why do we say "as an example"?
+Because a made-up ticket under the name HubSpot would otherwise look like a real one.
+
+The question "does it work?" is asked at most every ten minutes, and all visitors share the answer. Zoho's free account
+only allows 5,000 requests a day. In production, visitors aren't told how anybody's account is doing.
+
+## 9. How to add another service
 
 Say you want Zendesk. You need one folder, `zendesk/`, with three files:
 
@@ -192,7 +209,8 @@ tests, as in guide 8.
 
 1. Connect something with a wrong key. Read the message.
 2. Get a call, and try to connect or disconnect while it is going on.
-3. Look at the table `copilot.connections` in the database. You can read which service it is, but not the keys.
+3. Try the demo, approve a form in a call, and look at the bottom of the home page.
+4. Look at the table `copilot.connections` in the database. You can read which service it is, but not the keys.
 
 ## What it doesn't do yet
 

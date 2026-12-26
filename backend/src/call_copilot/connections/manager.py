@@ -117,6 +117,25 @@ class Connections:
     async def link(self, workspace_id: int, kind: Kind) -> Link | None:
         return (await self._open(workspace_id)).links.get(kind)
 
+    @property
+    def services(self) -> list[Service]:
+        return list(self._services.values())
+
+    async def used_by(self, workspace_id: int) -> list[Service]:
+        """The systems that this company has connected."""
+        choices = (await self.page(workspace_id)).choices
+        return [self._services[choice.now.service] for choice in choices if choice.now]
+
+    async def any_link(self, service: Service) -> Link | None:
+        """An open connection to any account at this service. See previews.py for what it is for."""
+        for its in self._ours.values():
+            if its.service.key == service.key:
+                return its.link
+        query = select(ConnectionRow.workspace_id).where(ConnectionRow.service == service.key)
+        async with self._database.session() as session:
+            workspace_id = await session.scalar(query.order_by(ConnectionRow.workspace_id).limit(1))
+        return await self.link(workspace_id, service.kind) if workspace_id else None
+
     async def close(self) -> None:
         links = [link for opened in self._opened.values() for link in opened.links.values()]
         for link in {*links, *self._replaced, *(its.link for its in self._ours.values())}:

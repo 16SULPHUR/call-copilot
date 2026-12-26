@@ -1,11 +1,14 @@
 """Lets a company connect its HubSpot account on the Connections page."""
 
+from typing import ClassVar
+
 import httpx2
 
 from call_copilot.config import Settings
 from call_copilot.connections.safe import Keys
 from call_copilot.connections.service import Connected, HelpDeskLink, Input, Service
 from call_copilot.connections.tables import Kind
+from call_copilot.directory import RequestStatus
 from call_copilot.hubspot.client import HubSpotClient
 from call_copilot.hubspot.fields import prepare
 from call_copilot.hubspot.helpdesk import HubSpotHelpDesk
@@ -45,6 +48,11 @@ class HubSpotService(Service):
         for what in ("read", "write")
     )
     inputs = (Input(name="key", label="Service key", secret=True),)
+    # The steps of a new account.
+    statuses: ClassVar[dict[RequestStatus, str]] = {
+        RequestStatus.OPEN: "New",
+        RequestStatus.IN_PROGRESS: "Waiting on us",
+    }
 
     def __init__(
         self, settings: Settings, transport: httpx2.AsyncBaseTransport | None = None

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { getOverview, type Me, type Overview, tickOff, type Todo } from "../api/backend.ts";
 import { useAction } from "../api/useAction.ts";
 import { useLoaded } from "../api/useLoaded.ts";
+import { Previews } from "../connections/Previews.tsx";
 import { Problem } from "../past/PastCallsPage.tsx";
 import { dueIn, hours } from "../format.ts";
 import { link } from "../router.ts";
@@ -36,6 +37,12 @@ export function HomePage({ me }: { me: Me }) {
           <Week overview={data} />
         </div>
       </div>
+      {me.role === "visitor" && (
+        <Previews title="In the systems a company already has">
+          Your own demo orders and requests, the way they would arrive there. Whether a system works is real: we
+          ask our test account.
+        </Previews>
+      )}
     </div>
   );
 }

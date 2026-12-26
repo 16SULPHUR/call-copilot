@@ -125,3 +125,72 @@
   width: 100%;
   font-weight: 400;
 }
+
+/* ---------- What arrives there ---------- */
+
+.previews {
+  display: grid;
+  gap: 1rem;
+}
+
+.home > .previews {
+  margin-top: 2.5rem;
+}
+
+.previews > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
+}
+
+.previews > ul > li {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 1.125rem 1.25rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--round);
+}
+
+.previews li li {
+  display: grid;
+  padding-block: 0.625rem;
+  border-top: 1.5px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.preview-head strong {
+  font-size: 1.1875rem;
+}
+
+.health {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.health::before {
+  content: "";
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: currentcolor;
+}
+
+.health.works {
+  color: light-dark(#0f7a42, #6fd39b);
+}
+
+.health.broken {
+  color: var(--problem);
+}

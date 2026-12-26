@@ -31,6 +31,7 @@ from call_copilot.calls.updates import LiveUpdates
 from call_copilot.company.store import Companies
 from call_copilot.config import Settings
 from call_copilot.connections.choices import connections
+from call_copilot.connections.previews import Checks
 from call_copilot.database import DATABASE_DOWN, Database
 from call_copilot.desk import Desk, Desks, Job, start, stop
 from call_copilot.directory import CompanyDirectory, CompanyDownError
@@ -147,6 +148,7 @@ def create_app(
     app.state.team = Team(database, sessions)
     app.state.desks = desks
     app.state.connections = connected
+    app.state.checks = Checks()
     app.state.visitors = visitors
     app.state.history = History(database, settings)
 

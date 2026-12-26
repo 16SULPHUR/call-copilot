@@ -393,6 +393,7 @@ for one company only. Now each company's admin connects its own store and help d
 | When is a key checked? | Before it is saved, by asking the service itself | A typing mistake is noticed now and not during a call |
 | What if somebody is on the phone? | The change has to wait. After it, all screens of that company connect again by themselves | A form must not end up in a different system from the one it started with |
 | What if the secret key is lost? | The backend doesn't start, and says how to go on | Showing made-up customers instead would be worse |
+| How do you see that it works? | The newest records of each system, for admins. Visitors of the demo see their own made-up ones as an example, and whether our test account works | Strangers must not read or fill real accounts |
 | What about the lines in `backend/.env`? | They still work, for the first team. The page wins, and after disconnecting there they are used again | Nothing you set up is lost |
 | Which address may a key go to? | Only the service's own. The person can't type a web address | Otherwise the page could be used to reach other machines from our server |
 

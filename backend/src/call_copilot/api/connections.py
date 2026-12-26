@@ -9,8 +9,15 @@ from typing import Annotated, cast
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from call_copilot.api.signed_in import Admin
+from call_copilot.api.signed_in import (
+    Admin,
+    NotAllowedError,
+    SignedIn,
+    TheirDesk,
+    get_settings,
+)
 from call_copilot.connections.manager import Check, Connections, ConnectionsPage
+from call_copilot.connections.previews import Checks, Preview, previews
 from call_copilot.connections.tables import Kind
 from call_copilot.desk import Desks
 
@@ -36,6 +43,18 @@ TheDesks = Annotated[Desks, Depends(get_desks)]
 @router.get("")
 async def read(admin: Admin, connections: TheConnections) -> ConnectionsPage:
     return await connections.page(admin.workspace_id)
+
+
+@router.get("/previews")
+async def show_previews(
+    person: SignedIn, desk: TheirDesk, connections: TheConnections, request: Request
+) -> list[Preview]:
+    if not person.sees_everyone:  # an admin, or a visitor in their own demo
+        raise NotAllowedError("Only an admin can see this.")
+    checks = cast(Checks, request.app.state.checks)
+    profile = await desk.company.profile()
+    settings = get_settings(request)
+    return await previews(person, desk.directory, profile, connections, checks, settings)
 
 
 @router.post("/{service}")

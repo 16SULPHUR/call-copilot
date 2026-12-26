@@ -3,7 +3,7 @@
 import asyncio
 import json
 from collections.abc import Iterator
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -18,12 +18,18 @@ from call_copilot import __main__ as commands
 from call_copilot.api.signed_in import TRY_LATER
 from call_copilot.app import create_app
 from call_copilot.config import Settings
+from call_copilot.connections.choices import connections
 from call_copilot.connections.manager import UNREADABLE, forget, unreadable
+from call_copilot.connections.previews import Checks
+from call_copilot.connections.previews import previews as make_previews
 from call_copilot.connections.safe import Safe, UnreadableError, new_secret_key
 from call_copilot.connections.tables import ConnectionRow, Kind
 from call_copilot.directory import CompanyDownError
-from call_copilot.people.tables import TEAM
+from call_copilot.people.sessions import Person
+from call_copilot.people.tables import TEAM, Role
 from call_copilot.sandbox import demo_data
+from call_copilot.sandbox.companies import standard_profile
+from call_copilot.sandbox.directory import SandboxDirectory
 from tests.conftest import open_database
 from tests.pretend_hub import KEY, PretendHub
 from tests.pretend_shop import PretendShop
@@ -301,6 +307,100 @@ def test_the_page_wins_over_the_settings_file(
         assert page["choices"][1]["falls_back_to"] == "HubSpot"
         client.post("/api/connections/help_desk/check")
         assert old.requests
+
+
+# ---------- The previews ----------
+
+
+def previews(client: TestClient) -> dict[str, Any]:
+    reply = client.get("/api/connections/previews")
+    assert reply.status_code == 200, reply.text
+    return {preview["service"]: preview for preview in reply.json()}
+
+
+def file_a_form(client: TestClient, today: date) -> str:
+    call = client.post("/api/sandbox/calls", json={"phone": "9000000001"}).json()
+    address = f"/api/calls/{call['id']}"
+    client.post(f"{address}/answer")
+    client.post(f"{address}/form", json={"kind": "callback"})
+    values = {"reason": "Delivery date", "call_on": str(today + timedelta(days=5))}
+    body = {"kind": "callback", "values": values}
+    filed = client.post(f"{address}/form/approve", json=body).json()
+    client.post(f"{address}/end")
+    return str(filed["draft"]["reference"])
+
+
+def test_an_admin_sees_what_really_arrived(
+    client: TestClient, internet: Internet, ready: Settings
+) -> None:
+    assert previews(client) == {}  # nothing is connected
+    connect(client, "hubspot", HUB)
+    reference = file_a_form(client, ready.today())
+    (hubspot,) = previews(client).values()
+    assert (hubspot["works"], hubspot["is_example"]) == (True, False)
+    (ticket,) = hubspot["records"]
+    assert ticket["number"] == reference
+    assert "Sunita Rao · Open · Due" in ticket["details"]
+    internet.hub.down = True
+    (hubspot,) = previews(client).values()
+    assert (hubspot["works"], hubspot["records"]) == (False, [])
+    assert colleague(client).get("/api/connections/previews").status_code == 403
+
+
+def test_a_visitor_sees_examples_and_nothing_of_the_real_accounts(
+    client: TestClient, internet: Internet, ready: Settings
+) -> None:
+    connect(client, "hubspot", HUB)
+    file_a_form(client, ready.today())
+    visitor = browser(client)
+    visitor.post("/api/session/demo", json={"company": "appliances"})
+    before = len(internet.hub.requests)
+    theirs = file_a_form(visitor, ready.today())
+    assert len(internet.hub.requests) == before  # a visitor writes nothing there
+    shown = previews(visitor)
+    assert {key: its["works"] for key, its in shown.items()} == {
+        "shopify": None,
+        "hubspot": True,
+        "zoho": None,
+    }
+    assert all(its["is_example"] for its in shown.values())
+    assert len(shown["shopify"]["records"]) == 3
+    assert "Account 4711" not in str(shown)
+    # It is their own ticket, in the words of each help desk.
+    first = {key: shown[key]["records"][0] for key in ("hubspot", "zoho")}
+    assert {its["number"] for its in first.values()} == {theirs}
+    assert "· New ·" in first["hubspot"]["details"]
+    assert "· Open ·" in first["zoho"]["details"]
+    # The next visitor doesn't make us ask HubSpot again.
+    asked = len(internet.hub.requests)
+    previews(visitor)
+    assert len(internet.hub.requests) == asked
+
+
+def test_in_production_visitors_learn_nothing_about_real_accounts(
+    ready: Settings, cookies: dict[str, str], internet: Internet
+) -> None:
+    async def look() -> None:
+        async with open_database() as database:
+            network = httpx2.MockTransport(internet.answer)
+            links = connections(database, ready, hub=internet.hub.client(), internet=network)
+            workspace = await demo_data.open_company(database, "appliances", ready.today())
+            visitor = Person(
+                id=0,
+                workspace_id=workspace,
+                name="V",
+                email=None,
+                role=Role.VISITOR,
+                must_change_password=False,
+            )
+            profile = standard_profile("appliances")
+            directory = SandboxDirectory(database, workspace)
+            for environment, works in (("sandbox", True), ("production", None)):
+                there = ready.model_copy(update={"environment": environment})
+                shown = await make_previews(visitor, directory, profile, links, Checks(), there)
+                assert {its.service: its.works for its in shown}["hubspot"] is works
+
+    asyncio.run(look())
 
 
 # ---------- Other companies, and restarts ----------

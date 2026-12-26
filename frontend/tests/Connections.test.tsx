@@ -186,3 +186,41 @@ test.each(["support", "visitor"])("a %s has no such page", async (role) => {
   await screen.findByRole("heading", { name: "There is nothing here" });
   expect(screen.queryByRole("link", { name: "Connections" })).toBeNull();
 });
+
+const ticket = { number: "101", title: "Repair visit", details: "Asha Nair · Open" };
+
+test("an admin sees the newest records, and which system doesn't answer", async () => {
+  replies.set("/api/connections/previews", () =>
+    Response.json([
+      { service: "shopify", name: "Shopify", kind: "store", is_example: false, works: false, records: [] },
+      { service: "hubspot", name: "HubSpot", kind: "help_desk", is_example: false, works: true, records: [ticket] },
+    ]),
+  );
+  await open(makePage(connected));
+  const text = (await screen.findByRole("region", { name: "What arrives there" })).textContent;
+  expect(text).toContain("ShopifyDoesn't answer");
+  expect(text).not.toContain("No orders yet");
+  expect(text).toContain("HubSpotWorksNewest tickets");
+  expect(text).toContain("Repair visit101 · Asha Nair · Open");
+});
+
+test("a visitor sees examples on the home page, and nothing says that they are real", async () => {
+  replies.set("/api/session", () => Response.json({ ...tess, role: "visitor" }));
+  replies.set("/api/connections/previews", () =>
+    Response.json([
+      { service: "hubspot", name: "HubSpot", kind: "help_desk", is_example: true, works: true, records: [ticket] },
+      { service: "zoho", name: "Zoho Desk", kind: "help_desk", is_example: true, works: null, records: [] },
+    ]),
+  );
+  await openApp("/");
+  const section = await screen.findByRole("region", { name: "In the systems a company already has" });
+  expect(section.textContent).toContain("HubSpotWorksTickets, as an example");
+  expect(section.textContent).toContain("Zoho DeskNo account connected");
+  expect(section.textContent).toContain("Approve a form in a call");
+});
+
+test("the team's own home page has no examples", async () => {
+  await openApp("/");
+  await screen.findByRole("heading", { level: 1 });
+  expect(questions.join()).not.toContain("/api/connections/previews");
+});

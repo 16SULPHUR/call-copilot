@@ -224,6 +224,7 @@ export function resetBackend() {
   replies.set("/api/company", () => Response.json(company));
   replies.set("/api/company/ticket-fields", () => Response.json([]));
   replies.set("/api/overview", () => Response.json(overview));
+  replies.set("/api/connections/previews", () => Response.json([]));
   replies.set("/api/sandbox/callers", () =>
     Response.json({
       can_talk: true,

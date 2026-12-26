@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from call_copilot.company.profile import Profile
 from call_copilot.connections.safe import Keys
 from call_copilot.connections.tables import Kind
-from call_copilot.directory import CompanyDirectory, HelpDesk
+from call_copilot.directory import CompanyDirectory, HelpDesk, RequestStatus
 from call_copilot.errors import BadValueError
 
 
@@ -64,6 +64,8 @@ class Service(ABC):
     steps: ClassVar[tuple[str, ...]]
     allow: ClassVar[str]  # what the key has to be allowed to do, ready to copy
     inputs: ClassVar[tuple[Input, ...]]
+    # Its own words for a status, where they differ from ours. Only for the previews.
+    statuses: ClassVar[dict[RequestStatus, str]] = {}
 
     def fits(self, profile: Profile) -> bool:
         """Whether a company like this could use it."""

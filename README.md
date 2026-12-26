@@ -28,7 +28,8 @@ free. A Shopify test store and a help desk in HubSpot or Zoho Desk are optional.
     for the AI in one sentence, and the next call uses it.
 11. **Rules and actions.** The right policy appears when the customer asks about it, with the answer worked out. One
     click and one confirmation cancels an order, or switches an internet line back on.
-12. **Connections.** Each company connects its own store and help desk on a page in the app. The keys are saved
+12. **Connections.** Each company connects its own store and help desk on a page in the app, and sees what
+    arrives there. The keys are saved
     encrypted.
 
 To understand the code, read these in order:
