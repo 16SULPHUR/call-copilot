@@ -64,7 +64,14 @@ def serve(settings: Settings) -> None:
             "connect them again:\n"
             "  uv run --directory backend python -m call_copilot forget-connections"
         )
-    uvicorn.run(create_app(settings), host=settings.host, port=settings.port)
+    uvicorn.run(
+        create_app(settings),
+        host=settings.host,
+        port=settings.port,
+        # When stopping, wait for open pages only so long. Without a limit, a single browser that
+        # has gone silent keeps the old backend from ending, and the new one from starting.
+        timeout_graceful_shutdown=10,
+    )
 
 
 async def _unreadable(settings: Settings, forget_them: bool = False) -> int:
