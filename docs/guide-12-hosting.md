@@ -89,8 +89,8 @@ Then in Git Bash, from the project folder:
 
 ## Good to know
 
-- **Online and laptop are two separate worlds.** Accounts, calls and settings aren't shared. Shopify and HubSpot are,
-  because both use the same test accounts. So don't run `reset` on the laptop while somebody tries the demo: it
+- **Online and laptop are two separate worlds.** Accounts, calls and settings aren't shared. Shopify, HubSpot
+  and Zoho Desk are, because both use the same test accounts. So don't run `reset` on the laptop while somebody tries the demo: it
   refills the Shopify store.
 - **They share one free Gemini key,** and with it the daily limit.
 - **There is no backup.** The data online is made up. With real customers, a daily copy outside the server comes first.
