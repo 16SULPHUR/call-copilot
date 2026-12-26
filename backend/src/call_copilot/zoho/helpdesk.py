@@ -49,8 +49,9 @@ type Details = dict[str, Any]
 
 SHOW_AT_MOST = 50  # of one customer
 OPEN_AT_MOST = 100  # on the home page. Zoho doesn't answer about more at once
-# Zoho's search needs a moment to notice a change. For so long, we believe what we did ourselves.
-SEARCH_IS_BEHIND = timedelta(minutes=2)
+# Zoho's search needs a moment to notice a new ticket: 67 seconds when we measured it. For so long,
+# and some more to be safe, we believe what we did ourselves.
+SEARCH_IS_BEHIND = timedelta(minutes=5)
 CLOCKS_DIFFER = timedelta(minutes=1)  # between Zoho's computers and ours
 SUBJECT_LENGTH = 255
 

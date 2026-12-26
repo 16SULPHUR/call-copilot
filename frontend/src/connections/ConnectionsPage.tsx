@@ -142,8 +142,8 @@ function Section({ choice, canSave, onChanged }: SectionProps) {
           <li key={offer.key}>
             <strong>{offer.name}</strong>
             <p className="small">{offer.about}</p>
-            {!offer.fits ? (
-              <p className="small">This doesn't suit what your company does.</p>
+            {offer.why_not ? (
+              <p className="small">{offer.why_not}</p>
             ) : (
               canSave && (
                 <button type="button" disabled={busy} onClick={() => setConnecting(offer)}>

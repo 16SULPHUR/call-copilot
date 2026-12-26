@@ -51,7 +51,7 @@ class PretendZoho:
         ]
         self.organizations = [
             {"id": "60000", "companyName": "An old try", "isDefault": False},
-            {"id": ACCOUNT, "companyName": "Test Shop", "isDefault": True},
+            {"id": ACCOUNT, "companyName": "Test Shop ", "isDefault": True},
         ]
         self.departments = [{"id": DEPARTMENT, "name": "Support", "isDefault": True}]
         self.requests: list[str] = []  # at the desk

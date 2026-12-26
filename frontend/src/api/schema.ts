@@ -1305,8 +1305,8 @@ export interface components {
             allow: string;
             /** Inputs */
             inputs: components["schemas"]["Input"][];
-            /** Fits */
-            fits: boolean;
+            /** Why Not */
+            why_not: string | null;
         };
         /** OpenedCall */
         OpenedCall: {

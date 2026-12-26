@@ -64,6 +64,8 @@ class Service(ABC):
     steps: ClassVar[tuple[str, ...]]
     allow: ClassVar[str]  # what the key has to be allowed to do, ready to copy
     inputs: ClassVar[tuple[Input, ...]]
+    # What to tell a company that `fits` says no to.
+    not_for_you: ClassVar[str] = ""
     # Its own words for a status, where they differ from ours. Only for the previews.
     statuses: ClassVar[dict[RequestStatus, str]] = {}
 

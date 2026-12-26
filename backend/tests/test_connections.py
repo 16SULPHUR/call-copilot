@@ -423,8 +423,8 @@ def test_a_shop_does_not_suit_an_internet_provider(
         )
         assert signed_in.status_code == 200
         store, help_desk = ada.get("/api/connections").json()["choices"]
-        assert [offer["fits"] for offer in store["offers"]] == [False]
-        assert all(offer["fits"] for offer in help_desk["offers"])
+        assert ["sell and ship" in offer["why_not"] for offer in store["offers"]] == [True]
+        assert all(offer["why_not"] is None for offer in help_desk["offers"])
         assert connect(ada, "shopify", SHOP).status_code == 409
         assert connect(ada, "hubspot", HUB).status_code == 200
         # The other company doesn't notice.

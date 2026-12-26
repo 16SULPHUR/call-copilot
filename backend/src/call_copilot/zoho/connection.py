@@ -160,6 +160,5 @@ def _choose(answer: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def _name_of(organization: dict[str, Any]) -> str:
-    return str(
-        organization.get("companyName") or organization.get("portalName") or "Zoho Desk account"
-    )
+    name = organization.get("companyName") or organization.get("portalName") or "Zoho Desk account"
+    return str(name).strip()  # typed by a person, so there may be a space at the end

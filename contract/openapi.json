@@ -3204,9 +3204,16 @@
             "type": "array",
             "title": "Inputs"
           },
-          "fits": {
-            "type": "boolean",
-            "title": "Fits"
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
           }
         },
         "type": "object",
@@ -3218,7 +3225,7 @@
           "steps",
           "allow",
           "inputs",
-          "fits"
+          "why_not"
         ],
         "title": "Offer",
         "description": "A service in the words of the Connections page. See `Service`."

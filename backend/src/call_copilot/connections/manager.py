@@ -68,7 +68,7 @@ class Offer(BaseModel):
     steps: list[str]
     allow: str
     inputs: list[Input]
-    fits: bool
+    why_not: str | None  # why this company can't use it
 
 
 class Choice(BaseModel):
@@ -224,7 +224,7 @@ class Connections:
                             steps=list(service.steps),
                             allow=service.allow,
                             inputs=list(service.inputs),
-                            fits=service.fits(profile),
+                            why_not=None if service.fits(profile) else service.not_for_you,
                         )
                         for service in self._services.values()
                         if service.kind is kind

@@ -52,6 +52,7 @@ class ShopifyService(Service):
         "Copy the client ID and the client secret from the app's Settings page.",
     )
     allow = "read_customers,write_customers,read_orders,write_orders,read_products,write_products"
+    not_for_you = "Only for companies that sell and ship things, which yours doesn't."
     inputs = (
         Input(name="store", label="Store address", hint="your-store.myshopify.com"),
         Input(name="client_id", label="Client ID"),

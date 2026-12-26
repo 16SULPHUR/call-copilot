@@ -14,7 +14,7 @@ const shopify: Offer = {
   steps: ["Create an app."],
   allow: "read_orders",
   inputs: [{ name: "store", label: "Store address", hint: "", secret: false, options: {} }],
-  fits: true,
+  why_not: null,
 };
 const hubspot: Offer = { ...shopify, key: "hubspot", name: "HubSpot", about: "Forms become tickets." };
 const zoho: Offer = {
@@ -173,10 +173,10 @@ test("without a secret key, it says how to make one", async () => {
 
 test("a service that doesn't suit the company can't be chosen", async () => {
   const page = makePage(null);
-  page.choices[0]!.offers = [{ ...shopify, fits: false }];
+  page.choices[0]!.offers = [{ ...shopify, why_not: "Only for companies that sell things." }];
   await open(page);
   const store = within(screen.getByRole("region", { name: "Customers and orders" }));
-  store.getByText("This doesn't suit what your company does.");
+  store.getByText("Only for companies that sell things.");
   expect(store.queryAllByRole("button")).toEqual([]);
 });
 
