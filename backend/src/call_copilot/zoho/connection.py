@@ -45,7 +45,7 @@ class ZohoService(Service):
         "Copy the client ID and the client secret from the tab Client Secret.",
         "On the tab Generate Code, paste the permissions below, choose 10 minutes, and write any "
         "description. Click Create and choose your Zoho Desk.",
-        "Copy the code and click Connect here before the 10 minutes are over.",
+        "Zoho then shows the code. Copy it and click Connect here before the 10 minutes are over.",
     )
     allow = ",".join(
         f"Desk.{permission}"
@@ -73,7 +73,10 @@ class ZohoService(Service):
         Input(name="client_id", label="Client ID", hint="Starts with 1000."),
         Input(name="client_secret", label="Client secret", secret=True),
         Input(
-            name="code", label="Code", hint="Works for a few minutes, and only once", secret=True
+            name="code",
+            label="Code",
+            hint="Zoho shows it after you click Create. Works for a few minutes, and only once",
+            secret=True,
         ),
     )
 
@@ -89,6 +92,12 @@ class ZohoService(Service):
 
     async def connect(self, typed: Keys) -> Connected:
         place, client_id, client_secret = typed["place"], typed["client_id"], typed["client_secret"]
+        # Easily done, because you copy one after the other. Zoho would only say "invalid code".
+        if typed["code"] in (client_id, client_secret):
+            raise BadValueError(
+                "In the field Code, you have pasted the client ID or the client secret again. The "
+                "code is another one. On the tab Generate Code, it appears after you click Create."
+            )
         token = await trade_code(place, client_id, client_secret, typed["code"], self._transport)
         zoho = ZohoClient(ZohoKeys(place, client_id, client_secret, token), self._transport)
         try:

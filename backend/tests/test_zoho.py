@@ -515,6 +515,15 @@ async def test_connecting_an_account(
     await link.close()
 
 
+async def test_the_secret_in_the_field_for_the_code(
+    zoho: PretendZoho, database: Database, settings: Settings
+) -> None:
+    service = ZohoService(database, settings, zoho.transport())
+    with pytest.raises(BadValueError, match="client secret again"):
+        await service.connect({**TYPED, "code": CLIENT_SECRET})
+    assert zoho.code_is_good  # nobody asked Zoho, so a real code would still work
+
+
 async def test_connecting_says_what_is_missing(
     zoho: PretendZoho, database: Database, settings: Settings
 ) -> None:
